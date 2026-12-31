@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.94
+
+- **Your last check on any computer.** What you mark as seen under Changed in the Action Center can follow you to another computer. It is off until the office names a shared folder for it (`last_check_folder` in the settings, [setup](docs/DESKTOP_APP.md#one-last-check-on-every-computer-794)). Until then each computer keeps its own, as before.
+- Each person has their own: nobody's mark hides a change from somebody else. If the folder cannot be reached, the page says so and uses the copy on the computer.
+
 ## 7.93
 
 - **Zoning-only permits at issuance.** A permit at Permit Issuance that is listed in Zoning and not in Building Code is now checked in the Action Center as Online Permits checks it: Ready To Issue, Balance Due, Needs Professional, Waiting On Building Permit or what to verify. Zoning still has no At Permit Issuance card.

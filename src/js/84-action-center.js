@@ -504,6 +504,7 @@ function wireActions(){
   });
   // Another window marked something: the counts here follow it.
   window.addEventListener("storage", function(ev){ if (!ev.key || ev.key === VISIT_KEY) renderActions(); });
+  window.addEventListener("focus", visitShareAgain);
   if (prefs.open) openLayoutSection("act");
 }
 function actionClick(ev){
@@ -550,7 +551,7 @@ function actionClick(ev){
   }
 }
 function actionVisit(work){
-  visitLocked(work, function(){ renderActions(); document.getElementById("actCount").focus({preventScroll: true}); });
+  visitLocked(work, function(){ visitShare(); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); });
 }
 function actionChange(ev){
   var el = ev.target, v = el.value;

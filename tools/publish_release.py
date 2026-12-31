@@ -25,6 +25,7 @@ previous version. Standard library only.
 """
 
 import argparse
+import ntpath
 import os
 import re
 import sys
@@ -91,6 +92,23 @@ def with_support_email(settings, address):
     return text.replace(line, "support_email = %s\r\n" % address).encode("utf-8")
 
 
+def with_last_check_folder(settings, folder, update_source):
+    """launcher_settings.ini bytes with last_check_folder set (7.94). A Windows
+    path, checked here as such: the build may run on another system. Staff can
+    write there, so it is never the update folder, in it or around it."""
+    folder = (folder or "").strip()
+    if not re.match(r'^(?:\\\\[^\\/:*?"<>|\s][^/:*?"<>|\x00-\x1f]*\\[^/:*?"<>|\x00-\x1f]+|[A-Za-z]:\\[^/:*?"<>|\x00-\x1f]+)$', folder):
+        sys.exit("--last-check-folder must be a full Windows folder path, for example \\\\fileserver\\apps\\LastCheck")
+    ours, theirs = (ntpath.normcase(ntpath.normpath(p)).rstrip("\\. ") + "\\" for p in (folder, update_source or ""))
+    if update_source and (ours.startswith(theirs) or theirs.startswith(ours)):
+        sys.exit("--last-check-folder must be outside the update folder: staff can write to it")
+    text = settings.decode("utf-8")
+    line = "last_check_folder =\r\n"
+    if text.count(line) != 1:
+        sys.exit("launcher_settings.ini does not have the expected blank last_check_folder line")
+    return text.replace(line, "last_check_folder = %s\r\n" % folder).encode("utf-8")
+
+
 def write_installer(folder, program, staging, manifest, update_source):
     """FOLDER/Install: the flat release a person double-clicks to install."""
     target = os.path.join(folder, "Install")
@@ -148,7 +166,7 @@ def set_latest(folder, version):
 
 
 def publish(folder, with_installer=False, update_source=None, test_version=None,
-            make_live=True, support_email=None):
+            make_live=True, support_email=None, last_check_folder=None):
     """Write a release into FOLDER. Returns (version, version folder).
 
     The version folder is written completely first; latest.txt is switched
@@ -157,6 +175,9 @@ def publish(folder, with_installer=False, update_source=None, test_version=None,
     version, program, staging, manifest = build(test_version)
     if support_email:
         program["launcher_settings.ini"] = with_support_email(program["launcher_settings.ini"], support_email)
+    if last_check_folder:
+        program["launcher_settings.ini"] = with_last_check_folder(
+            program["launcher_settings.ini"], last_check_folder, update_source or folder)
     files = {**program, **make_release.lists(program, staging, manifest)}
     target = stage_version(folder, version, files)
     if with_installer:

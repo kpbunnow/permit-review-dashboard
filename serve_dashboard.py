@@ -94,7 +94,7 @@ import site_plan_approvals
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.93"
+VERSION = "7.94"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -422,6 +422,211 @@ def set_support_email(value):
 
 SUPPORT_EMAIL = ""
 _SUPPORT_ENV_PROBLEM = not set_support_email(os.environ.get("PERMIT_DASH_SUPPORT_EMAIL", ""))
+
+# The Action Center's last check, for one person on any computer (7.94,
+# D-136). Off until last_check_folder in the settings names a folder that
+# staff can write to. Never the update folder: staff only read that one, or
+# anybody could change the program for everyone (docs/DESKTOP_APP.md).
+#
+# One file for each person, named by a code made from the Windows sign-in, so
+# the folder does not list names; the code can be guessed by who knows the
+# name, so it is no secret. The page can neither name a file nor a folder. A
+# file holds only what the page keeps on this computer (85-action-changes.js):
+# record numbers and short state codes. Its shape is checked both ways, so
+# nothing else can be stored there by mistake.
+#
+# Two computers of one person: a save names the copy it started from (its
+# SHA-256) and is refused when the file has changed since; the page then reads
+# it and joins the two. `id` is new for every new file, so a page knows whether
+# its copy came from this one. A folder that cannot be reached is not asked again for
+# a minute, and a request waits only seconds for another one's answer.
+LAST_CHECK_FILE_VERSION = 1
+LAST_CHECK_MAX_BYTES = 12 * 1024 * 1024   # ten lists of 8,000 records
+LAST_CHECK_WAIT_SECONDS = 60
+LAST_CHECK_LOCK_SECONDS = 30          # a computer that stopped while saving
+LAST_CHECK_TIME = re.compile(r"[0-9]{4}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\.[0-9]{3}Z")
+LAST_CHECK_FIELDS = {"view": re.compile(r"[a-z]{1,20}"), "at": re.compile(r"[0-9TZ:.,-]{1,600}"),
+                     "via": re.compile(r"[A-Za-z0-9 _./,-]{0,600}"), "rules": re.compile(r"[A-Za-z0-9.]{1,60}"),
+                     "seen": LAST_CHECK_TIME, "last": LAST_CHECK_TIME}
+LAST_CHECK_RECORD = re.compile(r"[^\x00-\x1f\x7f@]{1,60}")
+LAST_CHECK_STATE = re.compile(r"[^\x00-\x1f\x7f@]{0,600}")
+LAST_CHECK_FOLDER = ""
+_last_check_outside = [""]            # the folder last seen to be outside an update folder
+_last_check_lock = threading.Lock()
+_last_check_away = [None]             # when the folder last could not be used
+
+
+def set_last_check_folder(value, update_source=""):
+    """Use `value` as the folder; blank turns it off. False, and off, when it
+    is not a full path or lies in the update folder, or holds it."""
+    global LAST_CHECK_FOLDER
+    value = str(value or "").strip().strip('"')
+    LAST_CHECK_FOLDER, _last_check_away[0], _last_check_outside[0] = "", None, ""
+    if not value:
+        return True
+    if not os.path.isabs(value):
+        return False
+    source = str(update_source or "").strip().strip('"')
+    if source:
+        ours, theirs = (os.path.normcase(os.path.normpath(p)).rstrip("\\/. ") + os.sep for p in (value, source))
+        if ours.startswith(theirs) or theirs.startswith(ours):
+            return False
+    LAST_CHECK_FOLDER = value
+    return True
+
+
+def last_check_file():
+    """This person's file, or "" when it is off or nobody is signed in (the
+    service runs for everybody at once)."""
+    user = os.environ.get("USERNAME", "").strip()
+    if not LAST_CHECK_FOLDER or not user or RUNNING_AS == "service":
+        return ""
+    who = (os.environ.get("USERDOMAIN", "").strip() + "\\" + user).lower()
+    return os.path.join(LAST_CHECK_FOLDER, hashlib.sha256(who.encode("utf-8")).hexdigest()[:32] + ".json")
+
+
+def _last_check_folder_ready(folder):
+    """OSError when the folder is not there, or lies in an update folder. The
+    same place can have other names (a mapped drive, a short name), so the
+    file every update folder has is looked for, too."""
+    if not os.path.isdir(folder):
+        raise OSError("no folder")
+    if _last_check_outside[0] != folder:
+        at = os.path.realpath(folder)
+        while True:
+            if os.path.exists(os.path.join(at, "latest.txt")):
+                raise OSError("update folder")
+            up = os.path.dirname(at)
+            if up == at:
+                break
+            at = up
+        _last_check_outside[0] = folder
+
+
+def last_check_lists(value):
+    """The lists of a file or a request, or ValueError."""
+    if not isinstance(value, list) or len(value) > 60:
+        raise ValueError("lists")
+    for one in value:
+        if not isinstance(one, dict) or set(one) != set(LAST_CHECK_FIELDS) | {"n"} or not isinstance(one["n"], dict):
+            raise ValueError("list")
+        if not all(isinstance(one[k], str) and rule.fullmatch(one[k]) for k, rule in LAST_CHECK_FIELDS.items()):
+            raise ValueError("field")
+        if not all(isinstance(state, str) and LAST_CHECK_RECORD.fullmatch(record) and LAST_CHECK_STATE.fullmatch(state)
+                   for record, state in one["n"].items()):
+            raise ValueError("record")
+    return value
+
+
+def _last_check_read(path):
+    """(copy, file id, lists). No file yet: ("", "", []). One that cannot be read as
+    what it should be counts as empty; one of a newer version is left alone."""
+    try:
+        with open(path, "rb") as fh:
+            raw = fh.read(LAST_CHECK_MAX_BYTES + 1)
+    except FileNotFoundError:
+        return "", "", []
+    rev = hashlib.sha256(raw).hexdigest()
+    try:
+        value = json.loads(raw.decode("utf-8"))
+        version = value.get("v")
+        if isinstance(version, int) and version > LAST_CHECK_FILE_VERSION:
+            raise OSError("newer version")
+        if not re.fullmatch(r"[0-9a-f]{32}", str(value.get("id"))):
+            raise ValueError("id")
+        return rev, value["id"], last_check_lists(value.get("lists"))
+    except (ValueError, AttributeError, RecursionError):
+        return rev, "", []
+
+
+def _last_check_clear(path, mine):
+    """Remove what a computer that stopped while saving left an hour ago."""
+    folder, start = os.path.split(path)
+    for name in os.listdir(folder):
+        full = os.path.join(folder, name)
+        if name.startswith(start + ".") and name.endswith(".tmp") and full != mine:
+            try:
+                if os.stat(mine).st_mtime - os.stat(full).st_mtime > 3600:
+                    os.remove(full)
+            except OSError:
+                pass                  # gone already, or still in use
+
+
+def _last_check_write(path, rev, lists):
+    """Save `lists` if the file is still the copy `rev`. (new copy, file id), or
+    None when it is not, or when another computer is saving."""
+    mine = "%s.%s.tmp" % (path, base64.b32encode(os.urandom(10)).decode("ascii"))
+    lock = path + ".lock"
+    now, name, _lists = _last_check_read(path)
+    if now != rev:
+        return None
+    name = name or os.urandom(16).hex()
+    body = json.dumps({"v": LAST_CHECK_FILE_VERSION, "id": name, "lists": lists}, separators=(",", ":")).encode("utf-8")
+    try:
+        with open(mine, "xb") as fh:
+            fh.write(body)
+            fh.flush()
+            os.fsync(fh.fileno())
+        _last_check_clear(path, mine)
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        except (FileExistsError, PermissionError):    # Windows refuses one that is just being removed
+            # Both times are the file server's, so the computers' clocks do not matter.
+            try:
+                if os.stat(mine).st_mtime - os.stat(lock).st_mtime > LAST_CHECK_LOCK_SECONDS:
+                    os.remove(lock)
+            except OSError:
+                pass                  # the other save has just ended
+            return None
+        try:
+            if _last_check_read(path)[0] != rev:
+                return None
+            os.replace(mine, path)
+        except PermissionError:       # Windows, while another computer reads it
+            return None
+        finally:
+            os.remove(lock)
+    finally:
+        try:
+            os.remove(mine)
+        except OSError:
+            pass                      # moved into place
+    return hashlib.sha256(body).hexdigest(), name
+
+
+def last_check_answer(body=None):
+    """(status, answer) for /last_check.json: the copy, or with `body` a save."""
+    path = last_check_file()
+    if not path:
+        return 200, {"state": "off"}
+    if body is not None:
+        try:
+            value = json.loads(body.decode("utf-8"))
+            rev, lists = value["rev"], last_check_lists(value["lists"])
+            if set(value) != {"rev", "lists"} or not re.fullmatch(r"(?:[0-9a-f]{64})?", rev):
+                raise ValueError("rev")
+        except (ValueError, TypeError, KeyError, RecursionError):
+            return 400, {"state": "refused"}
+    away = _last_check_away[0]
+    if away is not None and time.monotonic() - away < LAST_CHECK_WAIT_SECONDS:
+        return 503, {"state": "away"}
+    if not _last_check_lock.acquire(timeout=5):       # another window of this computer
+        return 503, {"state": "away"}
+    try:
+        _last_check_away[0] = None
+        _last_check_folder_ready(os.path.dirname(path))
+        if body is None:
+            rev, name, lists = _last_check_read(path)
+            return 200, {"state": "ok", "rev": rev, "id": name, "lists": lists}
+        saved = _last_check_write(path, rev, lists)
+        return (409, {"state": "changed"}) if saved is None else (200, {"state": "ok", "rev": saved[0], "id": saved[1]})
+    except OSError as exc:
+        _last_check_away[0] = time.monotonic()
+        log.warning("The shared last check could not be used (%s)", type(exc).__name__)
+        return 503, {"state": "away"}
+    finally:
+        _last_check_lock.release()
+
 
 # 6.94: how this server was started, for the problem report ("desktop app",
 # "console" or "service"; launch_app.py and main() set it). The report says
@@ -2194,7 +2399,8 @@ def fetch_land_use_xml():
 class DashboardHandler(http.server.BaseHTTPRequestHandler):
     """Serves the dashboard HTML and a fixed set of endpoints: the report
     proxies (REPORT_ENDPOINTS), the database views (/db/<id>.xml), /health,
-    /version, /ping, /support.json, /diagnostics.json and POST /open-accela and /email-draft.
+    /version, /ping, /support.json, /diagnostics.json, /last_check.json and POST /open-accela, /email-draft
+    and /last_check.json.
 
     Deliberately does NOT inherit SimpleHTTPRequestHandler's directory serving -
     the server folder (which holds the source code and logs) must not be
@@ -2262,6 +2468,11 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                 self._send_bytes(200, "application/json", json.dumps(RECENT_PROBLEMS.snapshot()).encode("ascii"))
         elif path == "/diagnostics.json":
             self._serve_diagnostics()
+        elif self.path == "/last_check.json":
+            if self.headers.get(ACCELA_OPEN_HEADER) != "last-check":
+                self._send_text(403, "This request was refused.")
+            else:
+                self._last_check()
         elif path == "/arrival_status.json":
             self._send_bytes(*self._arrival_answer(lambda runtime: runtime.status()))
         elif path == "/arrival_predictions.json":
@@ -2333,6 +2544,8 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             return
         if self.path == "/email-draft":
             return self._email_draft()
+        if self.path == "/last_check.json":
+            return self._last_check_save()
         if self.path.split("?", 1)[0] != "/open-accela":
             self.send_error(404, "Not found")
             return
@@ -2364,6 +2577,25 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         except (OSError, RuntimeError, NotImplementedError):
             return self._send_text(503, "Check your Outlook file association or download the draft.")
         self._send_text(200, "ok")
+
+    def _last_check(self, body=None):
+        code, answer = last_check_answer(body)
+        self._send_bytes(code, "application/json", json.dumps(answer).encode("ascii"))
+
+    def _last_check_save(self):
+        """Only the dashboard page itself may save, as for an email draft."""
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            size = 0
+        if (self.headers.get(ACCELA_OPEN_HEADER) != "last-check"
+                or self.headers.get("Origin") != "http://" + self.headers.get("Host", "")
+                or self.headers.get_content_type() != "application/json"
+                or self.headers.get("Transfer-Encoding")):
+            return self._send_text(403, "This request was refused.")
+        if not 0 < size <= LAST_CHECK_MAX_BYTES:
+            return self._send_text(413, "This request was refused.")
+        self._last_check(self.rfile.read(size))
 
     def _open_accela(self):
         """Open an Accela record link in the default browser (see ACCELA_HOST)."""

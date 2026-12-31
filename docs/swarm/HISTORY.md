@@ -237,7 +237,8 @@ When authors finished was not recorded then.
 | D-132 | Certificates of Occupancy are the clerical staff's work | the same: "Clerical staff" own "a certificate of occupancy" |
 | D-133 | No permit may lack a licensed professional: D-125 has no exception | the same: "It is not acceptable for a permit to have no professional listed" |
 | D-134 | Staff follow up with an applicant who is overdue | the same: "Yes staff follow up with applicants who are overdue" |
-| D-135 | The "last check" may stay on each computer; one shared place would be better, if it can be done | the same; design open in the [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md#one-last-check-for-everyone) |
+| D-135 | The "last check" may stay on each computer; one shared place would be better, if it can be done | the same; see D-136 |
+| D-136 | A shared last check is personal: each person's follows them to any computer | the maintainer, December 31, 2026, choosing the recommendation; it needs a folder that staff can write to |
 | D-116 | Refresh Data stays on the screen while a list scrolls, in every section | the maintainer, December 29, 2026: "I'd like that to always be available to them" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
@@ -595,6 +596,15 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - Merged as #448. Staff package 7.86 handed to the maintainer on December 30, 2026, in place of 7.85, which was not published: 7.58 to 7.86 and back rehearsed; the page itself is the same as in 7.85.
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
+
+## 7.94 One last check on every computer
+
+TRIAL-175-C, D-136. Off until a folder is named, so nothing changes for staff before that.
+
+- The server's part is in `serve_dashboard.py`: a new program file would change the lint command in the CI configuration, which needs the maintainer.
+- Found while testing: a save that met another one just ending failed instead of trying again; the join kept the older load time of the two.
+- V held the first version: a new computer's first load could become the check and hide changes that nobody had marked (first use, a deleted file, an update of one computer, a name learned on both). Joined anew by where a copy came from. V held the second, too: records whose state was not known for a while, two versions of the dashboard on one computer, and a check of "the older one" that relied on the computers' clocks. And the third: data that could not tell two values apart, or was older than the copy it judged, and an old window clearing what an updated one had noted. And the fourth: a whole list that waited for one record, a copy from before 7.94 that did not say how new it was, and, with the folder off too, a mark that left a record with two assignments showing. Now only the record that is in question waits. And the fifth: a file that called itself older after one record was settled, and a file or note damaged by hand that stopped the sharing without a word. 1,500 random histories of three computers with two windows each keep the rule in every test run (180,000 once), with unknown states and names, lost answers, deleted files, cleared browsers and computers updated at different times.
+- Not tested: a real Windows share with two computers and two accounts.
 
 ## 7.93 The maintainer's five answers
 

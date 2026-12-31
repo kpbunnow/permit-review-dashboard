@@ -170,14 +170,14 @@ A list whose reports are all current is still not compared when it emptied (10 r
 (20 or more), doubled (to 40 or more), or has mostly other records within 14 days (20 or more). These
 are questions to the person, never events: Count These Lists From Now answers them.
 
-### One last check for everyone
+### One last check on every computer
 
-Wanted if possible (D-135, December 31, 2026); the copy on each computer is accepted until then. Not started.
+Personal (D-136, December 31, 2026): it follows the person, and nobody's mark hides a change from somebody else. Built in 7.94 and off until City IT provides a folder ([setup](../DESKTOP_APP.md#one-last-check-on-every-computer-794)).
 
-- Staff can only read the shared folder of the updates, and it must stay so. This needs a second folder that the staff can write to, made by City IT.
-- Each person has a file there, with exactly what is kept on a computer now: record numbers, status words, short codes. No names, addresses, contacts, comments or amounts.
-- The page never reads a path: the local server reads and writes the one folder named in the settings. A folder that cannot be reached means the copy on the computer, and the page says so.
-- To decide: whether a mark is personal (the last check follows the person to any computer; recommended) or common (one person's mark clears it for all, and can hide a change from the person it matters to).
+- Only `ack` travels; the load before stays on each computer. The kept fields are those of the copy on the computer, checked by the server on every read and save.
+- The page names no file and no folder. The server makes the file name from the Windows sign-in; the service, which runs for everybody, has it off.
+- A save names the copy it started from and is refused if the file has changed. The page then joins the two record by record, from the copy both started from. Without one, every record that differs counts as changed on both sides, because a new computer's first load is no check. Such a record waits, alone, for data newer than the file's, and then keeps the value that still shows the record. A state that was not known never stands against one that is. The rule for every doubt: a record may show again, and none is hidden that was not marked.
+- Lists of a computer with another version are kept in the file and not compared.
 
 ## Rounds and acceptance
 
