@@ -603,6 +603,7 @@ R1 to R10 of the maintainer's reliability plan of December 31, 2026: TRIAL-170-P
 - R8: "Assigned To Me"; the Changed card keeps its short label, with "Since my last check" on hover, because the long one would not leave room at 1366. No stable staff identifier is in the queries, so the short code stays, two people it cannot tell apart are named, and nothing more is stored.
 - R9: the contrast failure was a colour still changing when the test looked; the test now ends every change of colour first. Days and priority say what they mean on hover.
 - Left to the maintainer: whether zoning-only permits at issuance should be judged as Online Permits are, who owns a certificate, when a missing professional is right, whether staff call an applicant who is late, and whether keeping the comparison on the computer is accepted.
+- Found by the browser checks on GitHub, after the review had passed: without Assignments, My Review Queue and Unassigned are empty by the new rule, and the page only said that nothing matches. It now says whose data is missing. The coordinator had run the Action Center scenarios alone after changing a rule that every list uses; such a change needs the whole browser suite. Three scenarios took the last person who acted as the reviewer; their data now names the assignee.
 - Not a defect found in production: issuance data that turns from a daily copy to live made false "now ready" changes in a forced test. Its source is live only; it is now held off all the same.
 
 ## 7.91 What changed, and the daily briefing

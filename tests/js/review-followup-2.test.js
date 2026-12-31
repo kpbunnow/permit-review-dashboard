@@ -75,6 +75,15 @@ test('the empty-state reason is the most specific one', () => {
   assert.match(d.emptyStateText(f()), /No permits match this view and your filters/);
   assert.doesNotMatch(d.emptyStateText(f()), /All Views/);
   assert.match(d.emptyStateText(f({ term: 'x' })), /tick All Views/);
+  // 7.92: a queue by person, while nobody reported who has the review.
+  const p = d.makePermit('BLDRES-2026-88010'); p.has_plan = true;
+  d.mergeRow(p, {PlanReview_STATUS: 'Assigned for Review', PlanReview_ACTION_BY_NAME_FML: 'Pat Reviewer'});
+  d.STATE.permits = [p]; d.STATE.today = new Date(2026, 10, 20);
+  const own = {track: 'plan', myReviewer: 'Pat Reviewer'};
+  for (const preset of ['mine', 'unassigned']) assert.match(d.emptyStateText(f(Object.assign({preset}, own))), /not reported for 1 permit in this view/);
+  assert.match(d.emptyStateText(f(own)), /match this view and your filters/);
+  p.wf_tasks = [{id: 'Plan Review', task: 'Plan Review', active: true, complete: false, assignedTo: 'Sam Test', actionBy: '', status: ''}];
+  assert.match(d.emptyStateText(f(Object.assign({preset: 'mine'}, own))), /match this view and your filters/);
   d.STATE.reports.landuse = { at: new Date() };
   assert.match(d.emptyStateText(f({ taskGroups: [], view: d.reviewTypeDef('lu'), rt: 'lu', track: 'lu' })), /^No records match/);
 });

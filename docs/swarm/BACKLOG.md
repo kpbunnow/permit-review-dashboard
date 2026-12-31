@@ -41,6 +41,7 @@ The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). Firs
 | ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
 |---|---|---|---|---|
 | TRIAL-169-S | maintainer and one more staff member | The [checks on a City computer](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md). Benefit: the advice is known to be right for real permits | a staff package | the page is filled in and signed |
+| TRIAL-172-P | P / V | In Historic, a permit with two reviews where the assignment of one is not reported: a new assignee of the other is not listed under Changed (`85-action-changes.js`, the staff part of a mark is one value per rule) | 7.92 | With one of two assignments unknown, a change of the known one is listed once |
 ## Then
 
 Every row is **proposed**. The order is the maintainer's of December 23, 2026

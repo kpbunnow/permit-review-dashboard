@@ -2,7 +2,7 @@
 
 ## 7.92
 
-- **Action Center: who has the work.** Your own work, Unassigned and My Review Queue now follow the assignment in Accela only. Before, the last person who acted could be shown as the reviewer when no assignment was reported. If the data does not say who has a review, it reads Not Reported and is listed under Staff, Assignment Not Reported. The reviewer table in Metrics counts it as Unassigned / not reported.
+- **Action Center: who has the work.** Your own work, Unassigned and My Review Queue now follow the assignment in Accela only. Before, the last person who acted could be shown as the reviewer when no assignment was reported. If the data does not say who has a review, it reads Not Reported and is listed under Staff, Assignment Not Reported. The reviewer table in Metrics counts it as Unassigned / not reported. When My Review Queue or Unassigned is empty and the assignment of some permits is not reported, the page says for how many.
 - **Records in doubt.** If two reports disagree about which Accela record a number is, every list now says Check record identity and nothing else for it. The record stays in the list.
 - **Old data.** A report that is old or failed no longer gives a second reason beside the notice to refresh. Work from the other reports stays.
 - **Missing data is named first.** The notice stands above the Daily Briefing and also names a report that only adds to a list, such as Assignments. Cards do not show 0 while a list is loading. "Nothing is late" is said only when every list is there.

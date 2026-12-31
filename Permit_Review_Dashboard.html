@@ -21234,6 +21234,17 @@ function certificateReadyUnavailable(f){
   return f.track === "cof" && f.cats.length === 1 && f.cats[0] === CAT_READY &&
     !STATE.certificateCurrent && STATE.reports.certificates && STATE.reports.certificates.at;
 }
+// 7.92: how many permits of the open view have a review whose assignment nobody
+// reported (Assignments failed or does not have it). My Review Queue and
+// Unassigned leave them out, so an empty one must not read as "no work".
+function assignmentsMissing(f){
+  if (f.preset !== "mine" && f.preset !== "unassigned") return 0;
+  return STATE.permits.filter(function(p){
+    return inReviewType(permitMembershipRow(p), f.rt) && tasksFor(p, f.track).some(function(t){
+      return taskOwner(t).state === "unknown" && stageOwner(t.cat, t.sub, t.track) === "ours";
+    });
+  }).length;
+}
 function emptyStateText(f, inType){
   if (certificateReadyUnavailable(f)) return "Certificate data could not be refreshed. No permits can be confirmed ready. Press Refresh Data to try again.";
   if (onlineUnavailable(f.view)) return "Online Permits needs current Active Workflow data to exclude Building Code, Zoning and Sign/Letter records. Refresh Active Workflow to verify this queue.";
@@ -21248,6 +21259,9 @@ function emptyStateText(f, inType){
   var missing = inType !== 0 ? null : viewListSources(f.rt).filter(function(id){ return sourceWait((STATE.reports || {})[id]); })[0];
   if (missing) return "The " + REPORT_SOURCES[missing].label + " report is missing, incomplete or out of date, so permits may be missing here. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
+  var unsaid = assignmentsMissing(f);
+  if (unsaid) return "The person assigned is not reported for " + (unsaid === 1 ? "1 permit" : unsaid + " permits") + " in this view, so work may be missing here. Choose All Permits under Queue to see " +
+    (unsaid === 1 ? "it" : "them") + ", or press Refresh Data to try again.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
   if (f.view.readyQueue && f.preset === "bpapproved" && (STATE.reports || {}).siteApprovals && STATE.reports.siteApprovals.uncheckedSites)
@@ -23774,6 +23788,7 @@ function visitWrite(data){
       return true;
     } catch (e) { return false; }
   });
+  if (VISIT.saved) VISIT.unkept = false;           // whatever was marked is in the copy just kept
 }
 // Reads, changes and writes the copies with no other window of this computer
 // in between (Web Locks). Every change starts from what is kept at that

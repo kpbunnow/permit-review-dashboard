@@ -286,6 +286,7 @@ function visitWrite(data){
       return true;
     } catch (e) { return false; }
   });
+  if (VISIT.saved) VISIT.unkept = false;           // whatever was marked is in the copy just kept
 }
 // Reads, changes and writes the copies with no other window of this computer
 // in between (Web Locks). Every change starts from what is kept at that
