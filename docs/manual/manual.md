@@ -169,7 +169,7 @@ load, so it is added when you select **Load Issued Permits**.
   again, review approved, balance no longer due, assigned, newly held, new in a
   list, no longer assigned, or no longer listed. When you have read them, select
   **Mark All … Matching Records As Seen**. It marks the records your choices
-  show, on this computer. A refresh or a restart does not do that for you. After
+  show. A refresh or a restart does not do that for you. After
   90 days it starts again. **Undo** takes back your last marking in this window
   only. If another window has newer data, choose **Refresh Data** first.
   **Compared With** can also show what changed since the load before.
@@ -181,7 +181,9 @@ load, so it is added when you select **Load Issued Permits**.
 - The **Daily Briefing** line gives the few numbers worth a look now. Select a
   number to see its records. It also says how many lists were not compared. **Choose** picks the numbers you want. **Hide Until
   Tomorrow** puts it away for the day.
-- These choices and the comparison stay on this computer. It keeps record numbers,
+- These choices and the comparison stay on this computer. If your office has set
+  up a shared folder for it, your last check follows you to any computer where you
+  sign in. Nobody else's marks change yours. The comparison keeps record numbers,
   statuses and a short code for each staff member, but no names, addresses,
   contacts, comments or amounts. Two people with the same last name and first
   initial have the same code: a change from one to the other is not shown as

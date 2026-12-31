@@ -289,6 +289,75 @@ module.exports = async function (scenario, origin) {
     await q.close();
   });
 
+  // D-136: the answers of serve_dashboard.last_check_answer, on one kept file.
+  await scenario("Action Center: a person's last check follows them to another computer, and works alone when the folder is away", async p => {
+    const file = {rev: "", lists: [], away: false, asked: 0, saves: 0};
+    const share = c => c.route("**/last_check.json", r => {
+      file.asked++;
+      assert.equal(r.request().headers()["x-permit-dashboard"], "last-check");
+      if (file.away) return r.fulfill({status: 503, contentType: "application/json", body: '{"state":"away"}'});
+      if (r.request().method() === "GET") return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev, lists: file.lists})});
+      const b = r.request().postDataJSON();
+      assert.deepEqual(Object.keys(b).sort(), ["lists", "rev"]);
+      for (const l of b.lists) assert.deepEqual(Object.keys(l).sort(), ["at", "n", "rules", "seen", "via", "view"]);
+      if (b.rev !== file.rev) return r.fulfill({status: 409, contentType: "application/json", body: '{"state":"changed"}'});
+      file.rev = String(++file.saves).padStart(64, "0"); file.lists = b.lists;
+      return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev})});
+    });
+    let n = 0;
+    const held = D.issuance().replace(/<Details [^>]*RecordID="BLD[^>]* Holds="0"[^>]*>/g, r => n++ < 6 ? r.replace(/ Holds="0"/, ' Holds="1"') : r);
+    const at = m => new Date(D.TODAY.getTime() + m * 6e4);
+    const idle = w => w.waitForFunction(() => document.activeElement.id === "actCount");
+    const load = async (w, m) => { await w.clock.setFixedTime(at(m)); await w.locator("#refreshBtn").evaluate(e => e.click()); await quiet(w); await settled(w); };
+    const until = async (what, f) => { for (let i = 0; !(await f()); i++) { assert.ok(i < 100, what); await p.waitForTimeout(50); } };
+    const shows = (w, k) => until("Changed shows " + k, async () => await cardCount(w, "changed") === k);
+    const markOne = async (w, last) => {
+      if (await card(w, "changed").getAttribute("aria-pressed") !== "true") await card(w, "changed").click();
+      const id = await w.locator("#actBody tbody tr")[last ? "last" : "first"]().getAttribute("data-record-id"), was = await cardCount(w, "changed");
+      await w.locator("#actSearch").fill(id);
+      await w.waitForFunction(() => document.querySelectorAll("#actBody tbody tr").length === 1);
+      await w.locator("#actSeen").click(); await idle(w);
+      await w.locator("#actSearch").fill("");
+      await shows(w, was - 1);
+    };
+    const saved = k => until("saved " + k, () => file.saves >= k);
+    // The first computer: its first load is the last check, and is kept.
+    await share(p.context()); await start(p); await open(p); await load(p, 1); await saved(1);
+    p.answers["db/issuance"] = [held, 7]; await load(p, 2);
+    const all = await cardCount(p, "changed"); assert.ok(all > 2);
+    let s = file.saves; await markOne(p); await saved(s + 1);
+    // Another computer, its first time: the changes since the check, not a new start.
+    const other = await p.context().browser().newContext();
+    try {
+      await share(other);
+      const q = await other.newPage();
+      await start(q, p.answers); await open(q);
+      // Data from before that check is not compared with it, and says so.
+      await until("older data", async () => /older data; choose Refresh Data/.test(await q.locator("#actChange").innerText()) || (await card(q, "changed").getAttribute("aria-pressed") !== "true" && (await card(q, "changed").click(), false)));
+      await load(q, 2); await shows(q, all - 1);
+      assert.ok(!/No comparison is available/.test(await q.locator("#actBody").innerText()));
+      // Marked there while the folder is away: kept there, and said.
+      file.away = true; s = file.saves;
+      await markOne(q, true);
+      await until("says that it is away", async () => /cannot be reached now/.test(await q.locator("#actChange").innerText()));
+      // Meanwhile one here. Back again, both have both.
+      file.away = false; await markOne(p); await saved(s + 1);
+      await load(q, 3); await shows(q, all - 3);
+      await until("no longer says so", async () => !/cannot be reached now/.test(await q.locator("#actChange").innerText()));
+      await load(p, 3); await shows(p, all - 3);
+      // An undo travels, too.
+      await q.locator("#actSearch").fill("");
+      s = file.saves; await markOne(q); await saved(s + 1); await q.locator("#actUnseen").click(); await idle(q); await saved(s + 2);
+      await load(p, 4); await shows(p, all - 3);
+      // A computer whose own copy is gone takes the file's, and never clears it.
+      await q.evaluate(() => localStorage.removeItem("permit-dash-visit"));
+      await q.reload(); await quiet(q); await open(q); await shows(q, all - 3);
+      await load(p, 5); await shows(p, all - 3);
+    } finally { await other.close(); }
+    // Nothing but numbers and codes: no address, contact or name of anybody.
+    assert.ok(!/Example|@|555-01/.test(JSON.stringify(file.lists)));
+  });
+
   await scenario("Action Center: the briefing's numbers open exactly their records, and its choices are kept", async p => {
     await start(p); await open(p);
     for (const id of await p.locator("[data-act-brief]:not(.act-brief-apart)").evaluateAll(l => l.map(e => e.dataset.actBrief))) {

@@ -183,7 +183,7 @@ def call_with_timeout(fn, seconds, default=None):
 
 def read_settings(root, version_dir):
     """update_source, window_size, active_workflow_source, historic_source,
-    land_use_source, support_email, arrival_model_source, arrival_routes and
+    land_use_source, support_email, last_check_folder, arrival_model_source, arrival_routes and
     arrival_times.
     Per-machine settings.ini beats the default shipped in the release;
     PERMIT_DASH_UPDATE_SOURCE beats both for the update folder (and
@@ -218,6 +218,8 @@ def read_settings(root, version_dir):
         "land_use_source": str(section.get("land_use_source", "")).strip().strip('"'),
         # 6.57: "Report a problem" drafts go here (sd.set_support_email).
         "support_email": str(section.get("support_email", "")).strip().strip('"'),
+        # 7.94: where each person's last check is kept (sd.set_last_check_folder).
+        "last_check_folder": str(section.get("last_check_folder", "")).strip().strip('"'),
         # 6.65: the Inspections model folder (sd.set_arrival_sources); blank
         # = the update folder's arrival_model subfolder.
         "arrival_model_source": str(section.get("arrival_model_source", "")).strip().strip('"'),
@@ -959,6 +961,8 @@ def apply_data_sources(settings, root=None):
     if not os.environ.get("PERMIT_DASH_SUPPORT_EMAIL", "").strip() and \
             not sd.set_support_email(settings.get("support_email", "")):
         log.warning("support_email is not one email address; it was ignored")
+    if not sd.set_last_check_folder(settings.get("last_check_folder", ""), settings.get("update_source", "")):
+        log.warning("last_check_folder must be a full path outside the update folder; it was ignored")
     # The Inspections model pack and this person's last-good copy of it
     # (outside versions/, so an update never replaces it).
     sd.set_arrival_sources(settings.get("arrival_model_source", ""), settings.get("update_source", ""),

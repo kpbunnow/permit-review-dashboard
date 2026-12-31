@@ -96,6 +96,30 @@ computer tries the database first. To put one computer back on the report
 server, set the key to `report` in its `settings.ini`; to put everyone back,
 set it to `report` in the release's `launcher_settings.ini` and publish.
 
+### One last check on every computer (7.94)
+
+The Action Center remembers on each computer what a person last marked as seen.
+With a shared folder, that last check follows the person to any computer.
+Without one, nothing changes. To turn it on:
+
+1. Ask City IT for a **new** folder, for example
+   `\\fileserver\apps\PermitDashboardLastCheck`. Staff need to read, create,
+   change and delete files there. Best: each person can open only the files they
+   made (Windows: **CREATOR OWNER**). It must be outside the update folder, which
+   staff must only read. The app refuses a folder in or around it.
+2. Name it when the package is built:
+   `python tools/make_update_package.py --target production --last-check-folder PATH`,
+   or for one computer in its own `settings.ini` as `last_check_folder = PATH`.
+3. Mark a record as seen on one computer, open the Action Center on another with
+   the same Windows sign-in, and see that it is not listed.
+
+There is one small file for each person. Its name is a code made from the Windows
+sign-in, but Windows shows who made a file. It holds record numbers, status words
+and short codes for assigned staff. It holds no names, addresses, contacts,
+comments or amounts. If the folder cannot be reached, each computer uses its own
+copy, says so, and joins the two later. Deleting a file does no harm: the next
+computer that opens the Action Center writes its own copy.
+
 ### Where problem reports go (6.57)
 
 **Report a problem** (in Support details, and on the error screen) opens an

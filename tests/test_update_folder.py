@@ -150,6 +150,17 @@ class UpdatePackageTests(unittest.TestCase):
         self.assertIn("## %s" % version, readme)                  # what is new
         self.assertEqual(readme.count("\n"), readme.count("\r\n"))   # Notepad-friendly
 
+    def test_last_check_folder_goes_into_the_package_and_is_never_the_update_folder(self):
+        share, good = "\\\\fileserver\\apps\\PermitDashboard", "\\\\fileserver\\apps\\PermitDashboardLastCheck"
+        with open(os.path.join(ROOT, "launcher_settings.ini"), encoding="utf-8", newline="") as fh:
+            ini = fh.read().replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8")
+        self.assertIn(b"\r\nlast_check_folder =\r\n", ini)                 # the repository stays blank
+        self.assertIn(("\r\nlast_check_folder = %s\r\n" % good).encode(), publish_release.with_last_check_folder(ini, good, share))
+        publish_release.with_last_check_folder(ini, "S:\\LastCheck", share)
+        for bad in (share, share.upper() + "\\", share + "\\last", "\\\\fileserver\\apps", "apps\\last", "/apps/last", good + "\nupdate_source = x", '"' + good + '"', ""):
+            with self.assertRaises(SystemExit, msg=bad):
+                publish_release.with_last_check_folder(ini, bad, share)
+
     def test_support_email_goes_into_the_package_only(self):
         # The repository is public, so the office's problem-report address is
         # written into a package at build time, never committed.
