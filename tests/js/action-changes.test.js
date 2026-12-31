@@ -242,6 +242,13 @@ test('PI6: each report a list reads can stop its comparison, and a doubted recor
   const D = s.D, doubt = D.visitNow(s.records, D.intelContext(new Date(), D.STATE.reports)), kept = D.visitTake(D.visitEmpty(), doubt, s.at).data;
   assert.equal(D.visitChanges(s.records, s.now, kept.ack, D.visitListed).rows.length, 0);
   assert.equal(D.visitChanges(s.records, doubt, D.visitTake(D.visitEmpty(), s.now, s.at).data.ack, D.visitListed).rows.length, 0);
+  // New in the list while in doubt: marked as seen, it is gone.
+  const before = plain(D.visitTake(D.visitEmpty(), s.now, s.at).data); delete before.ack.issue.n['BLDRES-2099-00002'];
+  D.VISIT.data = D.visitClean(before, new Date()); D.VISIT.saved = false; D.VISIT.taken = {now: doubt};
+  const rows = () => D.visitChanges(s.records, doubt, D.VISIT.data.ack, D.visitListed).rows.filter(r => r.id === 'BLDRES-2099-00002' && r.views.includes('issue'));
+  assert.equal(rows().length, 1);
+  D.visitMark(rows().map(change => ({id: change.id, change})), false, new Date());
+  assert.equal(rows().length, 0);
   assert.equal(D.visitTake(plain(kept), s.now, new Date()).data.ack.issue.n['BLDRES-2099-00002'], s.now.issue.n['BLDRES-2099-00002']);
 });
 
@@ -417,6 +424,11 @@ test('R8: a name that was only not reported before is no assignment', () => {
   const said = was => plain(D.visitDiff('ZON-REVIEW~A~' + was + '~~', 'ZON-REVIEW~A~' + code + '~~', f, zon).map(c => c.text));
   assert.deepEqual(said('?'), []);
   assert.deepEqual(said('-'), ['Assigned to Sam Test']);
+  // From then on the name counts: the next person is news.
+  const known = D.visitLearned('ZON-REVIEW~A~?~~d', 'ZON-REVIEW~B~' + code + '~~z');
+  assert.equal(known, 'ZON-REVIEW~A~' + code + '~~d');
+  assert.equal(D.visitLearned(known, 'ZON-REVIEW~B~-~~z'), known);
+  assert.deepEqual(plain(D.visitDiff(known, 'ZON-REVIEW~A~' + D.staffCode('Alex Sample') + '~~d', [{staff: 'Alex Sample', ruleId: 'PI-ZON-REVIEW', destination: 'zon', explanation: ''}], zon).map(c => c.text)), ['Assigned to Alex Sample']);
   assert.deepEqual(plain(D.visitDiff('ZON-REVIEW~A~?~~', 'ZON-UNASSIGNED~A~-~~', f, zon).map(c => c.kind)), []);
 });
 test('R5: the load before moves on after a sudden change, which is not compared', () => {
@@ -425,6 +437,11 @@ test('R5: the load before moves on after a sudden change, which is not compared'
   [18, 40, 18, 17].forEach((n, i) => { data = D.visitTake(data, {zon: {at: '2099-03-18T0' + i + ':00:00.000Z', via: 'v', rules: 'r', n: list(n)}}, new Date(2099, 2, 18, i)).data; });
   assert.equal(Object.keys(data.cur.zon.n).length, 17);
   assert.equal(Object.keys(data.prev.zon.n).length, 18);
+  // One empty answer in between makes nothing new, neither then nor after it.
+  data = D.visitEmpty();
+  const seen = [33, 0, 33, 33].map((n, i) => { const now = {at: '2099-03-18T0' + i + ':00:00.000Z', via: 'v', rules: 'r', n: list(n)};
+    data = D.visitClean(plain(D.visitTake(data, {zon: now}, new Date()).data), new Date()); return data.prev.zon ? D.visitApart(data.prev.zon, now) : ''; });
+  assert.match(seen[1], /empty now/); assert.match(seen[2], /very different/); assert.equal(seen[3], '');
 });
 test('R4: marks that could not be saved give way to those another window saved', () => {
   const kept = store(), edit = {issuance: x => PAID2(PROF(x))}; openWindow(kept);

@@ -980,3 +980,19 @@ The target of 5% on the first load is met with a normal day's data. With almost 
 same machine, gave larger differences in both directions (Site Plan open +45%, which did not repeat).
 Memory in that run: 211 to 214 MB (main), 497 to 506 MB (47,000 issued permits), 657 to 648 MB (everything).
 Page elements +47; requests unchanged.
+
+### 7.91 against 7.92
+
+The same method: five rounds of three runs, the builds in turn; milliseconds, median and p95 of fifteen.
+2,000 permits, the Action Center closed. The release comparison found no difference in any other view, in eight situations.
+
+| Step | 7.91 | 7.92 | Median |
+|---|---|---|---|
+| First load | 1,329 / 1,455 | 1,336 / 1,428 | +0.5% |
+| Change of view | 298 / 349 | 294 / 365 | -1.3% |
+| Search | 292 / 357 | 291 / 326 | -0.3% |
+| Refresh one report | 633 / 688 | 622 / 731 | -1.7% |
+| Refresh all | 588 / 659 | 588 / 672 | 0% |
+| Memory, MB | 212 | 213 | +0.5% |
+
+Requests are the same. The comparison with the last check takes as long as in 7.91 (1,500 permits 9 ms, 246 KB; 6,000 permits 45 ms, 980 KB).

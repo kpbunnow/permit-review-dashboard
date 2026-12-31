@@ -23694,6 +23694,7 @@ function visitApart(before, now){
   if (visitOlder(before, now)) return "this window has older data; choose Refresh Data";
   if (before.rules !== now.rules) return "the dashboard now reads it another way";
   if (before.via !== now.via) return "its data came from another source than before";
+  if (before.odd) return "the load before was very different";
   return visitPopulation(before, now);
 }
 // Every report said it is whole, and still the list is not believable as the
@@ -23728,6 +23729,7 @@ function visitClean(value, now){
       var ids = Object.keys(c.n);
       if (ids.length > CONFIG.ACTION_CENTER.CHANGES_MAX_RECORDS || ids.some(function(id){ return typeof c.n[id] !== "string" || c.n[id].length > 600; })) return;
       out[part][v.id] = {at: c.at, via: c.via, rules: c.rules, seen: c.seen, n: Object.assign(Object.create(null), c.n)};
+      if (c.odd === true) out[part][v.id].odd = true;
     });
   });
   return out;
@@ -23740,7 +23742,7 @@ function visitRead(now){
   if (!VISIT.saved && VISIT.data) {
     if (raw === VISIT.raw) return VISIT.data;
     VISIT.saved = true;
-    VISIT.notes.refused = "Another window saved its marks. The ones made here could not be saved, so those records show again.";
+    if (VISIT.unkept) VISIT.notes.refused = "Another window saved its marks. The ones made here could not be saved, so those records show again.";
   }
   if (VISIT.data && raw === VISIT.raw) return VISIT.data;     // another tab may have marked it since
   var value = null;
@@ -23784,6 +23786,14 @@ function visitLocked(work, done){
   function run(){ if (!ran) { ran = true; work(); } }
   locks.request(VISIT_KEY, function(){ run(); }).catch(function(){ run(); }).then(function(){ if (done) done(); });
 }
+function visitLearned(was, is){
+  if (is === undefined || is === VISIT_DOUBT || was === is) return was;
+  if (was === VISIT_DOUBT) return is;
+  var a = was.split("~"), b = is.split("~");
+  if (a[2].split(",").indexOf("?") < 0 || b[2].split(",").indexOf("?") >= 0) return was;
+  a[2] = b[2];
+  return a.join("~");
+}
 // Takes this load in. Pure: returns new copies, and whether anything moved.
 function visitTake(data, now, when){
   var out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: Object.assign({}, data.prev), cur: Object.assign({}, data.cur)}, moved = false, again = [];
@@ -23799,18 +23809,21 @@ function visitTake(data, now, when){
       delete out[part][id]; moved = true;
     });
     if (!out.ack[id]) { out.ack[id] = copy; moved = true; }
-    // A record nobody could identify counts from the first load that can.
-    var known = visitOlder(out.ack[id], c) ? [] : Object.keys(out.ack[id].n).filter(function(r){ return out.ack[id].n[r] === VISIT_DOUBT && c.n[r] !== undefined && c.n[r] !== VISIT_DOUBT; });
+    // What was not known then (which record, who has it) counts from the first
+    // load that says it.
+    var known = visitOlder(out.ack[id], c) ? [] : Object.keys(out.ack[id].n).filter(function(r){ return visitLearned(out.ack[id].n[r], c.n[r]) !== out.ack[id].n[r]; });
     if (known.length) {
       out.ack[id] = Object.assign({}, out.ack[id], {n: Object.assign(Object.create(null), out.ack[id].n)});
-      known.forEach(function(r){ out.ack[id].n[r] = c.n[r]; });
+      known.forEach(function(r){ out.ack[id].n[r] = visitLearned(out.ack[id].n[r], c.n[r]); });
       moved = true;
     }
     // A sudden change of the list is withheld when it is compared; the load
-    // before moves on all the same, or it would stay behind for good.
-    var why = out.cur[id] ? visitApart(out.cur[id], c) : "";
-    if (!out.cur[id]) { out.cur[id] = copy; moved = true; }
-    else if (out.cur[id].at !== c.at && (!why || why === visitPopulation(out.cur[id], c))) { out.prev[id] = out.cur[id]; out.cur[id] = copy; moved = true; }
+    // before moves on all the same, or it would stay behind for good. Such a
+    // load is `odd`: the next one is not compared with it either.
+    var last = out.cur[id], sudden = last ? visitPopulation(last, c) : "", why = last ? visitApart(Object.assign({}, last, {odd: false}), c) : "";
+    if (sudden) copy = Object.assign({}, copy, {odd: true});
+    if (!last) { out.cur[id] = copy; moved = true; }
+    else if (last.at !== c.at && (!why || why === sudden)) { out.prev[id] = out.cur[id]; out.cur[id] = copy; moved = true; }
   });
   return {data: out, moved: moved, again: again};
 }
@@ -23938,7 +23951,7 @@ function visitMark(rows, whole, when){
   function mark(id, ids, seen){
     var was = data.ack[id], n = Object.assign(Object.create(null), out.ack[id].n), u = undo[id] = undo[id] || {seen: [was.seen, seen || was.seen], n: Object.create(null)};
     ids.forEach(function(r){
-      if (n[r] === now[id].n[r] || now[id].n[r] === VISIT_DOUBT) return;
+      if (n[r] === now[id].n[r] || now[id].n[r] === VISIT_DOUBT && n[r] !== undefined) return;
       u.n[r] = [n[r], now[id].n[r]];
       if (now[id].n[r] === undefined) delete n[r]; else n[r] = now[id].n[r];
     });
@@ -23952,6 +23965,7 @@ function visitMark(rows, whole, when){
   if (!Object.keys(undo).length) return;
   VISIT.undo = undo;
   visitWrite(out);
+  VISIT.unkept = !VISIT.saved;                     // marks only this page has
 }
 function visitCopy(c, when){ return {at: c.at, via: c.via, rules: c.rules, seen: when.toISOString(), n: c.n}; }
 // The lists that have current data and still cannot be compared (another source,
