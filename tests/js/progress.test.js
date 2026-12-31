@@ -103,6 +103,19 @@ test('PI5: the LM agencies are one step, never done while one is not', () => {
     assert.equal(s.text, r.completed + ' of ' + r.total + ' agency reviews complete');
     if (s.state === 'done') assert.equal(r.completed, r.total);
   }
+  // Finished when its own row says so; without that row it is not known.
+  const parent = change => {
+    const E = domain(), n = new Map();
+    E.mergeLandUseRows(n, E.parseLandUseXml(fixture('site_plan_cases_answer.xml')));
+    change(n.get('LNDUSE-2099-00021'));
+    keep(E, n);
+    return step(E, n.get('LNDUSE-2099-00021'), 'LM Agency Verification');
+  };
+  const own = t => t.task === 'LM Agency Verification';
+  assert.equal(parent(q => Object.assign(q.lu_tasks.find(own), {complete: true, active: false, status: 'Approved'})).state, 'done');
+  const gone = parent(q => { q.lu_tasks = q.lu_tasks.filter(t => !own(t)); });
+  assert.equal(gone.state, 'now');
+  assert.match(JSON.stringify(gone.facts), /no row for this task/);
 });
 
 test('PI7: each kind of evidence is one of six relationships, and only an Accela link is one', () => {
@@ -124,8 +137,31 @@ test('PI7: a building permit names the Site Plans at its location as inferred, b
   assert.deepEqual(plain(D.relatedRecords(near).map(r => [r.id, r.relation])), [['LNDSPR-2026-90003', 'conflicting']]);
   assert.equal(D.relatedRecords(other).length, 0, 'the same number with another key is another permit');
   assert.equal(D.relatedRecords(none).length, 0);
+  same.accela_id3 = '';
+  assert.equal(D.relatedRecords(same).length, 0, 'a permit without its whole key is not matched by its number');
+  same.accela_id3 = '00011';
   assert.equal(m.size, before + 4, 'no record is added');
   assert.ok(!D.recordProgress(same).some(s => /LND/.test(JSON.stringify(s))), 'a place in common is no step of the permit');
+});
+
+test('PI7: a record whose reports disagree on its key has no related records', () => {
+  const related = key => {
+    const D = domain(), m = new Map();
+    D.mergeMainSnapshot(m, D.parseReportXml(fixture('review_cases_main.xml').replace(/RECORD_ID="BLDNRC-2099-00001" T_ID1="[^"]*" T_ID2="[^"]*" T_ID3="[^"]*"/, 'RECORD_ID="BLDNCH-2099-00167" T_ID1="' + key + '" T_ID2="00000" T_ID3="00167"')));
+    D.mergeIssuanceRows(m, D.parseIssuanceXml(fixture('issuance_cases_answer.xml')));
+    keep(D, m);
+    return plain(D.relatedRecords(m.get('BLDNCH-2099-00167')).map(r => [r.id, r.relation]));
+  };
+  assert.deepEqual(related('99ISS'), [['BLDNRC-2099-00931', 'linked']]);
+  assert.deepEqual(related('ZZZZZ'), []);
+});
+
+test('PI5: certificate data that is not current meets nothing in the progress', () => {
+  const D = domain(new Date(2026, 11, 20)), m = new Map();
+  D.mergeCertificateRows(m, D.parseCertificatesXml(fixture('co_cases_answer.xml')));
+  keep(D, m);
+  D.STATE.reports.certificates.ok = false; D.STATE.reports.certificates.stale = true;
+  for (const p of m.values()) assert.deepEqual(plain(step(D, p, 'Certificate Of Occupancy').facts), [{ok: null, text: 'The certificate data is not current'}]);
 });
 
 test('PI5: the window\'s first line and the Action Center recommend the same step', () => {

@@ -175,6 +175,14 @@ test('PI3: an issued permit is recommended exactly in its hand-written queues', 
   assert.equal(issuedProblem(s), null);
   assert.equal(unsound(s), null);
 });
+test('PI8: scheduled inspections without a known date are no reason to follow up', () => {
+  // An older server that does not count the undated ones: the list keeps it under Inspection Scheduled.
+  const s = page(SPRING, {issued: {}, issuedInspections: {}}, (D, m) => {
+    D.mergeIssuedRows(m, D.parseIssuedXml(fixture('issued_cases_answer.xml')));
+    D.mergeIssuedInspectionRows(m, D.parseIssuedInspectionsXml(fixture('issued_inspections_cases_answer.xml').replace(/ InspectionsUndated="[^"]*"/g, '')));
+  });
+  assert.ok(!ids(s.found.get('BLDRES-2099-00126')).includes('PI-ISD-NEEDINSP'));
+});
 test('PI8: without the inspection summary no permit is said to need an inspection', () => {
   const s = issued({issuedInspections: {at: null, ok: false}});
   assert.ok(!Array.from(s.found.values()).flat().some(f => /INSP$/.test(f.ruleId)));

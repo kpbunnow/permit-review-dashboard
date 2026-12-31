@@ -85,8 +85,12 @@ function landProgress(p){
     else if (landUseTaskOpen(t)) open.push(progressStep("now", t.task || "Task without a name", t.date, t.status || "Not started"));
   });
   done.sort(function(a, b){ return (a.date || 0) - (b.date || 0); });
-  if (r.total) open.push(progressStep(!r.unfinished.length && !r.parentId && !r.check ? "done" : "now", parent, r.since, r.completed + " of " + r.total + " agency reviews complete",
-    r.check ? r.problems.map(function(text){ return {ok: null, text: text.replace(/\.$/, "")}; }) : []));
+  // Finished only when its own row says so: the queries leave out a parent that is
+  // no longer active, and an absent row proves nothing (landReadiness).
+  var said = (p.lu_tasks || []).some(function(t){ return collapse(t.task) === name && taskCompleted(t); }), unsure = r.check ? r.problems.slice() : [];
+  if (r.total && !unsure.length && !r.parentId && !said) unsure.push("The report has no row for this task");
+  if (r.total) open.push(progressStep(!r.unfinished.length && !r.parentId && !r.check && said ? "done" : "now", parent, r.since, r.completed + " of " + r.total + " agency reviews complete",
+    unsure.map(function(text){ return {ok: null, text: text.replace(/\.$/, "")}; })));
   return done.concat(open);
 }
 
@@ -142,11 +146,13 @@ function sitePlansAt(p){
   if (identityConflict(p)) return [];
   // The number alone is not the permit: every reported part of its key must agree.
   return (_sitePlansOf.index.get(p.record_id) || []).filter(function(x){
-    return [p.accela_id1, p.accela_id2, p.accela_id3].every(function(part, i){ return !part || part === x.key[i]; });
+    return [p.accela_id1, p.accela_id2, p.accela_id3].every(function(part, i){ return !!part && part === x.key[i]; });
   });
 }
 // [{html, id, relation, status, about}] : linked building permits first, then the inferred ones.
 function relatedRecords(p){
+  // Two reports disagree on which record this is: nothing is known to be linked to it.
+  if (identityConflict(p)) return [];
   var seen = {}, out = [], iss = issuanceFactTask(p);
   (iss && issuanceBuildings(iss.evidence.buildings) || []).concat(p.has_itk && p.itk_item && p.itk_item.buildings || []).forEach(function(b){
     if (seen[b.id]) return;
