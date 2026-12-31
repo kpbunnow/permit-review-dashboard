@@ -158,7 +158,10 @@ REVIEW_TYPES.forEach(function(view){
     sources: view.countsNeed ? [view.report, view.countsNeed] : [view.report],
     when: view.why.replace(/\.$/, "") + (view.todo.unlessBooked ? " No inspection is scheduled" : ""),
     applies: function(x){
-      return x.view.id === view.id && !!view.rowReason(x.p, STATE.today) && !(view.todo.unlessBooked && issuedSchedule(x.p.isd_item.insp, STATE.today).booked);
+      if (x.view.id !== view.id || !view.rowReason(x.p, STATE.today)) return false;
+      // Not known whether one is scheduled: the list keeps it under Inspection Scheduled, too.
+      var next = view.todo.unlessBooked && issuedSchedule(x.p.isd_item.insp, STATE.today);
+      return !next || !next.booked && !next.unsure;
     },
     leads: yes,
     action: function(){ return view.todo.action; },
