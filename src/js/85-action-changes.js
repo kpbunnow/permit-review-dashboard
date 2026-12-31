@@ -56,7 +56,7 @@ function visitState(p, view, findings){
     var id = f.ruleId.slice(3);
     if (rules.indexOf(id) < 0) rules.push(id);
     if (staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
-    if (!tasks[f.task.id]) { tasks[f.task.id] = true; words.push([f.task.cat || "", f.task.sub || ""].filter(Boolean).join(" / ")); }
+    if (!tasks[f.task.id]) { tasks[f.task.id] = true; words.push((f.task.track === "iss" && view.track !== "iss" ? "^" : "") + [f.task.cat || "", f.task.sub || ""].filter(Boolean).join(" / ")); }
   });
   return [rules.join(","), words.sort().join(";"), staff.sort().join(","), view.track === "lu" ? String(landReadinessFor(p).completed) : ""].join("~");
 }
@@ -73,7 +73,10 @@ function visitRuleOf(short){
   return _visitRules.by[short] || null;
 }
 function visitGroup(parts){ var r = visitRuleOf(parts.rules[0]); return r ? actionGroupOf(r.kind) : ""; }
-function visitApproved(words){ return words !== "" && words.split(";").every(function(w){ return w.indexOf(CAT_REV_DONE) === 0 || w.indexOf(CAT_READY) === 0; }); }
+// "^": the review's permit is at Permit Issuance, so its review was over. That
+// it was approved is said only when the review's own status says so.
+function visitApproved(words){ return words !== "" && words.split(";").every(function(w){ return w.indexOf(CAT_REV_DONE) === 0; }); }
+function visitAtIssuance(words){ return words.charAt(0) === "^"; }
 function visitOwes(parts){ return parts.rules.some(function(r){ var rule = visitRuleOf(r); return !!rule && rule.kind === "payment"; }); }
 
 // Every meaningful difference of one record in one list: [{kind, text}].
@@ -82,7 +85,8 @@ function visitDiff(before, after, findings){
   function say(kind, text){ out.push({kind: kind, text: text}); }
   if (to === "ready" && from !== "ready") say("ready", "Now ready");
   else if (from === "waiting" && to === "attention") say("again", "Can move again");
-  if (visitApproved(b.words) && !visitApproved(a.words) && findings.some(function(f){ return ["plan", "zon", "hist"].indexOf(reviewTypeDef(f.destination).track) >= 0; })) say("approved", "Review approved");
+  if (visitAtIssuance(b.words) && !visitAtIssuance(a.words)) say("status", "Now at Permit Issuance");
+  if (visitApproved(b.words) && !visitApproved(a.words) && !visitAtIssuance(a.words) && findings.some(function(f){ return ["plan", "zon", "hist"].indexOf(reviewTypeDef(f.destination).track) >= 0; })) say("approved", "Review approved");
   if (visitOwes(a) && !visitOwes(b)) say("paid", "Balance no longer due");
   if (a.done !== null && b.done !== null && b.done > a.done) say("agency", (b.done - a.done) + (b.done - a.done === 1 ? " more agency review" : " more agency reviews") + " complete");
   var added = b.staff.filter(function(s){ return !hasStaff(a.staff, s); });
@@ -96,12 +100,13 @@ function visitDiff(before, after, findings){
       var rule = visitRuleOf(r);
       return rule && a.rules.indexOf(r) < 0 && (actionGroupOf(rule.kind) === "waiting" || rule.kind === "verify");
     });
-    if (held.length) say("held", held.map(function(r){ return visitRuleOf(r).name; }).join("; "));
+    var why = findings.filter(function(f){ return held.indexOf(f.ruleId.slice(3)) >= 0; }).map(function(f){ return f.explanation; });
+    if (why.length) say("held", "Now held: " + why.join("; "));
   }
   if (!out.length && a.words !== b.words && b.words) say("status", "Status changed to " + visitWords(b.words) + (a.words ? ", from " + visitWords(a.words) : ""));
   return out;
 }
-function visitWords(words){ return words.split(";").map(function(w){ var f = w.split(" / "); return f[1] || f[0]; }).join(", "); }
+function visitWords(words){ return words.split(";").map(function(w){ var f = w.replace("^", "").split(" / "); return f[1] || f[0]; }).join(", "); }
 
 // --- Which lists can be compared --------------------------------------------
 function visitViews(){

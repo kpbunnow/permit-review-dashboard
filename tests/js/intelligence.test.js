@@ -251,8 +251,8 @@ test('PI4: text from the reports is escaped', () => {
 
 test('PI4: saved preferences are read strictly', () => {
   const D = domain();
-  assert.deepEqual(plain(D.normalizeActionPrefs({open: 'yes', scope: 'everything', me: 7})), {open: false, scope: 'all', me: ''});
-  assert.deepEqual(plain(D.normalizeActionPrefs({open: true, scope: 'mine', me: 'Pat Example', extra: 1})), {open: true, scope: 'mine', me: 'Pat Example'});
+  assert.deepEqual(plain(D.normalizeActionPrefs({open: 'yes', scope: 'everything', me: 7, briefOff: 'never', briefSkip: ['x', 'ready']})), {open: false, scope: 'all', me: '', briefOff: '', briefSkip: ['ready']});
+  assert.deepEqual(plain(D.normalizeActionPrefs({open: true, scope: 'mine', me: 'Pat Example', extra: 1, briefOff: '2026-12-31'})), {open: true, scope: 'mine', me: 'Pat Example', briefOff: '2026-12-31', briefSkip: []});
   for (const bad of [null, [], 'x', 3]) assert.equal(D.normalizeActionPrefs(bad).open, false);
 });
 

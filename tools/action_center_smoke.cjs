@@ -164,6 +164,77 @@ module.exports = async function (scenario, origin) {
     if (!(await rows(p)).length) assert.match(await p.locator(".act-empty").innerText(), /No list could be loaded/);
   });
 
+  await scenario("Action Center: a change stays until it is marked as seen, through refreshes, failures and a restart", async p => {
+    let minute = 0;
+    const refresh = async () => { await p.clock.setFixedTime(new Date(D.TODAY.getTime() + ++minute * 6e4)); await p.locator("#refreshBtn").evaluate(e => e.click()); await quiet(p); await settled(p); };
+    await start(p); await open(p);
+    assert.equal(await cardCount(p, "changed"), 0, "the first use counts from now");
+    // One balance is paid.
+    const xml = D.issuance(), paid = /<Details [^>]*RecordID="(BLD[^"]+)"[^>]* Balance="[1-9][^"]*"[^>]*>/.exec(xml);
+    p.answers["db/issuance"] = [xml.replace(paid[0], paid[0].replace(/ Balance="[^"]*"/, ' Balance="0"')), 7];
+    await refresh();
+    assert.equal(await cardCount(p, "changed"), 1);
+    await card(p, "changed").click();
+    const row = p.locator("#actBody tbody tr");
+    assert.equal(await row.getAttribute("data-record-id"), paid[1]);
+    assert.match(await row.innerText(), /Balance no longer due/i);
+    assert.match(await p.locator("#actBody thead").innerText(), /What Changed/i);
+    await refresh();
+    assert.equal(await row.count(), 1, "a refresh is no reading");
+    await p.locator("#actSince").selectOption("prev");
+    assert.equal(await row.count(), 0, "nothing since the load before");
+    await p.locator("#actSince").selectOption("ack");
+    // Another section and back, then a failed report: nothing is lost, nothing is made up.
+    await p.locator("input[name=section][value=bcr]").locator("..").click(); await quiet(p); await open(p);
+    assert.equal(await cardCount(p, "changed"), 1);
+    const good = p.answers["db/issuance"];
+    p.answers["db/issuance"] = null; await refresh();
+    assert.equal(await cardCount(p, "changed"), 0);
+    if (!(await p.locator("#actSince").count())) await card(p, "changed").click();
+    assert.match(await p.locator("#actChange").innerText(), /Not compared:.*data is not current/);
+    p.answers["db/issuance"] = good; await refresh();
+    assert.equal(await cardCount(p, "changed"), 1);
+    await p.reload(); await quiet(p); await open(p);
+    assert.equal(await cardCount(p, "changed"), 1, "after a restart");
+    // Marked, taken back, marked again.
+    await card(p, "changed").click();
+    await p.locator("#actSeen").click();
+    assert.equal(await cardCount(p, "changed"), 0);
+    assert.equal(await p.evaluate(() => document.activeElement.id), "actCount");
+    await p.locator("#actUnseen").click();
+    assert.equal(await cardCount(p, "changed"), 1);
+    await p.locator("#actSeen").click();
+    await p.reload(); await quiet(p); await open(p);
+    assert.equal(await cardCount(p, "changed"), 0);
+    // A record that left: its number only.
+    p.answers["db/issuance"] = [good[0].replace(/<Details [^>]*RecordID="BLD[^>]*>/, ""), 7]; await refresh();
+    await card(p, "changed").click();
+    assert.match(await p.locator("#actBody").innerText(), /No longer in/);
+    assert.equal(await p.locator("#actBody .act-details").count(), 0);
+  });
+
+  await scenario("Action Center: the briefing's numbers open exactly their records, and its choices are kept", async p => {
+    await start(p); await open(p);
+    for (const id of await p.locator("[data-act-brief]").evaluateAll(l => l.map(e => e.dataset.actBrief))) {
+      const b = p.locator(`[data-act-brief="${id}"]`), n = Number((await b.locator("strong").innerText()).replace(/,/g, ""));
+      await b.click();
+      assert.equal((await rows(p)).length, n, id);
+    }
+    await p.locator("#actBrief summary").click();
+    await p.locator('[data-act-brief-item="ready"]').uncheck();
+    assert.equal(await p.locator('[data-act-brief="ready"]').count(), 0);
+    assert.equal(await p.locator("#actBrief details").getAttribute("open"), "");
+    await p.locator("#actBriefHide").click();
+    await p.reload(); await quiet(p); await open(p);
+    assert.equal(await p.locator("#actBrief").isVisible(), false);
+    await p.locator("#actBriefShow").click();
+    assert.equal(await p.locator("#actBrief").isVisible(), true);
+    assert.equal(await p.locator('[data-act-brief="ready"]').count(), 0, "the choice is kept");
+    await p.locator("#actBriefHide").click();
+    await p.clock.setFixedTime(new Date(D.TODAY.getTime() + 864e5)); await p.reload(); await quiet(p); await open(p);
+    assert.equal(await p.locator("#actBrief").isVisible(), true, "back the next day");
+  });
+
   await scenario("Action Center: over My Work its lists load and stay current, and a failed one is asked for alone", async p => {
     await start(p);
     await p.locator("#workCenterBtn").click(); await quiet(p); await open(p);

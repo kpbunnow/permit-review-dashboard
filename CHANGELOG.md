@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.91
+
+- **What changed.** The Action Center has a Changed card: what became ready, can move again, was approved, paid, assigned, newly held, is new in a list or left one since your last check. A change stays there until you select Mark As Seen, also after a refresh or a restart. You can also compare with the load before. If a report fails or is old, its list is not compared, and the page says so. Issued Permits is not compared.
+- **Daily Briefing.** One line on top of the Action Center with the numbers worth a look: near or past a limit, ready, to check, and what changed. Each opens its records. Choose which numbers you want, or hide it until tomorrow.
+- **On this computer only.** The comparison keeps record numbers and status words. It keeps no names, addresses, contacts, comments or amounts.
+
 ## 7.90
 
 - **Action Center: every list.** It now covers Building Code, Zoning, Sign/Letter, Historic, Site Plan and Certificate Of Occupancy as well as Online Permits. Issued Permits is added with Load Issued Permits, because it takes longer to load. Work past its limit comes first. Site Plan readiness is unchanged.

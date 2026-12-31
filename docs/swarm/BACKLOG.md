@@ -40,9 +40,7 @@ The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). Firs
 
 | ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
 |---|---|---|---|---|
-| TRIAL-166-P | P / V | PI6, PI10: what changed since the last visit, and a daily briefing. Benefit: staff start with what is new | 7.90 | a failed refresh never makes a change; no personal data stored |
-| TRIAL-167-S | S / V | PI8, PI9: final adversarial review, speed against 7.88, workstation checklist. Benefit: trust before staff use | TRIAL-166-P | the measured numbers and the checklist |
-
+| TRIAL-167-S | S / V | PI8, PI9: final adversarial review, speed against 7.88, workstation checklist. Benefit: trust before staff use 
 ## Then
 
 Every row is **proposed**. The order is the maintainer's of December 23, 2026
