@@ -596,6 +596,7 @@ Round 5 of the [Permit Intelligence Engine](../plans/PERMIT_INTELLIGENCE_ENGINE.
 
 - D-129, decided by the coordinator: a change stays until the person marks it as seen; a refresh never does. A list is compared only while every report its rules read is current and came the same way as before, and not when it lost more than half its records: those are said, and the copies stay. Kept for at most 90 days, at most 8,000 records a list. Issued Permits is left out: it is long, loaded on request, and its permits leave by date. A record that left every list says only that. A time limit that passes is no change; the briefing counts it.
 - What is kept on the computer: record numbers, rule names, the dashboard's status words, a count of agency reviews, and for a person the first initial with a code of the last name, so that another spelling is no new assignment.
+- TRIAL-168-S, flaky, fixed here: main's run 52982935938 (7.89) failed in Edge at "DV8: returning to Certificate of Occupancy", case 9-other step 1: two redraws, one expected. A list that cannot be read and changed people are two reasons to draw, and the two answers came apart on a slow machine. The test now accepts one or two there and exactly one or none everywhere else; `tests/js/contact-returns.test.js` still holds the exact number.
 - D-94: staff benefit: the day starts with what is new, without reading the lists again.
 
 ## 7.90 The Action Center for every list, and Full Details

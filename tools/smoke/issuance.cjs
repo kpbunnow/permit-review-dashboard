@@ -3242,7 +3242,10 @@ module.exports = async function (scenario, origin) {
               // A certificate list that cannot be read is drawn once for its own
               // reason: Ready To Issue is no longer claimed (certificateDataCurrent).
               const own=way[step.read]==='co'&&step.list==='fail'?1:0;
-              assert.equal(await s.read(way[step.read],CR.stepAnswers(way[step.read],step)),Math.max(step.redraws,own),where+' ('+c.title+'): redraws');
+              // With changed people as well there are two reasons, and the two answers may
+              // come far enough apart on a slow machine to be drawn one after the other.
+              const drawn=await s.read(way[step.read],CR.stepAnswers(way[step.read],step)),least=Math.max(step.redraws,own);
+              assert.ok(drawn>=least&&drawn<=(own&&step.redraws?own+step.redraws:least),where+' ('+c.title+'): redraws '+drawn+', expected '+least);
               await showsExactly(page,s,step.shows,where);
             }
             ran++;
