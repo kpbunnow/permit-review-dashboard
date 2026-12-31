@@ -233,8 +233,8 @@ function calculateWorkTasks(p){
           // Ownership is the CURRENT assignee only (roadmap A3). A last actor
           // from the report ("assignment unknown") is not an owner: such a
           // task counts as "Unassigned / not reported", never as theirs.
-          rev: t.assignment === "unknown" ? "" : t.rev,
-          lastActor: t.assignment === "unknown" ? t.rev : (t.actionBy || ""),
+          rev: taskOwner(t).name,
+          lastActor: taskOwner(t).actor,
           record: p.record_id,
           key: JSON.stringify([p.record_id, track, t.key || t.id]),
           legacyKey: t.legacyKey ? JSON.stringify([p.record_id, track, t.legacyKey]) : "",
@@ -352,10 +352,16 @@ function workNext(p, tasks, person){
     return "Follow up on reported applicant revisions when appropriate.";
   if (
     tasks.some(function(t){
-      return workOpen(t) && !t.rev && t.assignment !== "unknown";
+      return workOpen(t) && taskOwner(t).state === "unassigned";
     })
   )
     return "Review assignment needed for an open task.";
+  if (
+    tasks.some(function(t){
+      return workOpen(t) && t.assignment === "conflict";
+    })
+  )
+    return "The reports disagree on this record; check its assignment in Accela.";
   if (
     tasks.some(function(t){
       return workOpen(t) && t.assignment === "unknown";

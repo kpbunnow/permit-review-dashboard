@@ -72,7 +72,7 @@ function visitState(p, view, findings){
   findings.filter(visitRule).forEach(function(f){
     var id = f.ruleId.slice(3);
     if (rules.indexOf(id) < 0) rules.push(id);
-    if (staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
+    if (f.owner === "assigned" && staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
     if (!tasks[f.task.id]) { tasks[f.task.id] = true; words.push((f.task.track === "iss" && view.track !== "iss" ? "^" : "") + [f.task.cat || "", f.task.sub || ""].filter(Boolean).join(" / ")); }
   });
   return [rules.join(","), words.sort().join(";"), staff.sort().join(","), view.track === "lu" ? String(landReadinessFor(p).completed) : "", visitMoney(p, view)].join("~");
@@ -131,12 +131,13 @@ function visitWords(words){ return words.split(";").map(function(w){ var f = w.r
 function visitViews(){
   return REVIEW_TYPES.filter(function(v){ return intelRulesFor(v.track).length && CONFIG.ACTION_CENTER.ON_REQUEST.indexOf(v.report || "main") < 0; });
 }
+function staffFromTasks(view){ var def = REVIEW_TRACKS[view.track]; return !def.taskList && !!def.tasks; }
 function visitSources(view){
   var out = [view.report || "main"];
   intelRulesFor(view.track).forEach(function(r){ r.sources.forEach(function(s){ if (out.indexOf(s) < 0) out.push(s); }); });
   if (view.issuanceSubs && out.indexOf("issuance") < 0) out.push("issuance");
   // Who a review is assigned to comes from the task list.
-  if (viewSourceIds(view).indexOf("tasks") >= 0 && out.indexOf("tasks") < 0) out.push("tasks");
+  if (staffFromTasks(view) && out.indexOf("tasks") < 0) out.push("tasks");
   return out;
 }
 // This load of every list: {view id: {at, via, rules, n: {record: state}}}, or
@@ -304,7 +305,7 @@ function actionChangesNow(snap){
 // left my name shows as assigned to others.
 function actionChangeRows(changes, x, records){
   var words = searchWords(collapse(x.q)), departments = x.scope === "department" ? actionDepartments(records, x.me) : {};
-  var who = x.scope === "mine" ? x.me : x.scope === "all" && x.staff !== UNASSIGNED_STAFF ? x.staff : "";
+  var who = x.scope === "mine" ? x.me : x.scope === "all" && x.staff !== UNASSIGNED_STAFF && x.staff !== UNREPORTED_STAFF ? x.staff : "";
   var kinds = {}, rows = [], total = 0;
   changes.rows.forEach(function(c){
     if (x.scope === "mine" && !x.me) return;
@@ -423,7 +424,8 @@ function briefCounts(result, changed){
   });
 }
 // apart: how many lists could not be compared; "no change" never covers those.
-function briefHtml(counts, x, prefs, since, today, apart){
+// "Nothing is late" is said only when every list was here to look at (R3).
+function briefHtml(counts, x, prefs, since, today, apart, coverage){
   if (prefs.briefOff === today) return "";
   if (x.scope !== "all" && !x.me) return "";                   // the list asks for the name
   var shown = counts.filter(function(c){ return c.n && prefs.briefSkip.indexOf(c.item.id) < 0; });
@@ -434,7 +436,7 @@ function briefHtml(counts, x, prefs, since, today, apart){
   }
   // "Nothing" and "no change" only when that is so, not when a number is not chosen.
   function none(changed){ return counts.every(function(c){ return !c.n || (c.item.choose.group === "changed") !== changed; }); }
-  var now = part(false) || (none(false) ? '<span>Nothing is late, ready or to check.</span>' : ''), later = part(true) || (none(true) ? '<span>no change' + (apart ? ' in the lists compared' : '') + '</span>' : '');
+  var now = part(false) || (none(false) ? '<span>' + (coverage.loading ? 'Still loading.' : !coverage.whole || x.scope !== "all" && !coverage.staffKnown ? 'Nothing found in the lists available now.' : 'Nothing is late, ready or to check' + (coverage.onRequest ? ' in the lists loaded.' : '.')) + '</span>' : ''), later = part(true) || (none(true) ? '<span>no change' + (apart ? ' in the lists compared' : '') + '</span>' : '');
   return '<h3 class="act-brief-t">Daily Briefing</h3>' + now +
     (since && later ? '<span class="act-brief-s">Since ' + esc(since) + ':</span>' + later : '') +
     (apart ? '<button type="button" class="fb-link act-brief-n act-brief-apart" data-act-brief="changes">' + (apart === 1 ? "1 list" : fmtCount(apart) + " lists") + ' not compared</button>' : '') +

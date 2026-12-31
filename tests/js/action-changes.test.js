@@ -190,7 +190,7 @@ test('PI6: a review approved by another is no change of my own open review, and 
   const part = {view: s.D.reviewTypeDef('zon'), changes: [{kind: 'status', text: 'Zoning status changed to Under Review'}], staffBefore: []};
   assert.deepEqual(plain(r.views), ['plan']);
   // The same record has an open Zoning review of Sam Test.
-  const f = Object.assign({}, r.record.findings[0], {destination: 'zon', staff: 'Sam Test'});
+  const f = Object.assign({}, r.record.findings[0], {destination: 'zon', staff: 'Sam Test', owner: 'assigned'});
   const both = {rows: [Object.assign({}, r, {record: {p: r.record.p, findings: r.record.findings.concat(f)}, parts: r.parts.concat(part)})]};
   const x = {scope: 'mine', me: 'Sam Test', staff: '', view: '', priority: '', q: '', group: 'changed', kind: ''};
   const mine = s.D.actionChangeRows(both, x, s.records).rows;
@@ -252,11 +252,19 @@ test('PI6: an agency review completed and a certificate fee are said only from t
 
 test('PI10: "nothing" and "no change" are said only when that is so', () => {
   const D = load(), x = {scope: 'all', me: ''}, count = o => plain(D.BRIEF_ITEMS).map(item => ({item, n: o[item.id] || 0}));
-  const html = (o, skip) => D.briefHtml(count(o), x, {briefOff: '', briefSkip: skip || []}, '9:20 AM', '2026-12-31');
+  const whole = {whole: true, lists: 9, staffKnown: true};
+  const html = (o, skip) => D.briefHtml(count(o), x, {briefOff: '', briefSkip: skip || []}, '9:20 AM', '2026-12-31', 0, whole);
   assert.match(html({}), /Nothing is late, ready or to check.*no change/);
   assert.doesNotMatch(html({ready: 72}, ['late', 'ready', 'verify']), /Nothing is late/);
   assert.doesNotMatch(html({changes: 1}), /no change</);
-  const apart = o => D.briefHtml(count(o), x, {briefOff: '', briefSkip: []}, '9:20 AM', '2026-12-31', 4);
+  const apart = o => D.briefHtml(count(o), x, {briefOff: '', briefSkip: []}, '9:20 AM', '2026-12-31', 4, whole);
+  // Never an all-clear over lists that are not here (R3).
+  const lacks = (o, y) => D.briefHtml(count({}), Object.assign({}, x, y), {briefOff: '', briefSkip: []}, '', '2026-12-31', 0, Object.assign({}, whole, o));
+  assert.match(lacks({whole: false}), /Nothing found in the lists available now/);
+  assert.match(lacks({whole: false, loading: true}), /Still loading/);
+  assert.match(lacks({onRequest: true}), /Nothing is late, ready or to check in the lists loaded/);
+  assert.match(lacks({staffKnown: false}), /Nothing is late/);
+  assert.match(lacks({staffKnown: false}, {scope: 'mine', me: 'Pat Example'}), /Nothing found in the lists available now/);
   assert.match(apart({}), /no change in the lists compared<.*4 lists not compared/);
   assert.match(apart({changes: 1}), /4 lists not compared/);
   assert.match(html({changes: 1}), /<strong>1<\/strong> change in all/);

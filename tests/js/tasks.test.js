@@ -7,9 +7,12 @@ function domain(rt='hist') {
   D.STATE.today=new Date(2026,10,20);
   return D;
 }
+// One open task of the live list (Assignments), the only report of who has it.
+function live(task,assignedTo){ return {id:task,task,active:true,complete:false,assignedTo:assignedTo||'',actionBy:'',status:''}; }
 test('Historic missing dates share intake fallback in permit and task metrics',()=>{
   const D=domain();const p=D.makePermit('BLDRES-2026-88000');
   D.mergeHistoricRow(p,{cell10:'2026-01-02',cell11:'Landmark Reviewer',cell12:'Revision Received',cell15:'Local Reviewer',cell16:'Revision Received'});
+  p.wf_tasks=[live('Landmark Review','Landmark Reviewer'),live('Local Historic Review','Local Reviewer')];
   D.STATE.permits=[p];const tasks=D.reviewTasks(p,'hist');
   assert.ok(tasks.every(t=>t.days>30));
   const m=D.collectMetrics('hist');
@@ -34,7 +37,9 @@ test('additional task tracks use registered policies without HTML or new selecto
   D.REVIEW_TYPES.push({id:'fire',label:'Fire',track:'fire',requires:['hasfire'],excludes:[]});
   const p=D.makePermit('TEST-2026-1');Object.assign(p,{has_fire:true,fire_status:'Inspected',fire_reviewer:'Test Reviewer',fire_comments:'Sprinkler layout missing',intake_date:new Date(2026,10,2)});
   D.STATE.permits=[p];assert.equal(D.permitInReviewType(p,'fire'),true);
-  assert.equal(D.collectMetrics('fire').byReviewer['Test Reviewer'].red,1);
+  // The report's last actor is not the owner (R1).
+  assert.equal(D.collectMetrics('fire').byReviewer['Test Reviewer'],undefined);
+  assert.equal(D.collectMetrics('fire').byReviewer[''].red,1);
   const html=D.renderOneRecord(p);
   assert.match(html,/data-hasfire="1"/);
   assert.match(D.recordSearchText(p),/sprinkler layout missing/);
@@ -51,7 +56,8 @@ test('additional task tracks use registered policies without HTML or new selecto
 test('an unassigned secondary task is counted and missing ages remain unknown',()=>{
   const D=domain();const p=D.makePermit('TEST-2026-1');
   D.mergeHistoricRow(p,{cell11:'Assigned Reviewer',cell12:'Revision Received',cell16:'Assigned for Review'});
-  D.STATE.permits=[p];assert.equal(D.collectMetrics('hist').unassigned,1);
+  D.STATE.permits=[p];assert.equal(D.collectMetrics('hist').unassigned,0,'not reported is not unassigned');
+  p.wf_tasks=[live('Local Historic Review')];assert.equal(D.collectMetrics('hist').unassigned,1);
   assert.equal(D.taskColour(D.reviewTasks(p,'hist')[0]),'unknown');
 });
 
@@ -59,7 +65,13 @@ test('queue shortcuts use task ownership and do not call missing dates overdue',
   const D=domain();
   const p=D.makePermit('BLDRES-2026-88003');
   D.mergeRow(p,{PlanReview_STATUS:'Assigned for Review',PlanReview_ACTION_BY_NAME_FML:'Pat Reviewer'});
+  // Only the last person who acted is known: nobody's queue, and not unassigned (R1).
   let t=D.reviewTasks(p,'plan')[0];
+  assert.equal(D.taskMatchesQueue(t,'mine','Pat Reviewer'),false);
+  assert.equal(D.taskMatchesQueue(t,'unassigned',''),false);
+  assert.equal(D.taskStaff(t),'Pat Reviewer','still shown, as the last action');
+  p.wf_tasks=[live('Plan Review','Pat Reviewer')];
+  t=D.reviewTasks(p,'plan')[0];
   assert.equal(D.taskMatchesQueue(t,'mine','Pat Reviewer'),true);
   assert.equal(D.taskMatchesQueue(t,'mine',''),false);
   assert.equal(D.taskMatchesQueue(t,'unassigned',''),false);
@@ -72,6 +84,7 @@ test('6.31: unassigned work has its own drillable row in the reviewer table, aft
   const D=domain();const a=D.makePermit('BLDRES-2026-88001'),b=D.makePermit('BLDRES-2026-88002');
   D.mergeHistoricRow(a,{cell10:'2026-01-02',cell11:'Landmark Reviewer',cell12:'Revision Received'});
   D.mergeHistoricRow(b,{cell10:'2026-01-02',cell12:'Revision Received'});
+  a.wf_tasks=[live('Landmark Review','Landmark Reviewer')];b.wf_tasks=[live('Landmark Review')];
   D.STATE.permits=[a,b];
   const m=D.collectMetrics('hist');
   assert.equal(m.byReviewer[''].ours,1);

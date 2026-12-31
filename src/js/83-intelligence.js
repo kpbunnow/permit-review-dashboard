@@ -128,6 +128,11 @@ function factText(f){
 //   leads(x)   this is the view's own status, so it is the main recommendation
 //   action(x), why(x)   what to do, and the reason in one line
 //   facts      the PERMIT_FACTS that prove it
+//   needs      the sources that must be current for it to be said (default:
+//              all of `sources`; R2). Advice on an old copy is never given
+//   gate       "identity": said alone while the reports disagree on which
+//              record this is. "source": said when what the others need is
+//              not current. One of each for a track, so that no list is silent
 var INTEL_RULES = [];
 var _intelByTrack = null;
 function registerIntelRule(rule){
@@ -145,6 +150,8 @@ function intelRuleProblems(rule){
   if (!ACTION_PRIORITIES[rule.priority]) out.push(id + ": priority must be 1, 2 or 3");
   if (!rule.sources || !rule.sources.length || rule.sources.some(function(s){ return !REPORT_SOURCES[s]; })) out.push(id + ": a source does not exist");
   if ((rule.facts || []).some(function(f){ return !PERMIT_FACTS[f]; })) out.push(id + ": a fact does not exist");
+  if (rule.needs && rule.needs.some(function(s){ return rule.sources.indexOf(s) < 0; })) out.push(id + ": needs a source it does not name");
+  if (rule.gate && INTEL_RULES.some(function(r){ return r !== rule && r.track === rule.track && r.gate === rule.gate; })) out.push(id + ": its track already has a " + rule.gate + " gate");
   ["name", "when"].forEach(function(k){ if (typeof rule[k] !== "string" || !rule[k]) out.push(id + ": " + k + " is missing"); });
   ["applies", "leads", "action", "why"].forEach(function(k){ if (typeof rule[k] !== "function") out.push(id + ": " + k + " is missing"); });
   return out;
@@ -173,17 +180,17 @@ function issuanceUnsure(x){ return !!x.p.iss_conflict || identityConflict(x.p); 
     action: function(x){ return onlineAction(x.t); },
     why: function(){ return "Paid, no holds and nothing else open"; },
     facts: ["issuanceTask", "balance", "feesNew", "holds", "otherOpen", "professionals", "buildingLinks"]},
-  {id: "PI-ISS-SOURCE", exception: "", name: "Issuance data is not current", kind: "source", priority: 3,
+  {id: "PI-ISS-SOURCE", exception: "", name: "Issuance data is not current", kind: "source", priority: 3, gate: "source",
     when: "At Permit Issuance while the issuance data is old, downloaded, incomplete or could not be refreshed",
     applies: issuanceStale, leads: function(){ return true; },
     action: function(){ return "Refresh Data, or check Accela"; },
     why: function(){ return "The issuance data is not current"; },
     facts: ["issuanceTask"]},
-  {id: "PI-ISS-CONFLICT", exception: "EX10", name: "Conflicting issuance information", kind: "verify", priority: 2,
+  {id: "PI-ISS-CONFLICT", exception: "EX10", name: "Conflicting issuance information", kind: "verify", priority: 2, gate: "identity",
     when: "Issuance rows of one permit disagree, or the reports disagree on the record's Accela key",
-    applies: issuanceUnsure, leads: function(x){ return !issuanceStale(x); },
-    action: function(x){ return identityConflict(x.p) ? "Check record identity" : "Compare issuance rows"; },
-    why: function(x){ return identityConflict(x.p) ? "Reports disagree on this record's Accela key" : "Issuance rows disagree on fees, holds or open tasks"; },
+    applies: issuanceUnsure,
+    action: function(x){ return identityConflict(x.p) ? INTEL_IDENTITY_ACTION : "Compare issuance rows"; },
+    why: function(x){ return identityConflict(x.p) ? intelIdentityWhy(x) : "Issuance rows disagree on fees, holds or open tasks"; },
     facts: ["issuanceTask", "balance", "holds", "otherOpen"]},
   {id: "PI-ISS-VERIFY", exception: "EX10", name: "Check before issuing", kind: "verify", priority: 2,
     when: "At Permit Issuance with a fee, hold, open task, record status or missing value that somebody must check",
@@ -215,7 +222,7 @@ function issuanceUnsure(x){ return !!x.p.iss_conflict || identityConflict(x.p); 
     why: function(x){ return reasonsText(issuanceReasonsOf(x, "applicant")); },
     facts: ["issuanceTask", "balance"]}
 ].forEach(function(r){
-  r.track = "iss"; r.sources = ["issuance", "main"];
+  r.track = "iss"; r.sources = ["issuance", "main"]; r.needs = ["issuance"];
   if (!r.leads) r.leads = function(){ return true; };
   registerIntelRule(r);
 });
@@ -269,13 +276,30 @@ function yes(){ return true; }
     action: function(){ return "Check payment"; },
     why: function(x){ return "Balance due " + issuanceMoney(x.p.itk_item.balance); },
     facts: ["intakeBalance"]},
-  {id: "PI-INT-IDENTITY", exception: "EX10", name: "Conflicting record identity at Intake", kind: "verify", priority: 2,
+  {id: "PI-INT-IDENTITY", exception: "EX10", name: "Conflicting record identity at Intake", kind: "verify", priority: 2, gate: "identity",
     when: "The reports disagree on the Accela key of a record at Intake",
     applies: function(x){ return identityConflict(x.p); }, leads: yes,
-    action: function(){ return "Check record identity"; },
-    why: function(){ return "Reports disagree on this record's Accela key"; },
+    action: function(){ return INTEL_IDENTITY_ACTION; },
+    why: function(x){ return intelIdentityWhy(x); },
     facts: ["intakeStatus"]}
-].forEach(function(r){ r.track = "itk"; r.sources = ["intake", "main"]; registerIntelRule(r); });
+].forEach(function(r){ r.track = "itk"; r.sources = ["intake", "main"]; r.needs = ["intake"]; registerIntelRule(r); });
+registerIntelRule(intelSourceGate("PI-INT-SOURCE", "itk", "Intake", ["intake"], ["intakeStatus"]));
+
+// The two gates of a list (R2). Two records under one number, or a copy that is
+// old, downloaded or could not be refreshed, leave nothing to advise but this.
+var INTEL_IDENTITY_ACTION = "Check record identity";
+function intelIdentityWhy(){ return "The reports disagree on which Accela record this is; verify it in Accela"; }
+function intelIdentityGate(id, track, what, sources, facts){
+  return {id: id, track: track, exception: "EX10", name: what + ": conflicting record identity", kind: "verify", priority: 2, gate: "identity", sources: sources, facts: facts,
+    when: "The reports disagree on the Accela key of a record in " + what, applies: function(x){ return identityConflict(x.p); }, leads: function(){ return true; },
+    action: function(){ return INTEL_IDENTITY_ACTION; }, why: intelIdentityWhy};
+}
+function intelSourceGate(id, track, what, sources, facts){
+  return {id: id, track: track, exception: "", name: what + ": data is not current", kind: "source", priority: 3, gate: "source", sources: sources, facts: facts,
+    when: "Something can be said of a record in " + what + " only from a report that is missing, old, downloaded or could not be refreshed", applies: function(){ return false; }, leads: function(){ return true; },
+    action: function(){ return "Refresh Data, or check Accela"; },
+    why: function(x){ return "Not current: " + (x.lost || []).map(function(s){ return REPORT_SOURCES[s].label; }).join(", "); }};
+}
 
 // The existing age limits (thresholdsFor), never a new one: "alert", "warn"
 // or "" for the task's own stage.
@@ -300,8 +324,32 @@ function makeFinding(rule, x){
       var s = intelSourceState(id, x.ctx);
       return s === "unavailable" || worst === "unavailable" ? "unavailable" : s === "stale" || worst === "stale" ? "stale" : "current";
     }, "current"),
-    destination: x.view.id, staff: x.t.rev || "", dept: x.t.dept || "", days: x.t.days, leads: rule.leads(x)
+    destination: x.view.id, staff: x.owner.name, owner: x.owner.state, actor: x.owner.actor, dept: x.t.dept || "", days: x.t.days, leads: rule.leads(x)
   };
+}
+// Who has the finding's task: taskOwner's answer, or "stale" when the report
+// that names the assignee is not current.
+function intelOwner(t, view, ctx){
+  if (t.none) return {state: "none", name: "", actor: ""};
+  var owner = taskOwner(t), from = (REVIEW_TRACKS[t.track] || {}).taskList ? view.report || "main" : "tasks";
+  if (t.track === "iss") from = "issuance";
+  return (owner.state === "assigned" || owner.state === "unassigned") && intelSourceState(from, ctx) !== "current" ? Object.assign(owner, {state: "stale"}) : owner;
+}
+// The rules of one task that may be said now. Advice whose reports are not
+// current is dropped, and when that leaves no main advice, the list says so.
+function intelRulesNow(rules, x){
+  function gate(name){ return rules.filter(function(r){ return r.gate === name; })[0]; }
+  var source = gate("source"), identity = gate("identity"), lost = [];
+  if (source && source.applies(x)) return x.first ? [source] : [];
+  if (identity && identity.applies(x)) return x.first ? [identity] : [];
+  var hits = rules.filter(function(r){ return !r.gate && r.applies(x); });
+  var said = hits.filter(function(r){
+    var bad = r.kind === "source" ? [] : (r.needs || r.sources).filter(function(s){ return intelSourceState(s, x.ctx) !== "current"; });
+    if (r.leads(x)) bad.forEach(function(s){ if (lost.indexOf(s) < 0) lost.push(s); });
+    return !bad.length;
+  });
+  if (lost.length && source && !said.some(function(r){ return r.leads(x); })) { x.lost = lost; said.push(source); }
+  return said;
 }
 function findingEvidence(f, ctx){
   return (f.rule.facts || []).map(function(name){ return permitFact(f.p, name, ctx); });
@@ -336,8 +384,8 @@ function recordFindings(p, views, ctx){
       // The issuance task's reasons live on the reported task, not on the
       // copy the lists read.
       var own = t.track === "iss" ? (p.iss_tasks || []).filter(function(o){ return o.id === t.id; })[0] : null;
-      var x = {p: p, t: own ? Object.assign({}, t, {reasons: own.reasons}) : t, view: view, ctx: ctx, first: !i, none: !!t.none};
-      run.forEach(function(rule){ if (rule.applies(x)) out.push(makeFinding(rule, x)); });
+      var x = {p: p, t: own ? Object.assign({}, t, {reasons: own.reasons}) : t, view: view, ctx: ctx, first: !i, none: !!t.none, owner: intelOwner(t, view, ctx)};
+      intelRulesNow(run, x).forEach(function(rule){ out.push(makeFinding(rule, x)); });
     });
   });
   return out.length > 1 ? out.sort(compareFindings) : out;

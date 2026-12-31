@@ -176,7 +176,9 @@ function reviewPersonHtml(t){
   // Intake is a record track (REVIEW_TRACKS.itk), but its task has an assignee.
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return '<span class="kv-none">Not applicable</span>';
   var html;
-  if (t.assignment === "unknown") {
+  if (t.assignment === "conflict") {
+    html = '<span class="kv-none">Check Assignment In Accela</span>' + (t.rev ? ' <span class="kv-dept">(reported: ' + esc(t.rev) + ')</span>' : '');
+  } else if (t.assignment === "unknown") {
     html = '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
   } else {
     // 6.32 (staff request): with nobody assigned the last actor's name leads,

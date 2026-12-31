@@ -2465,8 +2465,8 @@ html[data-density="compact"] .act-table th, html[data-density="compact"] .act-ta
         <div class="act-kinds" id="actKinds" role="group" aria-label="Kind of action"></div>
       </div>
     </div>
-    <section class="act-brief hidden" id="actBrief" aria-label="Daily briefing"></section>
     <div class="act-notice hidden" id="actNotice" role="status"></div>
+    <section class="act-brief hidden" id="actBrief" aria-label="Daily briefing"></section>
     <div class="act-change" id="actChange"></div>
     <div class="act-strip">
       <p class="act-count" id="actCount" tabindex="-1" role="status" aria-live="polite"></p>
@@ -6191,10 +6191,11 @@ function reviewTasks(p, track){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
       var owner = approvalAssignee(t.status, t.reviewer, t.actionBy);
+      var basis = identityConflict(p) ? "conflict" : owner ? "approval" : "known";
       // assignedDate: since when the assignee has the task. Only for a person the
       // source names, and only while it is theirs (not once it is completed).
       // No age, group or limit reads it.
-      return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
+      return { assignment: basis, id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
         cat: tr[0], sub: tr[1] || "", chip: t.chip || "",
         recordStatus: t.recordStatus || "", blockers: t.blockers || "", nextAction: t.nextAction || "", comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
@@ -6227,7 +6228,7 @@ function reviewTasks(p, track){
     out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
       rev: inactive ? "" : asg.name, status: status, date: date,
       cat: tr[0], sub: tr[1] || "", chip: at ? at.sub : "", comments: clean(p[prefix + "_comments"]),
-      assignment: asg.basis || (asg.known ? "known" : "unknown"), actionBy: inactive ? "" : asg.actionBy,
+      assignment: identityConflict(p) ? "conflict" : asg.basis || (asg.known ? "known" : "unknown"), actionBy: inactive ? "" : asg.actionBy,
       assignedDate: asg.date, dept: asg.dept, others: inactive ? [] : (asg.others || []),
       days: taskAge(status, date, p.intake_date) });
   });
@@ -6516,18 +6517,34 @@ function taskStaff(t){
   return clean(t.actionBy);
 }
 
+// Who is responsible for a task (R1, 7.92): the one answer for My Review Queue,
+// Unassigned, Metrics, My Work & Team and the Action Center.
+//   assigned    a source names the current assignee
+//   approval    nobody is assigned; `name` approved it (credit, not an assignment)
+//   unassigned  the source of assignments has the task and names nobody
+//   unknown     no source reports the assignment; `name` is empty and
+//               `actor` the last person who acted
+//   conflict    the reports disagree on which record this is
+//   none        its list has no assignee (Issued Permits, certificates)
+function taskOwner(t){
+  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return {state: "none", name: "", actor: t.actionBy || ""};
+  if (t.assignment === "conflict") return {state: "conflict", name: "", actor: t.rev || t.actionBy || ""};
+  if (t.assignment === "unknown") return {state: "unknown", name: "", actor: t.rev || t.actionBy || ""};
+  return {state: !t.rev ? "unassigned" : t.assignment === "approval" ? "approval" : "assigned", name: t.rev || "", actor: t.actionBy || ""};
+}
+
 // Queue predicates always apply to the same task as reviewer/category filters.
 function taskMatchesQueue(task, preset, reviewer){
-  var ours = stageOwner(task.cat, task.sub, task.track) === "ours";
+  var ours = stageOwner(task.cat, task.sub, task.track) === "ours", owner = taskOwner(task);
   // Names on tasks are already one per person (33-staff-names.js); a saved
   // "my name" from before 6.34 is resolved the same way.
-  if (preset === "mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer) && ours;
-  if (preset === "online-unassigned") return !task.rev;
+  if (preset === "mine") return !!reviewer && !!owner.name && owner.name === staffName(reviewer) && ours;
+  if (preset === "online-unassigned") return owner.state === "unassigned";
   // The queues of Online Permits have no "ours": what is assigned to you there
   // is yours, also while it waits for a payment or an answer (7.84). With the
   // rule above a person with ten permits at issuance read "0 permits".
-  if (preset === "online-mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer);
-  if (preset === "unassigned") return !task.rev && (ours || task.track === "iss");
+  if (preset === "online-mine") return !!reviewer && !!owner.name && owner.name === staffName(reviewer);
+  if (preset === "unassigned") return owner.state === "unassigned" && (ours || task.track === "iss");
   if (preset === "overdue") return taskColour(task) === "red";
   if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";
   return true;
@@ -15912,8 +15929,8 @@ function calculateWorkTasks(p){
           // Ownership is the CURRENT assignee only (roadmap A3). A last actor
           // from the report ("assignment unknown") is not an owner: such a
           // task counts as "Unassigned / not reported", never as theirs.
-          rev: t.assignment === "unknown" ? "" : t.rev,
-          lastActor: t.assignment === "unknown" ? t.rev : (t.actionBy || ""),
+          rev: taskOwner(t).name,
+          lastActor: taskOwner(t).actor,
           record: p.record_id,
           key: JSON.stringify([p.record_id, track, t.key || t.id]),
           legacyKey: t.legacyKey ? JSON.stringify([p.record_id, track, t.legacyKey]) : "",
@@ -16031,10 +16048,16 @@ function workNext(p, tasks, person){
     return "Follow up on reported applicant revisions when appropriate.";
   if (
     tasks.some(function(t){
-      return workOpen(t) && !t.rev && t.assignment !== "unknown";
+      return workOpen(t) && taskOwner(t).state === "unassigned";
     })
   )
     return "Review assignment needed for an open task.";
+  if (
+    tasks.some(function(t){
+      return workOpen(t) && t.assignment === "conflict";
+    })
+  )
+    return "The reports disagree on this record; check its assignment in Accela.";
   if (
     tasks.some(function(t){
       return workOpen(t) && t.assignment === "unknown";
@@ -19823,7 +19846,9 @@ function reviewPersonHtml(t){
   // Intake is a record track (REVIEW_TRACKS.itk), but its task has an assignee.
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return '<span class="kv-none">Not applicable</span>';
   var html;
-  if (t.assignment === "unknown") {
+  if (t.assignment === "conflict") {
+    html = '<span class="kv-none">Check Assignment In Accela</span>' + (t.rev ? ' <span class="kv-dept">(reported: ' + esc(t.rev) + ')</span>' : '');
+  } else if (t.assignment === "unknown") {
     html = '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
   } else {
     // 6.32 (staff request): with nobody assigned the last actor's name leads,
@@ -22352,6 +22377,11 @@ function factText(f){
 //   leads(x)   this is the view's own status, so it is the main recommendation
 //   action(x), why(x)   what to do, and the reason in one line
 //   facts      the PERMIT_FACTS that prove it
+//   needs      the sources that must be current for it to be said (default:
+//              all of `sources`; R2). Advice on an old copy is never given
+//   gate       "identity": said alone while the reports disagree on which
+//              record this is. "source": said when what the others need is
+//              not current. One of each for a track, so that no list is silent
 var INTEL_RULES = [];
 var _intelByTrack = null;
 function registerIntelRule(rule){
@@ -22369,6 +22399,8 @@ function intelRuleProblems(rule){
   if (!ACTION_PRIORITIES[rule.priority]) out.push(id + ": priority must be 1, 2 or 3");
   if (!rule.sources || !rule.sources.length || rule.sources.some(function(s){ return !REPORT_SOURCES[s]; })) out.push(id + ": a source does not exist");
   if ((rule.facts || []).some(function(f){ return !PERMIT_FACTS[f]; })) out.push(id + ": a fact does not exist");
+  if (rule.needs && rule.needs.some(function(s){ return rule.sources.indexOf(s) < 0; })) out.push(id + ": needs a source it does not name");
+  if (rule.gate && INTEL_RULES.some(function(r){ return r !== rule && r.track === rule.track && r.gate === rule.gate; })) out.push(id + ": its track already has a " + rule.gate + " gate");
   ["name", "when"].forEach(function(k){ if (typeof rule[k] !== "string" || !rule[k]) out.push(id + ": " + k + " is missing"); });
   ["applies", "leads", "action", "why"].forEach(function(k){ if (typeof rule[k] !== "function") out.push(id + ": " + k + " is missing"); });
   return out;
@@ -22397,17 +22429,17 @@ function issuanceUnsure(x){ return !!x.p.iss_conflict || identityConflict(x.p); 
     action: function(x){ return onlineAction(x.t); },
     why: function(){ return "Paid, no holds and nothing else open"; },
     facts: ["issuanceTask", "balance", "feesNew", "holds", "otherOpen", "professionals", "buildingLinks"]},
-  {id: "PI-ISS-SOURCE", exception: "", name: "Issuance data is not current", kind: "source", priority: 3,
+  {id: "PI-ISS-SOURCE", exception: "", name: "Issuance data is not current", kind: "source", priority: 3, gate: "source",
     when: "At Permit Issuance while the issuance data is old, downloaded, incomplete or could not be refreshed",
     applies: issuanceStale, leads: function(){ return true; },
     action: function(){ return "Refresh Data, or check Accela"; },
     why: function(){ return "The issuance data is not current"; },
     facts: ["issuanceTask"]},
-  {id: "PI-ISS-CONFLICT", exception: "EX10", name: "Conflicting issuance information", kind: "verify", priority: 2,
+  {id: "PI-ISS-CONFLICT", exception: "EX10", name: "Conflicting issuance information", kind: "verify", priority: 2, gate: "identity",
     when: "Issuance rows of one permit disagree, or the reports disagree on the record's Accela key",
-    applies: issuanceUnsure, leads: function(x){ return !issuanceStale(x); },
-    action: function(x){ return identityConflict(x.p) ? "Check record identity" : "Compare issuance rows"; },
-    why: function(x){ return identityConflict(x.p) ? "Reports disagree on this record's Accela key" : "Issuance rows disagree on fees, holds or open tasks"; },
+    applies: issuanceUnsure,
+    action: function(x){ return identityConflict(x.p) ? INTEL_IDENTITY_ACTION : "Compare issuance rows"; },
+    why: function(x){ return identityConflict(x.p) ? intelIdentityWhy(x) : "Issuance rows disagree on fees, holds or open tasks"; },
     facts: ["issuanceTask", "balance", "holds", "otherOpen"]},
   {id: "PI-ISS-VERIFY", exception: "EX10", name: "Check before issuing", kind: "verify", priority: 2,
     when: "At Permit Issuance with a fee, hold, open task, record status or missing value that somebody must check",
@@ -22439,7 +22471,7 @@ function issuanceUnsure(x){ return !!x.p.iss_conflict || identityConflict(x.p); 
     why: function(x){ return reasonsText(issuanceReasonsOf(x, "applicant")); },
     facts: ["issuanceTask", "balance"]}
 ].forEach(function(r){
-  r.track = "iss"; r.sources = ["issuance", "main"];
+  r.track = "iss"; r.sources = ["issuance", "main"]; r.needs = ["issuance"];
   if (!r.leads) r.leads = function(){ return true; };
   registerIntelRule(r);
 });
@@ -22493,13 +22525,30 @@ function yes(){ return true; }
     action: function(){ return "Check payment"; },
     why: function(x){ return "Balance due " + issuanceMoney(x.p.itk_item.balance); },
     facts: ["intakeBalance"]},
-  {id: "PI-INT-IDENTITY", exception: "EX10", name: "Conflicting record identity at Intake", kind: "verify", priority: 2,
+  {id: "PI-INT-IDENTITY", exception: "EX10", name: "Conflicting record identity at Intake", kind: "verify", priority: 2, gate: "identity",
     when: "The reports disagree on the Accela key of a record at Intake",
     applies: function(x){ return identityConflict(x.p); }, leads: yes,
-    action: function(){ return "Check record identity"; },
-    why: function(){ return "Reports disagree on this record's Accela key"; },
+    action: function(){ return INTEL_IDENTITY_ACTION; },
+    why: function(x){ return intelIdentityWhy(x); },
     facts: ["intakeStatus"]}
-].forEach(function(r){ r.track = "itk"; r.sources = ["intake", "main"]; registerIntelRule(r); });
+].forEach(function(r){ r.track = "itk"; r.sources = ["intake", "main"]; r.needs = ["intake"]; registerIntelRule(r); });
+registerIntelRule(intelSourceGate("PI-INT-SOURCE", "itk", "Intake", ["intake"], ["intakeStatus"]));
+
+// The two gates of a list (R2). Two records under one number, or a copy that is
+// old, downloaded or could not be refreshed, leave nothing to advise but this.
+var INTEL_IDENTITY_ACTION = "Check record identity";
+function intelIdentityWhy(){ return "The reports disagree on which Accela record this is; verify it in Accela"; }
+function intelIdentityGate(id, track, what, sources, facts){
+  return {id: id, track: track, exception: "EX10", name: what + ": conflicting record identity", kind: "verify", priority: 2, gate: "identity", sources: sources, facts: facts,
+    when: "The reports disagree on the Accela key of a record in " + what, applies: function(x){ return identityConflict(x.p); }, leads: function(){ return true; },
+    action: function(){ return INTEL_IDENTITY_ACTION; }, why: intelIdentityWhy};
+}
+function intelSourceGate(id, track, what, sources, facts){
+  return {id: id, track: track, exception: "", name: what + ": data is not current", kind: "source", priority: 3, gate: "source", sources: sources, facts: facts,
+    when: "Something can be said of a record in " + what + " only from a report that is missing, old, downloaded or could not be refreshed", applies: function(){ return false; }, leads: function(){ return true; },
+    action: function(){ return "Refresh Data, or check Accela"; },
+    why: function(x){ return "Not current: " + (x.lost || []).map(function(s){ return REPORT_SOURCES[s].label; }).join(", "); }};
+}
 
 // The existing age limits (thresholdsFor), never a new one: "alert", "warn"
 // or "" for the task's own stage.
@@ -22524,8 +22573,32 @@ function makeFinding(rule, x){
       var s = intelSourceState(id, x.ctx);
       return s === "unavailable" || worst === "unavailable" ? "unavailable" : s === "stale" || worst === "stale" ? "stale" : "current";
     }, "current"),
-    destination: x.view.id, staff: x.t.rev || "", dept: x.t.dept || "", days: x.t.days, leads: rule.leads(x)
+    destination: x.view.id, staff: x.owner.name, owner: x.owner.state, actor: x.owner.actor, dept: x.t.dept || "", days: x.t.days, leads: rule.leads(x)
   };
+}
+// Who has the finding's task: taskOwner's answer, or "stale" when the report
+// that names the assignee is not current.
+function intelOwner(t, view, ctx){
+  if (t.none) return {state: "none", name: "", actor: ""};
+  var owner = taskOwner(t), from = (REVIEW_TRACKS[t.track] || {}).taskList ? view.report || "main" : "tasks";
+  if (t.track === "iss") from = "issuance";
+  return (owner.state === "assigned" || owner.state === "unassigned") && intelSourceState(from, ctx) !== "current" ? Object.assign(owner, {state: "stale"}) : owner;
+}
+// The rules of one task that may be said now. Advice whose reports are not
+// current is dropped, and when that leaves no main advice, the list says so.
+function intelRulesNow(rules, x){
+  function gate(name){ return rules.filter(function(r){ return r.gate === name; })[0]; }
+  var source = gate("source"), identity = gate("identity"), lost = [];
+  if (source && source.applies(x)) return x.first ? [source] : [];
+  if (identity && identity.applies(x)) return x.first ? [identity] : [];
+  var hits = rules.filter(function(r){ return !r.gate && r.applies(x); });
+  var said = hits.filter(function(r){
+    var bad = r.kind === "source" ? [] : (r.needs || r.sources).filter(function(s){ return intelSourceState(s, x.ctx) !== "current"; });
+    if (r.leads(x)) bad.forEach(function(s){ if (lost.indexOf(s) < 0) lost.push(s); });
+    return !bad.length;
+  });
+  if (lost.length && source && !said.some(function(r){ return r.leads(x); })) { x.lost = lost; said.push(source); }
+  return said;
 }
 function findingEvidence(f, ctx){
   return (f.rule.facts || []).map(function(name){ return permitFact(f.p, name, ctx); });
@@ -22560,8 +22633,8 @@ function recordFindings(p, views, ctx){
       // The issuance task's reasons live on the reported task, not on the
       // copy the lists read.
       var own = t.track === "iss" ? (p.iss_tasks || []).filter(function(o){ return o.id === t.id; })[0] : null;
-      var x = {p: p, t: own ? Object.assign({}, t, {reasons: own.reasons}) : t, view: view, ctx: ctx, first: !i, none: !!t.none};
-      run.forEach(function(rule){ if (rule.applies(x)) out.push(makeFinding(rule, x)); });
+      var x = {p: p, t: own ? Object.assign({}, t, {reasons: own.reasons}) : t, view: view, ctx: ctx, first: !i, none: !!t.none, owner: intelOwner(t, view, ctx)};
+      intelRulesNow(run, x).forEach(function(rule){ out.push(makeFinding(rule, x)); });
     });
   });
   return out.length > 1 ? out.sort(compareFindings) : out;
@@ -22640,27 +22713,29 @@ function reviewOwner(x){ return stageOwner(x.t.cat, x.t.sub, x.t.track); }
 function reviewStatus(x){ return x.t.label + ": " + taskStatusText(x.t.track, x.t.status, x.t.sub, x.t.recordStatus); }
 function atIssuance(x){ return x.t.cat === CAT_READY; }
 [
-  {code: "BLD", track: "plan", what: "Building Code Review", sources: ["main"], fact: "planReviews", pair: true, limits: true},
-  {code: "ZON", track: "zon", what: "Zoning Review", sources: ["main"], fact: "zonReviews", pair: true, limits: true},
-  {code: "HIS", track: "hist", what: "Historic review", sources: ["historic"], fact: "histReviews", limits: true},
-  {code: "SPR", track: "lu", what: "Site Plan task", sources: ["landuse"], fact: "luReviews"}
+  {code: "BLD", track: "plan", list: "Building Code", what: "Building Code Review", sources: ["main"], fact: "planReviews", pair: true, limits: true},
+  {code: "ZON", track: "zon", list: "Zoning", what: "Zoning Review", sources: ["main"], fact: "zonReviews", pair: true, limits: true},
+  {code: "HIS", track: "hist", list: "Historic", what: "Historic review", sources: ["historic"], fact: "histReviews", limits: true},
+  {code: "SPR", track: "lu", list: "Site Plan", what: "Site Plan task", sources: ["landuse"], fact: "luReviews"}
 ].forEach(function(area){
   function rule(name, def){
     registerIntelRule(Object.assign({id: "PI-" + area.code + "-" + name, exception: "", track: area.track, sources: area.sources,
       facts: [area.fact], leads: yes}, def));
   }
+  registerIntelRule(intelIdentityGate("PI-" + area.code + "-IDENTITY", area.track, area.list, area.sources, [area.fact]));
+  registerIntelRule(intelSourceGate("PI-" + area.code + (area.track === "lu" ? "-OLD" : "-SOURCE"), area.track, area.list, area.sources, [area.fact]));
   // LM Agency Verification waits for its agencies; its own rules follow below.
   function own(x){ return !x.none && !(area.track === "lu" && x.t.id === landReadinessFor(x.p).parentId); }
   rule("REVIEW", {name: area.what + " to do", kind: "staff", priority: 2,
-    when: "An open " + area.what + " that waits for the City and names a person",
-    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && !!x.t.rev; },
+    when: "An open " + area.what + " that waits for the City, assigned or with no reported assignment",
+    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && x.owner.state !== "unassigned"; },
     action: function(x){ return x.t.sub === SUB_REV_RECEIVED ? "Review the revision" : x.t.cat === CAT_IN_LINE ? "Start the review" : "Continue the review"; },
     why: reviewStatus});
   rule("UNASSIGNED", {name: area.what + " without a reviewer", exception: "EX03", kind: "staff", priority: 2,
-    when: "An open " + area.what + " that waits for the City and names nobody",
-    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && !x.t.rev; },
+    when: "An open " + area.what + " that waits for the City and is reported as assigned to nobody",
+    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && x.owner.state === "unassigned"; },
     action: function(){ return "Assign a reviewer"; },
-    why: function(x){ return reviewStatus(x) + ", nobody named"; }});
+    why: function(x){ return reviewStatus(x) + ", nobody assigned"; }});
   if (area.limits) rule("LIMIT", {name: area.what + " near or past its limit", exception: "EX04", kind: "deadline", priority: 1,
     when: "A " + area.what + " as old as, or older than, its existing Due Soon or Overdue limit",
     applies: function(x){ return intelUrgent(x.t); }, leads: function(){ return false; },
@@ -22762,6 +22837,9 @@ REVIEW_TYPES.forEach(function(view){
     facts: ["issuedOn", "inspections"]});
 });
 
+registerIntelRule(intelIdentityGate("PI-ISD-IDENTITY", "isd", "Issued Permits", ["issued"], ["issuedOn"]));
+registerIntelRule(intelSourceGate("PI-ISD-SOURCE", "isd", "Issued Permits", ["issued"], ["issuedOn"]));
+
 // --- Certificate Of Occupancy -----------------------------------------------
 // certificateVerdict decides; the manual checks (such as a commercial permit
 // without a Fire Inspection task) stay in sight beside a ready permit.
@@ -22777,7 +22855,7 @@ function certificateToVerify(x){ return x.p.cof_item.openItems.filter(function(t
     action: function(){ return "Confirm in Accela before issuing"; },
     why: function(x){ return "Fee paid and nothing else open" + (x.p.cof_item.manualChecks.length ? ". Check by hand: " + x.p.cof_item.manualChecks.join("; ") : ""); },
     facts: ["certificate", "certificateManual"]},
-  {id: "PI-CO-SOURCE", exception: "", name: "Certificate data is not current", kind: "source", priority: 3,
+  {id: "PI-CO-SOURCE", exception: "", name: "Certificate data is not current", kind: "source", priority: 3, gate: "source",
     when: "A certificate permit while the certificate data is old or could not be refreshed",
     applies: function(x){ return !certificateLive(x); }, leads: yes,
     action: function(){ return "Refresh Data, or check Accela"; },
@@ -22811,6 +22889,7 @@ function certificateToVerify(x){ return x.p.cof_item.openItems.filter(function(t
     why: function(x){ return x.p.cof_item.verdict.reason; },
     facts: ["certificate"]}
 ].forEach(function(r){ r.track = "cof"; r.sources = ["certificates"]; registerIntelRule(r); });
+registerIntelRule(intelIdentityGate("PI-CO-IDENTITY", "cof", "Certificate Of Occupancy", ["certificates"], ["certificate"]));
 // ============================================================================
 // ACTION CENTER (PI4; docs/plans/PERMIT_INTELLIGENCE_ENGINE.md)
 // ============================================================================
@@ -22827,7 +22906,7 @@ function certificateToVerify(x){ return x.p.cof_item.openItems.filter(function(t
 var ACTION_PREFS_KEY = "permit-dash-action-center";
 var ACTION_SCOPES = ["mine", "department", "all"];
 var ACTION_SORTS = ["urgency", "oldest", "newest"];
-var UNASSIGNED_STAFF = "(unassigned)";
+var UNASSIGNED_STAFF = "(unassigned)", UNREPORTED_STAFF = "(not reported)";
 var ACT = {
   f: {scope: "all", me: "", staff: "", view: "", priority: "", sort: "urgency", q: "", group: "", kind: "", since: "ack"},
   limit: 0, snapshot: null, shown: null, returnTo: null, y: 0, typing: null,
@@ -22859,14 +22938,19 @@ function intelSourceKey(id, now){ return intelSourceState(id, {now: now, reports
 function actionDepartments(records, me){
   var out = {};
   if (me) records.forEach(function(r){
-    r.findings.forEach(function(f){ if (f.staff === me && f.dept) out[collapse(f.dept)] = true; });
+    r.findings.forEach(function(f){ if (findingIsOf(f, me) && f.dept) out[collapse(f.dept)] = true; });
   });
   return out;
 }
+// Is the work theirs? Only what is assigned to them. Who approved a finished
+// review keeps the credit under Staff, and has nothing left to do (R1).
+function findingIsOf(f, person){ return !!person && f.staff === person && (f.owner === "assigned" || f.owner === "stale"); }
+// Nobody can say from the reports who has it.
+function findingUnowned(f){ return f.owner === "unknown" || f.owner === "conflict"; }
 function actionFindingPasses(f, x, departments){
-  if (x.scope === "mine" && (!x.me || f.staff !== x.me)) return false;
+  if (x.scope === "mine" && !findingIsOf(f, x.me)) return false;
   if (x.scope === "department" && !(f.dept && departments[collapse(f.dept)])) return false;
-  if (x.scope === "all" && x.staff && (x.staff === UNASSIGNED_STAFF ? !!f.staff : f.staff !== x.staff)) return false;
+  if (x.scope === "all" && x.staff && (x.staff === UNASSIGNED_STAFF ? f.owner !== "unassigned" : x.staff === UNREPORTED_STAFF ? !findingUnowned(f) : f.staff !== x.staff)) return false;
   return !x.view || f.destination === x.view;
 }
 
@@ -22924,7 +23008,7 @@ function actionOrder(sort){
 // The lists the rules read: missing ones by name and reason, and the ones
 // whose copy is here but cannot be fully relied on. Text only.
 function actionCoverage(reports, now){
-  var scope = searchAllScope(reports), missing = [], doubtful = [], seen = {}, lists = 0, failed = false, onRequest = false;
+  var scope = searchAllScope(reports), missing = [], doubtful = [], seen = {}, lists = 0, failed = false, onRequest = false, loading = false;
   function name(v){ return searchAllViewName(v); }
   var gone = {};
   scope.missing.forEach(function(m){ if (!m.source) gone[m.view.id] = m.why; });
@@ -22938,11 +23022,27 @@ function actionCoverage(reports, now){
       onRequest: searchAllLoadable(m) && actionOnRequest(m),
       why: m.why === "unverified" ? "cannot be shown until the active workflow report is current" : m.why});
   });
-  var oldest = null;
+  function tell(s, state, text){
+    if (told[s]) return;
+    told[s] = true;
+    if (state === "loading") loading = true;
+    doubtful.push(((REPORT_SOURCES[s] || {}).label || s) + " " + text);
+  }
+  // The person work is assigned to, for the lists of reviews.
+  var staffKnown = !scope.ready.some(staffFromTasks) || intelSourceKey("tasks", now) === "current";
+  var oldest = null, told = {};
   scope.ready.forEach(function(v){
     var id = v.report || "main";
     if (!intelRulesFor(v.track).length) return;
     lists++;
+    // Each other report its advice is read from, or who has the work.
+    visitSources(v).forEach(function(s){
+      if (s === id || told[s]) return;
+      var meta = reports[s];
+      if (meta && meta.loading && meta.ok && meta.at) return;         // its earlier copy is here
+      var state = sourceCoverage(s, meta, now, reports).state;
+      if (INCOMPLETE_TEXT[state]) tell(s, state, INCOMPLETE_TEXT[state](meta || {}, now));
+    });
     if (seen[id]) return;
     seen[id] = true;
     intelRulesFor(v.track).forEach(function(r){ r.sources.forEach(function(s){
@@ -22950,11 +23050,13 @@ function actionCoverage(reports, now){
       if (at && (!oldest || at < oldest)) oldest = at;
     }); });
     viewCompleteness(v.id, reports, now).forEach(function(c){
-      if (c.id !== id || c.state === "unconfirmed") return;
-      doubtful.push(c.label + " " + c.text);
+      if (c.id === id && c.state !== "unconfirmed") tell(c.id, c.state, c.text);
     });
   });
-  return {missing: missing, doubtful: doubtful, lists: lists, failed: failed, onRequest: onRequest, oldest: oldest, loading: missing.some(function(m){ return m.why === "loading"; })};
+  return {missing: missing, doubtful: doubtful, lists: lists, failed: failed, onRequest: onRequest, oldest: oldest, staffKnown: staffKnown,
+    loading: loading || missing.some(function(m){ return m.why === "loading"; }),
+    // Whether nothing found means nothing there, in the lists that load by themselves.
+    whole: lists > 0 && !doubtful.length && !missing.some(function(m){ return !m.onRequest; })};
 }
 // A list nobody has asked for yet, because its queries are long.
 function actionOnRequest(m){ return m.why === "not loaded" && CONFIG.ACTION_CENTER.ON_REQUEST.indexOf(m.view.report) >= 0; }
@@ -22997,7 +23099,7 @@ function actionSources(){
     if (!intelRulesFor(v.track).length) return;
     var id = v.report || "main", asked = (REPORT_SOURCES[id] || {}).requested;
     if (!asked && CONFIG.ACTION_CENTER.ON_REQUEST.indexOf(id) >= 0) return;
-    [id].concat(reportCompanions(id), queueCountSources(v)).forEach(function(s){
+    [id].concat(reportCompanions(id), queueCountSources(v), visitSources(v)).forEach(function(s){
       if (REPORT_SOURCES[s] && out.indexOf(s) < 0) out.push(s);
     });
   });
@@ -23005,11 +23107,17 @@ function actionSources(){
 }
 
 // --- Drawing ----------------------------------------------------------------
-function actionCountsHtml(result, x, changed){
+// A number is drawn once it is known: a zero of lists that are still coming, or
+// that never came, is none (R3).
+function actionCountHtml(n, coverage){
+  if (n || coverage.lists && !coverage.loading) return fmtCount(n);
+  return coverage.loading ? '<span aria-hidden="true">…</span><span class="visually-hidden">Loading</span>' : '<span aria-hidden="true">–</span><span class="visually-hidden">Not Known</span>';
+}
+function actionCountsHtml(result, x, changed, coverage){
   return ACTION_GROUPS.concat(changed ? [{id: "changed", label: "Changed"}] : []).filter(function(g){ return !g.quiet || result.groups[g.id] || x.group === g.id; }).map(function(g){
     var on = x.group === g.id;
     return '<button type="button" class="card act-card" data-act-group="' + g.id + '" aria-pressed="' + on + '">' +
-      '<span class="card-n">' + fmtCount(g.id === "changed" ? changed.total : result.groups[g.id] || 0) + '</span><span class="card-gap"> </span>' +
+      '<span class="card-n">' + actionCountHtml(g.id === "changed" ? changed.total : result.groups[g.id] || 0, coverage) + '</span><span class="card-gap"> </span>' +
       '<span class="card-l">' + esc(g.label) + '</span></button>';
   }).join("");
 }
@@ -23024,7 +23132,17 @@ function actionKindsHtml(result, x){
   }).join("");
 }
 function actionAgeText(days){ return days === null || days === undefined ? "Not reported" : String(days); }
-function actionStaffText(f){ return f.staff || (REVIEW_TRACKS[f.task.track].kind === "record" && f.task.track !== "itk" ? "" : "Unassigned"); }
+// Under the heading Staff (R1): a name only when a report gives it.
+var ACTION_OWNER_TEXT = {unassigned: "Unassigned", unknown: "Not Reported", conflict: "Check In Accela", none: "Not Available"};
+function actionStaffText(f){
+  return f.owner === "stale" ? (f.staff || "Unassigned") + " (Needs Verification)" : f.staff || ACTION_OWNER_TEXT[f.owner] || "";
+}
+function actionStaffHtml(f){
+  var title = f.owner === "unknown" ? "The reports do not say who this is assigned to." + (f.actor ? " Last action by " + f.actor + "." : "") :
+    f.owner === "approval" ? "Approved by " + f.staff + "; nobody is assigned" : f.owner === "stale" ? "The report of assignments is not current" :
+    f.owner === "none" ? "This list does not say who a permit is assigned to" : "";
+  return (title ? '<span title="' + esc(title) + '">' : '<span>') + esc(actionStaffText(f)) + '</span>';
+}
 
 // A further finding on the same review does not name the review again.
 function actionAlsoText(main, also){
@@ -23042,7 +23160,7 @@ function actionRowHtml(r){
     '<td data-label="Next Action" class="act-next">' + (r.change ? '<strong>' + esc(changeText(r.change)) + '</strong><span class="act-why">' + esc(f.action) + ". " + why :
       '<strong>' + esc(f.action) + '</strong><span class="act-why">' + why) +
       (r.others.length ? '. Also: ' + r.others.map(function(o){ return issuanceTextHtml(r.p, actionAlsoText(f.explanation, o.explanation)); }).join("; ") : '') + '</span></td>' +
-    '<td data-label="Staff">' + esc(actionStaffText(f)) + '</td>' +
+    '<td data-label="Staff">' + actionStaffHtml(f) + '</td>' +
     '<td data-label="Days" class="act-days">' + esc(actionAgeText(r.days)) + '</td>' +
     '<td class="act-open"><button type="button" class="details-btn act-details" data-act-key="d:' + esc(id) + '" aria-haspopup="dialog" aria-label="Full Details for ' + esc(id) + '">Full Details</button>' +
       '<button type="button" class="fb-link act-view" data-act-key="v:' + esc(id) + '" aria-label="Open ' + esc(id) + ' in ' + esc(name) + '">' + esc(name) + '</button></td></tr>';
@@ -23067,19 +23185,27 @@ function actionEmptyText(result, x, coverage){
   if (x.scope !== "all" && !x.me) return "Choose your name under Staff to see your work.";
   if (coverage.loading) return "Still loading. Records appear here when they arrive.";
   // Nothing arrived at all: say so, never that nothing needs action.
-  if (!coverage.lists) return "No list could be loaded. Choose Refresh Data, or check Accela.";
+  if (!coverage.lists) return "No list could be loaded, so work cannot be shown. Choose Refresh Data, or check Accela.";
+  if (x.group !== "changed" && x.scope !== "all" && !coverage.staffKnown) return "Who reviews are assigned to is not known now. Choose Refresh Data, or look under All Work.";
   if (x.group === "changed" && (x.kind || x.q || x.view || x.priority || x.staff || x.scope !== "all")) return "No change matches these choices.";
   if (x.group === "changed") return "Nothing changed in the lists that could be compared.";
   var some = x.q || x.group || x.kind || x.view || x.priority || (x.scope === "all" && x.staff);
   var text = result.total ? "No record matches this card." : some ? "No record matches these choices." :
     x.scope === "mine" ? "No loaded list has work assigned to " + x.me + "." :
     x.scope === "department" ? "No loaded list has work for your department." : "No record in the loaded lists needs action.";
-  return text + (coverage.missing.length ? " Some lists are not included; see above." : "");
+  return text + (coverage.whole ? "" : " Some information is missing; see above.") + (coverage.onRequest ? " Issued Permits is not included." : "");
 }
-function actionNoticeHtml(c){
-  var parts = [];
+// x, records: with a person or department chosen, what that choice cannot see.
+function actionNoticeHtml(c, x, records){
+  var parts = [], unowned = 0, noDept = 0;
   if (c.missing.length) parts.push('<strong>Not included:</strong> ' + esc(c.missing.map(function(m){ return m.name + " (" + m.why + ")"; }).join(", ")) + '.');
   if (c.doubtful.length) parts.push('<strong>Incomplete information:</strong> ' + esc(c.doubtful.join("; ")) + '.');
+  if (x && x.scope !== "all") (records || []).forEach(function(r){
+    if (r.findings.some(findingUnowned)) unowned++;
+    if (!r.findings.some(function(f){ return f.dept; })) noDept++;
+  });
+  if (x && x.scope === "department" && noDept) parts.push('Department work includes only records whose department is reported; ' + fmtCount(noDept) + (noDept === 1 ? ' record has' : ' records have') + ' none.');
+  else if (unowned) parts.push('The assignment of ' + fmtCount(unowned) + (unowned === 1 ? ' record' : ' records') + ' is not reported, so this may be incomplete. <button type="button" class="fb-link" id="actUnowned">Show ' + (unowned === 1 ? 'It' : 'Them') + '</button>');
   return parts.join(" ") + (c.failed ? ' <button type="button" class="src-act" id="actLoad" data-act-key="load">Try Again</button>' : '') +
     (c.onRequest ? ' <button type="button" class="src-act" id="actLoadIssued" data-act-key="load-issued">Load Issued Permits</button>' : '');
 }
@@ -23088,7 +23214,7 @@ function actionStaffOptions(records, x){
   var names = {};
   records.forEach(function(r){ r.findings.forEach(function(f){ if (f.staff) names[f.staff] = true; }); });
   if (x.me) names[x.me] = true;
-  if (x.staff && x.staff !== UNASSIGNED_STAFF) names[x.staff] = true;
+  if (x.staff && x.staff !== UNASSIGNED_STAFF && x.staff !== UNREPORTED_STAFF) names[x.staff] = true;
   return Object.keys(names).sort(function(a, b){ return a.localeCompare(b); });
 }
 function setOptions(select, options, value){
@@ -23122,26 +23248,26 @@ function renderActions(){
   });
   var staff = actionStaffOptions(snap.records, x).map(function(n){ return [n, n]; });
   document.getElementById("actStaffLabel").textContent = x.scope === "all" ? "Staff" : "My Name";
-  setOptions(document.getElementById("actStaff"), (x.scope === "all" ? [["", "Everyone"], [UNASSIGNED_STAFF, "Unassigned"]] : [["", "Choose Your Name"]]).concat(staff), x.scope === "all" ? x.staff : x.me);
+  setOptions(document.getElementById("actStaff"), (x.scope === "all" ? [["", "Everyone"], [UNASSIGNED_STAFF, "Unassigned"], [UNREPORTED_STAFF, "Assignment Not Reported"]] : [["", "Choose Your Name"]]).concat(staff), x.scope === "all" ? x.staff : x.me);
   setOptions(document.getElementById("actView"), [["", "All Lists"]].concat(REVIEW_TYPES.filter(function(v){ return intelRulesFor(v.track).length; })
     .map(function(v){ return [v.id, searchAllViewName(v)]; })), x.view);
   document.getElementById("actPriority").value = x.priority;
   document.getElementById("actSort").value = x.sort;
   var q = document.getElementById("actSearch");
   if (document.activeElement !== q) q.value = x.q;
-  var noticeHtml = actionNoticeHtml(coverage);
+  var noticeHtml = actionNoticeHtml(coverage, x, snap.records);
   var focus = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-act-key");
   actionFill("actNotice", noticeHtml);
   document.getElementById("actNotice").classList.toggle("hidden", !noticeHtml);
   // Only the long list nobody asked for is left out: said, but no warning.
   document.getElementById("actNotice").classList.toggle("act-quiet", !coverage.doubtful.length && !coverage.missing.some(function(m){ return !m.onRequest; }));
-  actionFill("actCards", actionCountsHtml(all, x, changed));
+  actionFill("actCards", actionCountsHtml(all, x, changed, coverage));
   actionFill("actKinds", x.group === "changed" ? actionChangeKindsHtml(result, x) : actionKindsHtml(result, x));
   actionFill("actChange", x.group === "changed" && changes ? actionChangeBarHtml(changes, result, x) : "");
   // Its numbers are those of the lists they open, whatever is chosen below it.
   var plain = {scope: x.scope, me: x.me, staff: x.staff, view: "", priority: "", sort: x.sort, q: "", group: "", kind: "", since: x.since};
   var prefs = readActionPrefs(), brief = coverage.lists ? briefHtml(briefCounts(actionRows(snap.records, plain), actionChangeRows(changes, plain, snap.records)),
-    x, prefs, visitTime(changes.since), chicagoDateIso(now), changes.apart.length) : "";
+    x, prefs, visitTime(changes.since), chicagoDateIso(now), changes.apart.length, coverage) : "";
   actionFill("actBrief", brief);
   document.getElementById("actBrief").classList.toggle("hidden", !brief);
   document.getElementById("actBriefShow").classList.toggle("hidden", !coverage.lists || prefs.briefOff !== chicagoDateIso(now));
@@ -23265,6 +23391,7 @@ function actionClick(ev){
     renderActions(); document.getElementById("actCount").focus({preventScroll: true});
   } else if (hit("#actUnseen")) { visitUndo(); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
   else if (hit("#actRestart")) { visitRestart(new Date()); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
+  else if (hit("#actUnowned")) { writeActionPrefs({scope: "all"}); actionChoose({scope: "all", staff: UNREPORTED_STAFF, group: "", kind: ""}); document.getElementById("actCount").focus({preventScroll: true}); }
   else if (hit("#actLoad")) actionLoad(false);
   else if (hit("#actLoadIssued")) actionLoad(true);
   else if (hit("#actReset")) actionChoose({q: "", group: "", kind: "", view: "", priority: "", staff: ""});
@@ -23381,7 +23508,7 @@ function visitState(p, view, findings){
   findings.filter(visitRule).forEach(function(f){
     var id = f.ruleId.slice(3);
     if (rules.indexOf(id) < 0) rules.push(id);
-    if (staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
+    if (f.owner === "assigned" && staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
     if (!tasks[f.task.id]) { tasks[f.task.id] = true; words.push((f.task.track === "iss" && view.track !== "iss" ? "^" : "") + [f.task.cat || "", f.task.sub || ""].filter(Boolean).join(" / ")); }
   });
   return [rules.join(","), words.sort().join(";"), staff.sort().join(","), view.track === "lu" ? String(landReadinessFor(p).completed) : "", visitMoney(p, view)].join("~");
@@ -23440,12 +23567,13 @@ function visitWords(words){ return words.split(";").map(function(w){ var f = w.r
 function visitViews(){
   return REVIEW_TYPES.filter(function(v){ return intelRulesFor(v.track).length && CONFIG.ACTION_CENTER.ON_REQUEST.indexOf(v.report || "main") < 0; });
 }
+function staffFromTasks(view){ var def = REVIEW_TRACKS[view.track]; return !def.taskList && !!def.tasks; }
 function visitSources(view){
   var out = [view.report || "main"];
   intelRulesFor(view.track).forEach(function(r){ r.sources.forEach(function(s){ if (out.indexOf(s) < 0) out.push(s); }); });
   if (view.issuanceSubs && out.indexOf("issuance") < 0) out.push("issuance");
   // Who a review is assigned to comes from the task list.
-  if (viewSourceIds(view).indexOf("tasks") >= 0 && out.indexOf("tasks") < 0) out.push("tasks");
+  if (staffFromTasks(view) && out.indexOf("tasks") < 0) out.push("tasks");
   return out;
 }
 // This load of every list: {view id: {at, via, rules, n: {record: state}}}, or
@@ -23613,7 +23741,7 @@ function actionChangesNow(snap){
 // left my name shows as assigned to others.
 function actionChangeRows(changes, x, records){
   var words = searchWords(collapse(x.q)), departments = x.scope === "department" ? actionDepartments(records, x.me) : {};
-  var who = x.scope === "mine" ? x.me : x.scope === "all" && x.staff !== UNASSIGNED_STAFF ? x.staff : "";
+  var who = x.scope === "mine" ? x.me : x.scope === "all" && x.staff !== UNASSIGNED_STAFF && x.staff !== UNREPORTED_STAFF ? x.staff : "";
   var kinds = {}, rows = [], total = 0;
   changes.rows.forEach(function(c){
     if (x.scope === "mine" && !x.me) return;
@@ -23732,7 +23860,8 @@ function briefCounts(result, changed){
   });
 }
 // apart: how many lists could not be compared; "no change" never covers those.
-function briefHtml(counts, x, prefs, since, today, apart){
+// "Nothing is late" is said only when every list was here to look at (R3).
+function briefHtml(counts, x, prefs, since, today, apart, coverage){
   if (prefs.briefOff === today) return "";
   if (x.scope !== "all" && !x.me) return "";                   // the list asks for the name
   var shown = counts.filter(function(c){ return c.n && prefs.briefSkip.indexOf(c.item.id) < 0; });
@@ -23743,7 +23872,7 @@ function briefHtml(counts, x, prefs, since, today, apart){
   }
   // "Nothing" and "no change" only when that is so, not when a number is not chosen.
   function none(changed){ return counts.every(function(c){ return !c.n || (c.item.choose.group === "changed") !== changed; }); }
-  var now = part(false) || (none(false) ? '<span>Nothing is late, ready or to check.</span>' : ''), later = part(true) || (none(true) ? '<span>no change' + (apart ? ' in the lists compared' : '') + '</span>' : '');
+  var now = part(false) || (none(false) ? '<span>' + (coverage.loading ? 'Still loading.' : !coverage.whole || x.scope !== "all" && !coverage.staffKnown ? 'Nothing found in the lists available now.' : 'Nothing is late, ready or to check' + (coverage.onRequest ? ' in the lists loaded.' : '.')) + '</span>' : ''), later = part(true) || (none(true) ? '<span>no change' + (apart ? ' in the lists compared' : '') + '</span>' : '');
   return '<h3 class="act-brief-t">Daily Briefing</h3>' + now +
     (since && later ? '<span class="act-brief-s">Since ' + esc(since) + ':</span>' + later : '') +
     (apart ? '<button type="button" class="fb-link act-brief-n act-brief-apart" data-act-brief="changes">' + (apart === 1 ? "1 list" : fmtCount(apart) + " lists") + ' not compared</button>' : '') +
@@ -23803,7 +23932,7 @@ function collectMetrics(activeTrack){
     var owner = stageOwner(primary.cat, primary.sub, activeTrack);
     m[owner === "other" ? "other" : owner]++;
     var ours = tasks.filter(function(t){ return stageOwner(t.cat, t.sub, activeTrack) === "ours"; });
-    if (ours.some(function(t){ return !t.rev; })) m.unassigned++;
+    if (ours.some(function(t){ return taskOwner(t).state === "unassigned"; })) m.unassigned++;
     if (ours.some(function(t){ return taskColour(t) === "red"; })) m.oursRed++;
     else if (ours.some(function(t){ return taskColour(t) === "yellow"; })) m.oursYellow++;
     if (owner === "done") {
@@ -23814,7 +23943,7 @@ function collectMetrics(activeTrack){
     tasks.forEach(function(t){
       // A task with no current reviewer is counted under UNASSIGNED_KEY
       // (6.31): the pile a supervisor hands out, listed like anyone's work.
-      var who = t.rev || UNASSIGNED_KEY;
+      var who = taskOwner(t).name || UNASSIGNED_KEY;
       if (!m.byReviewer[who]) m.byReviewer[who] = {
         ours: 0, applicant: 0, pickup: 0, done: 0, red: 0,
         items: {ours: [], applicant: [], pickup: [], done: [], red: []} };

@@ -49,10 +49,11 @@ function reviewTasks(p, track){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
       var owner = approvalAssignee(t.status, t.reviewer, t.actionBy);
+      var basis = identityConflict(p) ? "conflict" : owner ? "approval" : "known";
       // assignedDate: since when the assignee has the task. Only for a person the
       // source names, and only while it is theirs (not once it is completed).
       // No age, group or limit reads it.
-      return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
+      return { assignment: basis, id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
         cat: tr[0], sub: tr[1] || "", chip: t.chip || "",
         recordStatus: t.recordStatus || "", blockers: t.blockers || "", nextAction: t.nextAction || "", comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
@@ -85,7 +86,7 @@ function reviewTasks(p, track){
     out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
       rev: inactive ? "" : asg.name, status: status, date: date,
       cat: tr[0], sub: tr[1] || "", chip: at ? at.sub : "", comments: clean(p[prefix + "_comments"]),
-      assignment: asg.basis || (asg.known ? "known" : "unknown"), actionBy: inactive ? "" : asg.actionBy,
+      assignment: identityConflict(p) ? "conflict" : asg.basis || (asg.known ? "known" : "unknown"), actionBy: inactive ? "" : asg.actionBy,
       assignedDate: asg.date, dept: asg.dept, others: inactive ? [] : (asg.others || []),
       days: taskAge(status, date, p.intake_date) });
   });
@@ -374,18 +375,34 @@ function taskStaff(t){
   return clean(t.actionBy);
 }
 
+// Who is responsible for a task (R1, 7.92): the one answer for My Review Queue,
+// Unassigned, Metrics, My Work & Team and the Action Center.
+//   assigned    a source names the current assignee
+//   approval    nobody is assigned; `name` approved it (credit, not an assignment)
+//   unassigned  the source of assignments has the task and names nobody
+//   unknown     no source reports the assignment; `name` is empty and
+//               `actor` the last person who acted
+//   conflict    the reports disagree on which record this is
+//   none        its list has no assignee (Issued Permits, certificates)
+function taskOwner(t){
+  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return {state: "none", name: "", actor: t.actionBy || ""};
+  if (t.assignment === "conflict") return {state: "conflict", name: "", actor: t.rev || t.actionBy || ""};
+  if (t.assignment === "unknown") return {state: "unknown", name: "", actor: t.rev || t.actionBy || ""};
+  return {state: !t.rev ? "unassigned" : t.assignment === "approval" ? "approval" : "assigned", name: t.rev || "", actor: t.actionBy || ""};
+}
+
 // Queue predicates always apply to the same task as reviewer/category filters.
 function taskMatchesQueue(task, preset, reviewer){
-  var ours = stageOwner(task.cat, task.sub, task.track) === "ours";
+  var ours = stageOwner(task.cat, task.sub, task.track) === "ours", owner = taskOwner(task);
   // Names on tasks are already one per person (33-staff-names.js); a saved
   // "my name" from before 6.34 is resolved the same way.
-  if (preset === "mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer) && ours;
-  if (preset === "online-unassigned") return !task.rev;
+  if (preset === "mine") return !!reviewer && !!owner.name && owner.name === staffName(reviewer) && ours;
+  if (preset === "online-unassigned") return owner.state === "unassigned";
   // The queues of Online Permits have no "ours": what is assigned to you there
   // is yours, also while it waits for a payment or an answer (7.84). With the
   // rule above a person with ten permits at issuance read "0 permits".
-  if (preset === "online-mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer);
-  if (preset === "unassigned") return !task.rev && (ours || task.track === "iss");
+  if (preset === "online-mine") return !!reviewer && !!owner.name && owner.name === staffName(reviewer);
+  if (preset === "unassigned") return owner.state === "unassigned" && (ours || task.track === "iss");
   if (preset === "overdue") return taskColour(task) === "red";
   if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";
   return true;
