@@ -106,13 +106,15 @@ function actionOrder(sort){
 // The lists the rules read: missing ones by name and reason, and the ones
 // whose copy is here but cannot be fully relied on. Text only.
 function actionCoverage(reports, now){
-  var scope = searchAllScope(reports), missing = [], doubtful = [], seen = {}, loadable = false;
+  var scope = searchAllScope(reports), missing = [], doubtful = [], seen = {}, lists = 0, failed = false, onRequest = false;
   function name(v){ return searchAllViewName(v); }
   var gone = {};
   scope.missing.forEach(function(m){ if (!m.source) gone[m.view.id] = m.why; });
   scope.missing.forEach(function(m){
     if (!intelRulesFor(m.view.track).length) return;
-    if (searchAllLoadable(m)) loadable = true;
+    if (searchAllLoadable(m)) {
+      if (actionOnRequest(m)) onRequest = true; else failed = true;
+    }
     if (m.view.queueOf && gone[m.view.queueOf] === m.why) return;
     missing.push({name: name(m.view) + (m.source ? ", " + ADDED_RECORDS[m.source] : ""),
       why: m.why === "unverified" ? "cannot be shown until the active workflow report is current" : m.why});
@@ -120,7 +122,9 @@ function actionCoverage(reports, now){
   var oldest = null;
   scope.ready.forEach(function(v){
     var id = v.report || "main";
-    if (seen[id] || !intelRulesFor(v.track).length) return;
+    if (!intelRulesFor(v.track).length) return;
+    lists++;
+    if (seen[id]) return;
     seen[id] = true;
     intelRulesFor(v.track).forEach(function(r){ r.sources.forEach(function(s){
       var at = (reports[s] || {}).at;
@@ -131,7 +135,38 @@ function actionCoverage(reports, now){
       doubtful.push(c.label + " " + c.text);
     });
   });
-  return {missing: missing, doubtful: doubtful, loadable: loadable, oldest: oldest, loading: missing.some(function(m){ return m.why === "loading"; })};
+  return {missing: missing, doubtful: doubtful, lists: lists, failed: failed, onRequest: onRequest, oldest: oldest, loading: missing.some(function(m){ return m.why === "loading"; })};
+}
+// A list nobody has asked for yet, because its queries are long.
+function actionOnRequest(m){ return m.why === "not loaded" && CONFIG.ACTION_CENTER.ON_REQUEST.indexOf(m.view.report) >= 0; }
+// The state of every report now. Before the first redraw, or after a load that
+// brought nothing, the snapshot has no state of a report that loads or failed.
+function actionReports(){
+  var out = Object.assign({}, STATE.reports);
+  Object.keys(REPORT_SOURCES).forEach(function(id){ if (!out[id] || !out[id].at) out[id] = reportMeta(REPORT_SOURCES[id]); });
+  return out;
+}
+// Nothing is here yet, and something may still come: loading, and no list is
+// called missing. `_loadSeq` is 0 until the first load has begun.
+function actionCoverageNow(now){
+  var c = actionCoverage(actionReports(), now);
+  if (!c.lists && (!_loadSeq || Object.keys(REPORT_SOURCES).some(function(id){ return REPORT_SOURCES[id].loading; })))
+    return Object.assign(c, {loading: true, missing: [], failed: false});
+  return c;
+}
+// Asks again for the lists the notice names, and for no other: `onRequest`
+// loads the long ones, else those that are missing or failed.
+function actionLoad(onRequest){
+  var ids = [];
+  searchAllScope(actionReports()).missing.forEach(function(m){
+    if (!searchAllLoadable(m) || !intelRulesFor(m.view.track).length || actionOnRequest(m) !== onRequest) return;
+    var root = m.source || m.view.report || "main";
+    [root].concat(reportCompanions(root)).forEach(function(id){
+      var s = REPORT_SOURCES[id];
+      if (s && !s.loading && !s.at && ids.indexOf(id) < 0) ids.push(id);
+    });
+  });
+  loadMoreReports(ids);
 }
 // The reports the section asks for when it is opened: short lists. The Issued
 // Permits queries are long, so they are loaded only when somebody asks.
@@ -197,6 +232,8 @@ function actionListHtml(result, x, limit, coverage){
 function actionEmptyText(result, x, coverage){
   if (x.scope !== "all" && !x.me) return "Choose your name under Staff to see your work.";
   if (coverage.loading) return "Still loading. Records appear here when they arrive.";
+  // Nothing arrived at all: say so, never that nothing needs action.
+  if (!coverage.lists) return "No list could be loaded. Choose Refresh Data, or check Accela.";
   var some = x.q || x.group || x.kind || x.view || x.priority || (x.scope === "all" && x.staff);
   var text = result.total ? "No record matches this card." : some ? "No record matches these choices." :
     x.scope === "mine" ? "No loaded list has work assigned to " + x.me + "." :
@@ -207,7 +244,8 @@ function actionNoticeHtml(c){
   var parts = [];
   if (c.missing.length) parts.push('<strong>Not included:</strong> ' + esc(c.missing.map(function(m){ return m.name + " (" + m.why + ")"; }).join(", ")) + '.');
   if (c.doubtful.length) parts.push('<strong>Incomplete information:</strong> ' + esc(c.doubtful.join("; ")) + '.');
-  return parts.join(" ") + (c.loadable ? ' <button type="button" class="src-act" id="actLoad" data-act-key="load">Load Them</button>' : '');
+  return parts.join(" ") + (c.failed ? ' <button type="button" class="src-act" id="actLoad" data-act-key="load">Try Again</button>' : '') +
+    (c.onRequest ? ' <button type="button" class="src-act" id="actLoadIssued" data-act-key="load-issued">Load Issued Permits</button>' : '');
 }
 
 function actionStaffOptions(records, x){
@@ -230,7 +268,7 @@ function renderActions(){
   var x = ACT.f, snap = actionSnapshot(), now = new Date();
   // One display name for each person (33-staff-names.js), also for a saved one.
   if (x.me) x.me = staffName(x.me);
-  var coverage = actionCoverage(STATE.reports || {}, now), result = actionRows(snap.records, x);
+  var coverage = actionCoverageNow(now), result = actionRows(snap.records, x);
   ACT.shown = result;
   if (!ACT.limit) ACT.limit = CONFIG.ACTION_CENTER.ROWS;
   ACTION_SCOPES.forEach(function(s){
@@ -313,7 +351,7 @@ function copyActions(btn){
       [f].concat(r.others).map(function(o){ return o.explanation; }).join("; "), actionStaffText(f), actionAgeText(r.days), searchAllViewName(reviewTypeDef(f.destination))], 1, r.p);
   });
   if (!rows.length) { flashLabel(btn, "Nothing to copy", 4000); return; }
-  var c = actionCoverage(STATE.reports || {}, new Date()), note = c.missing.length || c.doubtful.length ?
+  var c = actionCoverage(actionReports(), new Date()), note = c.missing.length || c.doubtful.length ?
     "This list may be incomplete. " + c.missing.map(function(m){ return m.name + " (" + m.why + ")"; }).concat(c.doubtful).join("; ") + ". Check Accela." : "";
   copyTable(listCopyTable(rows, ACTION_COPY_COLUMNS, note), function(ok){ flashLabel(btn, ok ? "Copied " + fmtCount(rows.length) + (rows.length === 1 ? " record" : " records") : "Could not copy", 4000); });
 }
@@ -362,7 +400,8 @@ function actionClick(ev){
   } else if ((b = hit("[data-act-kind]"))) {
     var k = b.getAttribute("data-act-kind");
     actionChoose({kind: ACT.f.kind === k ? "" : k});
-  } else if (hit("#actLoad")) searchAllLoad();
+  } else if (hit("#actLoad")) actionLoad(false);
+  else if (hit("#actLoadIssued")) actionLoad(true);
   else if (hit("#actReset")) actionChoose({q: "", group: "", kind: "", view: "", priority: "", staff: ""});
   else if ((b = hit("#actCopy"))) copyActions(b);
   else if (hit("#actPrint")) window.print();

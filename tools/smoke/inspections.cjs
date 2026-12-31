@@ -1048,7 +1048,10 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save My Choices");
     await p.locator("#arrSaveChoices").click();
     assert.equal(await p.locator("#arrSaveChoices").innerText(), "Choices Saved");
+    // One place to open on: the Action Center's own box gives way.
+    await p.evaluate(() => { const b = document.getElementById("actStartHere"); b.checked = true; b.dispatchEvent(new Event("change", {bubbles: true})); });
     await p.locator("#arrStartHere").check();
+    assert.deepEqual(await p.evaluate(() => [document.getElementById("actStartHere").checked, JSON.parse(localStorage.getItem("permit-dash-action-center")).open]), [false, false]);
     const shown = await stops(p).count();
     await p.reload(); await count(p, 4);
     // Opens on Inspections with the same choices, without a click.

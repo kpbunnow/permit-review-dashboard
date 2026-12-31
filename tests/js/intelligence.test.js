@@ -234,6 +234,12 @@ test('PI4: an empty list never reads as finished while something is missing', ()
   const failed = domain({intake: {at: null, ok: false, message: 'x'}});
   assert.match(failed.actionListHtml(none, ALL, 10, failed.actionCoverage(failed.STATE.reports, NOW)), /Some lists are not included/);
   assert.match(D.actionEmptyText(none, Object.assign({}, ALL, {scope: 'mine'}), c), /Choose your name/);
+  // Nothing arrived at all.
+  const down = domain({main: {at: null, ok: false, message: 'x'}});
+  down.STATE.onlineBlocked = true;
+  const nothing = down.actionCoverage(down.STATE.reports, NOW);
+  assert.equal(nothing.lists, 0);
+  assert.match(down.actionEmptyText(none, ALL, nothing), /^No list could be loaded/);
 });
 
 test('PI4: text from the reports is escaped', () => {

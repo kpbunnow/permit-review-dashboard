@@ -134,7 +134,42 @@ module.exports = async function (scenario, origin) {
     await p.unrouteAll();
     await start(p, {"db/intake": null, "db/issuance": null}); await open(p);
     assert.match(await p.locator("#actNotice").innerText(), /Not included:.*Online Permits/);
-    if (!(await rows(p)).length) assert.match(await p.locator(".act-empty").innerText(), /Some lists are not included/);
+    if (!(await rows(p)).length) assert.match(await p.locator(".act-empty").innerText(), /No list could be loaded/);
+  });
+
+  await scenario("Action Center: over My Work its lists load and stay current, and a failed one is asked for alone", async p => {
+    await start(p);
+    await p.locator("#workCenterBtn").click(); await quiet(p); await open(p);
+    assert.equal(p.asked["db/intake"], 1);
+    const all = (await rows(p)).length;
+    p.answers["db/intake"] = [D.intake().replace(/BLDRES-2099-00201/g, "BLDRES-2099-00299"), 2];
+    await p.locator("#refreshBtn").evaluate(e => e.click()); await quiet(p);
+    const now = (await rows(p)).map(r => r.id);
+    assert.ok(now.includes("BLDRES-2099-00299") && !now.includes("BLDRES-2099-00201"), "a refresh replaces the list");
+    await p.unrouteAll(); await p.evaluate(() => localStorage.clear());
+    await start(p, {"db/intake": null}); await open(p);
+    p.answers["db/intake"] = [D.intake(), 2];
+    const before = Object.assign({}, p.asked);
+    await p.locator("#actLoad").click(); await quiet(p);
+    await p.waitForFunction(n => document.querySelectorAll("#actBody tbody tr").length === n, all);
+    const again = Object.keys(p.asked).filter(k => p.asked[k] !== (before[k] || 0));
+    assert.deepEqual(again, ["db/intake"]);
+  });
+
+  await scenario("Action Center: opening on it says loading, then failed, never that nothing needs action", async p => {
+    await p.addInitScript(() => localStorage.setItem("permit-dash-action-center", '{"open":true}'));
+    let free; const held = new Promise(r => { free = r; });
+    await p.route("**/ping", r => r.fulfill({body: ""}));
+    const main = D.mainReport();
+    await p.clock.setFixedTime(D.TODAY);
+    await p.route("**/db/**", r => r.fulfill({status: 503, body: ""}));
+    await p.route("**/ssrs.xml", async r => { await held; await r.fulfill({status: 503, body: main.xml.slice(0, 0)}); });
+    await p.goto(origin);
+    await p.waitForSelector(".act-empty");
+    await p.waitForTimeout(400);
+    assert.match(await p.locator(".act-empty").innerText(), /Still loading/);
+    free();
+    await p.waitForFunction(() => /No list could be loaded/.test(document.querySelector("#actBody").innerText), null, {timeout: 15000});
   });
 
   await scenario("Action Center: the long Issued Permits queries are not run for it", async p => {
@@ -146,7 +181,7 @@ module.exports = async function (scenario, origin) {
     await start(p); await open(p);
     await card(p, "attention").click();
     const problems = [];
-    for (const [w, h] of [[1920, 1080], [1536, 864], [1366, 768], [820, 900], [390, 800]]) {
+    for (const [w, h] of [[1920, 1080], [1536, 864], [1366, 768], [1100, 800], [1024, 768], [901, 800], [820, 900], [390, 800]]) {
       await p.setViewportSize({width: w, height: h});
       for (const theme of ["light", "dark"]) for (const density of w > 1000 ? ["comfortable", "compact"] : ["comfortable"]) {
         await p.evaluate(([t, d]) => { document.documentElement.dataset.theme = t; document.documentElement.dataset.density = d; }, [theme, density]);

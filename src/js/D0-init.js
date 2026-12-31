@@ -755,6 +755,8 @@ function loadData(){
         var notice = document.getElementById("loadNotice");
         if (notice.textContent === REFRESH_NOTE) notice.classList.add("hidden");
         setRefreshBusy(false);
+        // A load that brought nothing redraws nothing: "Still loading" ends here.
+        renderActions();
       }
     });
 }

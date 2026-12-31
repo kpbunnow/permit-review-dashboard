@@ -640,6 +640,8 @@ function sourcesNeeded(){
     // fetch it; once a view has asked for it, it stays current as before.
     var openNow = reportsInSection(sectionOf(reviewType()), reviewType());
     var forWork = ids.filter(function(id){ return !onlyLoadedOnOpen(id) || openNow.indexOf(id) >= 0; });
+    // Read under the open Action Center too, or its lists would never load.
+    if (actionsOpen()) forWork = forWork.concat(actionSources().filter(function(id){ return forWork.indexOf(id) < 0; }));
     var all = sourceLoadPlan(forWork); return all.ids.concat(Object.keys(all.errors));
   }
   // Before the first render the page still shows its default view; the
