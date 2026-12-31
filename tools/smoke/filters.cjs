@@ -4,6 +4,16 @@
 const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
+    await scenario("All Views guidance follows the checkbox while the local result stays empty",async p=>{
+      await p.goto(origin);await count(p,4);
+      await p.locator("#q").fill("zzz-no-synthetic-match");await count(p,0);
+      const hint=p.locator("#emptyStateText");
+      assert.match(await hint.innerText(),/tick All Views/);
+      await p.locator("#qAll").check();
+      assert.doesNotMatch(await hint.innerText(),/tick All Views/);
+      await p.locator("#qAll").uncheck();
+      assert.match(await hint.innerText(),/tick All Views/);
+    });
     await scenario("queue view transitions do not leak the outgoing queue into the next visit", async p=>{
       const row=(id,who)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="'+who+'" NoReview="Y" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" ProfCount="1" />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'+
@@ -15,6 +25,12 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,2);
       await p.locator('#queueChips [data-queue-view=intake]').click();await count(p,2);
+      const picked=p.locator('#reviewerList .f-rev[value="Example Counter"]');
+      await picked.evaluate(e=>e.click());await count(p,1);
+      await p.locator("#queuePreset").selectOption("online-unassigned");await count(p,0);
+      assert.ok(await picked.isChecked());
+      await p.locator("#queuePreset").selectOption("all");await count(p,1);
+      await picked.evaluate(e=>e.click());await count(p,2);
       // 7.83: Mine stays in Intake. Return to the parent using the chip.
       assert.deepEqual(await p.locator('#queuePreset option[value=mine]').evaluate(o=>[o.hidden,o.disabled]),[false,false]);
       await p.locator('#queueChips [data-queue-view=issue]').click();
