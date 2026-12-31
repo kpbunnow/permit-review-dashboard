@@ -31,7 +31,7 @@ function contactNoteHtml(p){
 // is rebuilt. Recheck automatic choices, preserving the person's picks.
 function syncContactNote(panel, p){
   var old = panel.querySelector(".contact.muted"), html = contactNoteHtml(p);
-  syncTemplateChoices(reviewType(), true, panel);
+  syncTemplateChoices(panelView(panel), true, panel);
   if (old && old.outerHTML === html) return;
   if (old) old.remove();
   if (html) panel.insertAdjacentHTML("afterbegin", html);
@@ -81,7 +81,7 @@ function hydrateContactPanel(panel){
     '<button class="emailsel" type="button">Create Email</button>';
   panel.setAttribute("data-hydrated", "1");
   noteTemplateRoot(panel);
-  syncTemplateChoices(reviewType(), true, panel);
+  syncTemplateChoices(panelView(panel), true, panel);
 }
 
 // nameSuffix keeps the drawer's template radios (75-drawer.js) a separate

@@ -28,7 +28,14 @@
 // link opens the one shared Accela window (and copies nothing), copy
 // buttons flash "Copied!", and "Create email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
-var _drawer = {id: null, modal: true, returnTo: null, temp: null};
+var _drawer = {id: null, modal: true, returnTo: null, temp: null, view: ""};
+
+// The view whose task, sources and messages the window reads: the open list,
+// or the one a finding came from (the Action Center lists records of every
+// view while another list stays chosen underneath).
+function drawerView(){ return _drawer.view || reviewType(); }
+// The same for a contact panel, which stands in a row or in this window.
+function panelView(el){ return el && el.closest && el.closest("#drawer") ? drawerView() : reviewType(); }
 
 // The record the window shows: a loaded one, or (7.23, INSP2) a route-only
 // permit opened from Today's routes that no loaded list has.
@@ -46,7 +53,7 @@ function drawerActionsHtml(p, accela){
   return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
       ' title="Open this record in Accela">Open In Accela</a>' : '') +
-    '<button type="button" class="pid-copy dr-btn">Copy ' + (reviewTypeDef(reviewType()).noun === "records" ? "Record" : "Permit") + ' Number</button>' +
+    '<button type="button" class="pid-copy dr-btn">Copy ' + (reviewTypeDef(drawerView()).noun === "records" ? "Record" : "Permit") + ' Number</button>' +
     (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy Address">Copy Address</button>' : '') +
     '</div>';
 }
@@ -455,9 +462,9 @@ function drawerFactsHtml(p, view, lead, t){
 function drawerWarningsHtml(p){
   var out = [identityConflictText(p)].filter(Boolean);
   // Not the reports that only count the queues beside this one.
-  var own = reviewTypeDef(reviewType()).report || "main";
-  var reads = [own].concat(reviewTypeDef(reviewType()).adds || [], reportCompanions(own), ((REPORT_SOURCES[own] || {}).contract || {}).depends || []);
-  if (STATE.reports) viewCompleteness(reviewType(), STATE.reports, new Date()).forEach(function(x){
+  var own = reviewTypeDef(drawerView()).report || "main";
+  var reads = [own].concat(reviewTypeDef(drawerView()).adds || [], reportCompanions(own), ((REPORT_SOURCES[own] || {}).contract || {}).depends || []);
+  if (STATE.reports) viewCompleteness(drawerView(), STATE.reports, new Date()).forEach(function(x){
     if (x.state === "incomplete records") return;     // said on those records themselves
     if ((REPORT_SOURCES[x.id] || {}).saidInSection) return;   // its own section below says so
     if (reads.indexOf(x.id) >= 0 && !CONTACT_ANSWERS.some(function(a){ return a.id === x.id; })) out.push(x.detail);
@@ -570,9 +577,10 @@ function histContextText(p){
 
 function drawerIsOpen(){ return _drawer.id !== null; }
 
-function openDrawer(recordId, trigger, temp){
+function openDrawer(recordId, trigger, temp, view){
   if (_drawer.id !== null && (_drawer.id !== recordId || !!temp !== !!_drawer.temp)) markDrawerRow(_drawer.id, false);
   _drawer.temp = temp || null;
+  _drawer.view = view || "";
   var p = drawerRecord(recordId);
   if (!p) return;
   var drawer = document.getElementById("drawer");
@@ -616,14 +624,14 @@ function fillDrawer(){
   // A land use record, or one opened from a view of "records" (the intake
   // queues), is a "record": it is not a permit yet.
   var luOnly = p && p.has_lu && !p.has_plan && !p.has_zon && !p.has_hist;
-  var asRecord = luOnly || reviewTypeDef(reviewType()).noun === "records";
+  var asRecord = luOnly || reviewTypeDef(drawerView()).noun === "records";
   // The number reads on its own; "Permit" / "Record" is there for screen readers.
   document.getElementById("drawerTitle").innerHTML = '<span class="visually-hidden">' + (asRecord ? "Record " : "Permit ") +
     // Not a Tab stop: Open in Accela, the next control, does the same.
     '</span>' + permitNumberHtml(_drawer.id, p).replace('<a class="pid"', '<a class="pid" tabindex="-1"');
   document.getElementById("drawerIdent").innerHTML = p ? drawerIdentHtml(p) : "";
   actions.innerHTML = p ? drawerActionsHtml(p, accelaLinkFor(p)) : "";
-  body.innerHTML = p ? (p.route_only ? routeOnlyDrawerHtml(p) : drawerHtml(p, reviewType()))
+  body.innerHTML = p ? (p.route_only ? routeOnlyDrawerHtml(p) : drawerHtml(p, drawerView()))
     // A record a refresh removed shows only that it is gone: nothing of
     // another record, and nothing kept from before (plan R3, 7.10).
     : '<p class="dr-muted dr-gone">This ' + (asRecord ? "record" : "permit") + ' is no longer in the report.</p>';
@@ -631,7 +639,7 @@ function fillDrawer(){
   body.querySelectorAll(".dr-fold").forEach(function(d){ d.open = opened.indexOf(d.getAttribute("data-fold")) >= 0; });
   hydrateScopedSections(body);
   noteTemplateRoot(body);
-  syncTemplateChoices(reviewType(), true, body);
+  syncTemplateChoices(drawerView(), true, body);
   var panel = body.querySelector(".cpanel");
   if (panel && choices) restoreContactChoices(panel, choices);
   if (hadFocus) {
@@ -655,9 +663,12 @@ function closeDrawer(){
   syncDrawerInert();
   if (!_drawer.temp) markDrawerRow(id, false);
   _drawer.temp = null;
+  _drawer.view = "";
   var target = _drawer.returnTo;
   if ((!target || !target.isConnected) && _drawer.workReturn) target = document.querySelector('#workBody [data-work-record="' + cssEscape(id) + '"] [data-work-act="details"]');
   if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .details-btn');
+  if ((!target || !target.isConnected || !target.getClientRects().length) && actionsOpen())
+    target = document.querySelector('#actBody [data-act-key="d:' + cssEscape(id) + '"]') || document.getElementById("actSearch");
   if (!target || target.getClientRects().length === 0) target = document.getElementById("q");
   _drawer.returnTo = null;
   target.focus({preventScroll: !!_drawer.workReturn});

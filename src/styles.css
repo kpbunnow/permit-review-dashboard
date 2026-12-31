@@ -140,7 +140,7 @@
      the section switch and load time the second, across the whole width.
      As a flex row, a wider left column pushed the buttons onto a line of
      their own. */
-  @media screen and (min-width:1000px) {
+  @media screen and (min-width:800px) {
     .hdr-row { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:16px; row-gap:8px; align-items:center; }
     .hdr-row > div:first-child { display:contents; }
     .hdr-row h1 { grid-column:1; grid-row:1; }
@@ -1936,11 +1936,11 @@ button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg);
    has its own freshness line. */
 .arr-panel { margin: 0 0 18px; }
 html:not([data-layout="routes"]) .arr-panel { display: none; }
-html[data-layout="routes"] .filterbar, html[data-layout="routes"] .status-strip,
-html[data-layout="routes"] .list-wrap, html[data-layout="routes"] #metricsPanel,
-html[data-layout="routes"] #emptyState, html[data-layout="routes"] #workCenter,
-html[data-layout="routes"] #genTimeMeta, html[data-layout="routes"] #landAdvanceAlert, html[data-layout="routes"] #searchAll, html[data-layout="routes"] #metricsBtn,
-html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCenterBtn { display: none !important; }
+html[data-layout] .filterbar, html[data-layout] .status-strip,
+html[data-layout] .list-wrap, html[data-layout] #metricsPanel,
+html[data-layout] #emptyState, html[data-layout] #workCenter,
+html[data-layout] #genTimeMeta, html[data-layout] #landAdvanceAlert, html[data-layout] #searchAll, html[data-layout] #metricsBtn,
+html[data-layout] #saveFiltersBtn, html[data-layout] #workCenterBtn { display: none !important; }
 /* 6.83: the Inspections choices sit in a white band across the window, as
    Building Code Review's filter bar does (same controls: .seg, .fb-field,
    .search, .fb-btn), with the freshness line and Copy list below it. */
@@ -1978,7 +1978,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   .arr-mode { flex: 1 1 0; text-align: center; padding: 7px 6px; font-size: 12px; }
 }
 @media print {
-  html[data-layout="routes"] .hdr-actions, html[data-layout="routes"] .section-switch,
+  html[data-layout] .hdr-actions, html[data-layout] .section-switch,
   .arr-bar, .arr-strip-acts { display: none !important; }
 }
 .arr-scope { display: none; }
@@ -2077,4 +2077,62 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   .filterbar { display:block; position:static; padding:0; border:0; background:none; box-shadow:none; }
   .filterbar > :not(.fb-bottom), .fb-choices, .fb-tools > :not(.countbar) { display:none !important; }
   .fb-bottom, .fb-tools { display:block; }
+}
+
+/* The Action Center (84-action-center.js): the bar and buttons of the other
+   sections, and one table. */
+.act-panel { margin: 0 0 18px; }
+html:not([data-layout="actions"]) .act-panel { display: none; }
+.act-bar .fb-row { margin-bottom: 10px; }
+.act-bar .cards { margin: 0; }
+.act-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.act-kinds:empty { display: none; }
+.act-kinds .fb-lab { font-size: 13px; font-weight: 600; color: var(--muted); }
+.act-card[aria-pressed="false"] { box-shadow: none; }
+.act-card[aria-pressed="false"]::before { opacity: .12; }
+.act-card[aria-pressed="true"], .act-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--accent); }
+.act-chip { font-family: inherit; }
+.act-card:focus-visible, .act-chip:focus-visible, .act-more:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.act-notice { margin: 0 0 12px; padding: 8px 12px; font-size: 13px; color: var(--ink); background: var(--warn-bg); border: 1px solid var(--warn-bd); border-radius: var(--radius-sm); }
+.act-notice .src-act { margin-left: 6px; }
+.act-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; }
+.act-strip .act-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-left: auto; }
+.act-count { margin: 0; font-size: 13px; font-weight: 600; color: var(--body); }
+.act-asof { font-size: 13px; color: var(--muted); }
+.act-table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.act-table th, .act-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--line); }
+.act-table thead th { border-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.act-table tbody th { font-weight: 700; white-space: nowrap; }
+.act-table tbody tr:hover { background: var(--accent-bg); }
+.act-panel .pid { font-size: inherit; }
+.act-table tbody th { font-size: 14px; }
+.act-bar .fb-field select { max-width: 220px; }
+.act-next { width: 36%; }
+.act-table td[data-label="Address"] { min-width: 11em; }
+.act-why { display: block; margin-top: 2px; color: var(--body); overflow-wrap: anywhere; }
+.act-pri { white-space: nowrap; }
+.act-pri-1 { font-weight: 700; color: var(--ink); }
+.act-pri-3 { color: var(--muted); }
+.act-days { font-variant-numeric: tabular-nums; }
+.act-open { white-space: nowrap; }
+.act-open .fb-link { margin-left: 8px; }
+.act-empty { padding: 26px 12px; text-align: center; color: var(--body); }
+.act-more { margin: 12px 0; }
+.act-print-left { display: none; }
+html[data-density="compact"] .act-table th, html[data-density="compact"] .act-table td { padding: 5px 8px; }
+@media (forced-colors:active) {
+  .act-card[aria-pressed="true"], .act-chip[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: -3px; }
+}
+@media (max-width: 1099px) {
+  .act-table thead { display: none; }
+  .act-table tr { display: block; padding: 8px 0; border-top: 1px solid var(--line); }
+  .act-table th, .act-table td { display: block; width: auto; border: 0; padding: 2px 10px; }
+  .act-table td[data-label]:not(:empty)::before { content: attr(data-label) ": "; color: var(--muted); }
+  .act-table .act-next::before { display: none; }
+  .act-table .act-open { padding-top: 6px; white-space: normal; }
+}
+@media print {
+  .act-bar, .act-acts, .act-open, .act-table thead th:last-child, .act-more { display: none !important; }
+  .act-table tr { break-inside: avoid; }
+  .act-print-left { display: block; font-size: 12px; }
 }

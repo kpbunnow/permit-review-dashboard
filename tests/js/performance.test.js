@@ -103,6 +103,33 @@ WORK['issued queues'] = () => {
 };
 test('issued summary, its inspection companion and the six queues grow linearly', () => timed('issued queues'));
 
+// PI9: the Action Center's findings, rows and counts over the whole of Online Permits.
+WORK['Action Center'] = () => {
+  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: 'plan'}; }}});
+  D.STATE.today = NOW;
+  D.STATE.onlineBlocked = false;
+  const at = new Date(), live = {ok: true, loading: false, requested: true, at, source: 'server', freshness: 'live'};
+  D.STATE.reports = {main: live, issuance: live, intake: live};
+  const build = n => {
+    let rows = '';
+    for (let i = 0; i < n; i++) rows += '<Details RecordID="BLDRES-2099-' + String(i).padStart(6, '0') + '" ProcessId="1" StepId="7" Task="Permit Issuance" Active="Y" Complete="N"' +
+      ' RecordGroup="Permitting" RecordType="Building" RecordStatus="In Process" StatusDate="2026-12-01T00:00:00" TotalFee="100" TotalPaid="100" FeeItems="1" FeeNew="0" FeeNewAmount="0"' +
+      ' OtherOpenCount="0" OtherOpen="" BuildingCount="0" BuildingNotIssued="" ProfCount="' + (i % 3 ? 1 : 0) + '" Balance="' + (i % 4 ? 0 : 25) + '" Holds="' + (i % 5 ? 0 : 1) + '" AssignedTo="Test Staff ' + (i % 9) + '" />';
+    return '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>' + rows + '</Details_Collection></Issuance></Report>';
+  };
+  return {D, build, run: xml => {
+    const permits = new Map();
+    D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml));
+    const list = Array.from(permits.values());
+    D.STATE.byId = permits; D.STATE.permits = list;
+    D.STATE.tasks = new Map(list.map(p => [p.record_id, Object.fromEntries(Object.keys(D.REVIEW_TRACKS).map(t => [t, D.reviewTasks(p, t)]))]));
+    D.STATE.taskCacheDay = NOW.getTime();
+    const found = D.snapshotFindings(list, D.intelContext(at, D.STATE.reports));
+    assert.equal(D.actionRows(found, {scope: 'all', sort: 'urgency'}).rows.length, list.length);
+  }};
+};
+test('Action Center findings, rows and counts grow linearly', () => timed('Action Center'));
+
 test('the check itself catches work that grows with the square of the rows', () => {
   // Every row searched for in all the rows, by the engine's own indexOf. A loop
   // written here ran at the speed of whichever compiled form Node had chosen:

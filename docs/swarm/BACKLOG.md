@@ -34,6 +34,17 @@ Site Plan first ([TRIAL-130-L](HISTORY.md#765-site-plan-continuity)), then the m
 |---|---|---|---|---|
 | TRIAL-133-L | maintainer, then L / P | A new sample of Site Plan and permit pairs, judged without seeing the match. Benefit: the first test of the rules on pairs they were not made from | a city PC; [steps](../SITE_PLAN_APPROVAL_TRIAL.md#a-new-independent-sample) | Wrong, missed and uncertain matches by kind of evidence, counts only; no rule changes before |
 
+### Permit Intelligence Engine and Action Center (December 30, 2026)
+
+The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). First in the queue.
+
+| ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
+|---|---|---|---|---|
+| TRIAL-164-P | P / V | PI3, PI4: rules for Building Code, Zoning, Sign/Letter, Historic, Issued Permits, certificates and today's Site Plan rules. Benefit: one place for all work | 7.89 | the hand-written cases of each list give their recommendation |
+| TRIAL-165-G | G / V | PI5, PI7: recommendation, evidence and related permits in Full Details. Benefit: staff see why, not only what | TRIAL-164-P | no fact lost ([inventory](../../tests/fixtures/details_inventory.json)); screenshots |
+| TRIAL-166-P | P / V | PI6, PI10: what changed since the last visit, and a daily briefing. Benefit: staff start with what is new | TRIAL-164-P | a failed refresh never makes a change; no personal data stored |
+| TRIAL-167-S | S / V | PI8, PI9: final adversarial review, speed against 7.88, workstation checklist. Benefit: trust before staff use | the three above | the measured numbers and the checklist |
+
 ## Then
 
 Every row is **proposed**. The order is the maintainer's of December 23, 2026

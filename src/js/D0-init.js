@@ -70,7 +70,7 @@ function init(){
   document.addEventListener("keydown", function(ev){
     if (!ev.ctrlKey || ev.altKey || ev.shiftKey || ev.metaKey || ev.key.toLowerCase() !== "k") return;
     if (document.querySelector('[aria-modal=true]:not(.hidden), dialog[open]')) return;
-    var search = document.getElementById(arrivalsOpen() ? "arrSearch" : "q");
+    var search = document.getElementById(arrivalsOpen() ? "arrSearch" : actionsOpen() ? "actSearch" : "q");
     if (!search || !search.getClientRects().length) return;
     ev.preventDefault();
     search.focus(); search.select();
@@ -82,6 +82,7 @@ function init(){
   wireRecoveryButtons();
   wireFileLoading();
 
+  wireActions();                    // before the first load: it may be the opening section
   loadData();
   arrivalsProbe();                  // the Inspections section, when the server offers it
 }
@@ -754,6 +755,8 @@ function loadData(){
         var notice = document.getElementById("loadNotice");
         if (notice.textContent === REFRESH_NOTE) notice.classList.add("hidden");
         setRefreshBusy(false);
+        // A load that brought nothing redraws nothing: "Still loading" ends here.
+        renderActions();
       }
     });
 }

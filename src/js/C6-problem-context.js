@@ -175,6 +175,11 @@ function problemSelectionLines(s, includeNames){
         "; status: " + fixed(s.statuses) + "; hide completed: " + (s.hideDone ? "yes" : "no") + "; sort: " + (problemPlain(s.sort, 20) || "route"));
     }
     lines.push("Folded groups: " + (s.foldedAll ? "all" : (s.folded || 0)));
+  } else if (s.layout === "actions") {
+    lines.push("Work shown: " + problemPlain(s.scope, 20) + "; staff: " + (s.staff ? (includeNames ? problemPlain(s.staff, 60) : "one chosen (name left out)") : "all"));
+    lines.push("Search: " + (includeNames ? quote(s.search) : s.search ? "(left out)" : "none"));
+    lines.push("Card: " + (problemPlain(s.group, 20) || "all") + "; kind: " + (problemPlain(s.kind, 20) || "all") + "; list: " + (problemPlain(s.view, 20) || "all") +
+      "; priority: " + (problemPlain(s.priority, 2) || "all") + "; sort: " + problemPlain(s.sort, 20));
   } else {
     lines.push("Search: " + (includeNames ? quote(s.search) : s.search ? "(left out)" : "none"));
     lines.push("Cards: " + fixed(s.cats) + (s.needSubs && s.needSubs.length ? " (" + fixed(s.needSubs) + ")" : ""));
@@ -201,7 +206,12 @@ function problemCountText(bar){
 function problemSelections(){
   var s = {};
   var section = sectionDef(_layoutSection || sectionOf(reviewType()));
-  if (section && section.layout) {
+  if (section && section.layout === "actions") {
+    s.layout = section.layout;
+    var a = ACT.f;
+    s.scope = a.scope; s.staff = a.scope === "all" ? a.staff : a.me; s.search = a.q; s.group = a.group; s.kind = a.kind; s.view = a.view; s.priority = a.priority; s.sort = a.sort;
+    s.count = document.getElementById("actCount").textContent;
+  } else if (section && section.layout) {
     s.layout = section.layout;
     var c = typeof readArrivalControls === "function" ? readArrivalControls() : {};
     s.mode = ARV.mode; s.search = c.search; s.inspectors = c.inspectors; s.categories = c.categories;

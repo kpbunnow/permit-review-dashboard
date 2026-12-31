@@ -2328,7 +2328,7 @@ module.exports = async function (scenario, origin) {
           if(await contacts.count()){await contacts.click();await check(view+' contacts');await p.keyboard.press('Escape');}
         }
       }
-      await p.locator('#sectionSwitch input').first().locator('..').click();await idle();
+      await p.locator('#sectionSwitch input[value=bcr]').locator('..').click();await idle();
       await p.locator('input[name=rt][value=plan]').locator('..').click();await idle();
       await p.locator('#cardsArea .card',{hasText:'Needs Review'}).click();await p.locator('#subChips .subchip:visible').first().click();await openFilters(p);await check('filters and a choice');
       for(const id of ['metricsBtn','workCenterBtn','problemBtn']){if(id==='problemBtn')await p.locator('#moreMenuBtn').click();await p.locator('#'+id).click();await check(id);await p.keyboard.press('Escape');}

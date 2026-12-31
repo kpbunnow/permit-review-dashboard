@@ -640,6 +640,8 @@ function sourcesNeeded(){
     // fetch it; once a view has asked for it, it stays current as before.
     var openNow = reportsInSection(sectionOf(reviewType()), reviewType());
     var forWork = ids.filter(function(id){ return !onlyLoadedOnOpen(id) || openNow.indexOf(id) >= 0; });
+    // Read under the open Action Center too, or its lists would never load.
+    if (actionsOpen()) forWork = forWork.concat(actionSources().filter(function(id){ return forWork.indexOf(id) < 0; }));
     var all = sourceLoadPlan(forWork); return all.ids.concat(Object.keys(all.errors));
   }
   // Before the first render the page still shows its default view; the
@@ -654,6 +656,8 @@ function sourcesNeeded(){
   var roots = ids.filter(function(id){
     return wanted.indexOf(id) >= 0 || (REPORT_SOURCES[id].requested && !onlyLoadedOnOpen(id));
   });
+  // The Action Center reads several lists at once, and keeps them current.
+  if (actionsOpen()) actionSources().forEach(function(id){ if (roots.indexOf(id) < 0) roots.push(id); });
   var plan = sourceLoadPlan(roots);
   return plan.ids.concat(Object.keys(plan.errors));
 }
@@ -1228,7 +1232,7 @@ function bannerAlso(banner, list){
 // The flag beside the count: says which source is incomplete and why, and
 // only touches the DOM when its words change.
 function syncPinWarning(){
-  var failed = arrivalsOpen() ? !!ARR.problem :
+  var failed = arrivalsOpen() ? !!ARR.problem : actionsOpen() ? actionSources().some(function(id){ return !!(REPORT_SOURCES[id] || {}).error; }) :
     viewSourceIds(reviewType()).some(function(id){ return !!(REPORT_SOURCES[id] || {}).error; });
   var barWarning = document.getElementById("barRefreshWarn");
   if (barWarning) barWarning.classList.toggle("hidden", !failed);
@@ -1282,6 +1286,7 @@ function renderReportStatus(viewReport){
   syncTemplateChoices(reviewType(), true);
   syncDrawerWarnings();
   renderLandUseAdvanceAlert();
+  renderActions();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
   var id = viewReport || "main", f = viewBanner(id, reports, now), missing = viewCompleteness(reviewType(), reports, now);

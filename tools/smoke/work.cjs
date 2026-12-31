@@ -312,4 +312,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.locator('#metricsScope').textContent(), /filters do not change/);
       assert.ok((await p.locator('#metricsScope').evaluate(el => el.getBoundingClientRect().width)) <= 1);
     });
+
+  // The Action Center's scenarios, in a file of their own.
+  await require("../action_center_smoke.cjs")(scenario, origin);
 };
