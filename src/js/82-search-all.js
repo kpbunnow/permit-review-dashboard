@@ -205,7 +205,8 @@ function wireSearchAll(){
   if (!box || !panel) return;
   box.checked = false;                    // never on when the page opens
   box.addEventListener("change", function(){
-    renderSearchAll(document.getElementById("q").value.trim().toLowerCase());
+    // Refresh the empty-list hint too, reusing the current filter result.
+    apply({metaOnly:true});
   });
   panel.addEventListener("click", function(ev){
     var open = ev.target.closest(".sa-open");

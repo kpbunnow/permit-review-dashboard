@@ -324,6 +324,7 @@ function filterReadsOpenTasks(view, preset){
 function readFilters(){
   var f = {};
   f.term = document.getElementById("q").value.trim().toLowerCase();
+  f.allViews = searchAllOn();
   f.words = searchWords(f.term);   // split once per pass, not once per row
   // A card the view hides cannot be seen to be selected, so it never
   // filters (6.46: a saved choice of an Issued permits age card would
@@ -632,7 +633,7 @@ function emptyStateText(f, inType){
   var noun = f.view.noun || (f.track === "lu" ? "records" : "permits");
   if (STATE.permits.length === 0) return "No " + noun + " in this report. Refresh Data to check again later.";
   return "No " + noun + " match this view and your filters. Reset Filters or open another view." +
-    (f.term ? " To look through every loaded record, tick All Views beside the search." : "");
+    (f.term && !f.allViews ? " To look through every loaded record, tick All Views beside the search." : "");
 }
 
 function renderEmptyState(f, shown, inType, wait){
@@ -879,7 +880,7 @@ function onQueueChange(){
   var queue = document.getElementById("queuePreset"), value = queue.value;
   var current = reviewTypeDef(reviewType());
   if (value.indexOf("view:") !== 0 && current.online && current.queueOf) {
-    barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
+    // The preset narrows this queue. Keep independently selected staff filters.
     apply(); return;
   }
   var target = value.indexOf("view:") === 0 ? value.slice(5) : current.queueOf;
