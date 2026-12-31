@@ -352,7 +352,9 @@ function decisionNext(p, t){
     next = DRAWER_WAITING[owner] || (wait.length ? "Other review" : "");
     more = drawerSub(wait.join("; "));
     // The City's own work is not said to wait on the City (staff, 5.47).
-    if (next) label = "Waiting On"; else if (!verdict) return null;
+    // An overdue applicant is staff work: the same words as the Action Center.
+    if (owner === "applicant" && applicantLate(t)) next = FOLLOW_UP_ACTION;
+    else if (next) label = "Waiting On"; else if (!verdict) return null;
   }
   return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '') + more + (verdict ? drawerIssuanceSub(p, verdict.text) : '')};
 }

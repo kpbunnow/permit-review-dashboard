@@ -3666,6 +3666,7 @@ var REVIEW_TRACKS = {
   cof: { kind: "record", name: "Certificate Of Occupancy", otherName: "", others: [], present: "has_cof", pickup: false,
          namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate Of Occupancy", emptyStatus: "Not reported",
          taskList: function(p){ return p.cof_item ? [p.cof_item] : []; },
+         team: "Clerical Staff",   // 7.93 (D-132): theirs together, and no one person's
          showsActor: true,   // 7.78: the Staff column names who set the task's status
          categorize: function(t){ return certificateCategory(t); },
          taskOpen: function(){ return true; },
@@ -3919,6 +3920,10 @@ var REVIEW_TYPES = [
     requires: ["haszon"], excludes: ["sign"],
     // 6.45 (staff request): no At Permit Issuance card here.
     hideCategories: [CAT_READY],
+    // 7.93 (D-131): a permit at issuance that Building Code does not list has
+    // no other list to say whether it can be issued. It is judged here, as in
+    // Online Permits.
+    issuanceHere: function(p){ return !reviewTypeFlagsMatch(permitMembershipRow(p), reviewTypeDef("plan")); },
     approvedLabel: "Approved – Building Review Due" },
   { id: "sign", categoryNames: AT_ISSUANCE_NAMES, label: "Sign/Letter", track: "zon", report: "main", section: "bcr",
     // Sign permits are zoning reviews, so the view reads the zoning track.
@@ -4159,7 +4164,7 @@ var VIEW_FIELDS = {
   hideOverdue: ["filters", "boolean"],
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
-  hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"], todo: ["identity", "object"],
+  hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"], issuanceHere: ["categories", "function"], todo: ["identity", "object"],
   statusSubs: ["categories", "boolean"],
   sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
@@ -6529,8 +6534,11 @@ function taskStaff(t){
 //   unknown     no source reports the assignment; `name` is empty and
 //               `actor` the last person who acted
 //   conflict    the reports disagree on which record this is
-//   none        its list has no assignee (Issued Permits, certificates)
+//   team        its list is one group's shared work (`team` of the track)
+//   none        its list has no assignee (Issued Permits)
 function taskOwner(t){
+  var team = (REVIEW_TRACKS[t.track] || {}).team;
+  if (team) return {state: "team", name: team, actor: t.actionBy || ""};
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return {state: "none", name: "", actor: t.actionBy || ""};
   if (t.assignment === "conflict") return {state: "conflict", name: "", actor: t.rev || t.actionBy || ""};
   if (t.assignment === "unknown") return {state: "unknown", name: "", actor: t.rev || t.actionBy || ""};
@@ -18785,7 +18793,7 @@ function onlineAction(b){
   if (b.sub === INTAKE_LEFT_SUB) return "Verify open Intake task";
   if (b.sub === SUB_ISS_BUILDING) return "Wait for the building permit";
   if (b.sub === INTAKE_BUILT_SUB) return "Continue the intake";
-  return b.cat === CAT_ON_APPL ? "Check for applicant reply" : "Review application";
+  return intakeApplicantLate(b) ? FOLLOW_UP_ACTION : b.cat === CAT_ON_APPL ? "Check for applicant reply" : "Review application";
 }
 
 // The Staff column's words when no one is assigned, or "" where it says
@@ -20031,7 +20039,9 @@ function decisionNext(p, t){
     next = DRAWER_WAITING[owner] || (wait.length ? "Other review" : "");
     more = drawerSub(wait.join("; "));
     // The City's own work is not said to wait on the City (staff, 5.47).
-    if (next) label = "Waiting On"; else if (!verdict) return null;
+    // An overdue applicant is staff work: the same words as the Action Center.
+    if (owner === "applicant" && applicantLate(t)) next = FOLLOW_UP_ACTION;
+    else if (next) label = "Waiting On"; else if (!verdict) return null;
   }
   return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '') + more + (verdict ? drawerIssuanceSub(p, verdict.text) : '')};
 }
@@ -21241,11 +21251,12 @@ function certificateReadyUnavailable(f){
 // reported (Assignments failed or does not have it) or is in doubt. My Review Queue and
 // Unassigned leave them out, so an empty one must not read as "no work".
 function assignmentsMissing(f){
-  if (f.preset !== "mine" && f.preset !== "unassigned") return 0;
+  if (["mine", "unassigned", "online-unassigned"].indexOf(f.preset) < 0) return 0;
   return STATE.permits.filter(function(p){
     return inReviewType(permitMembershipRow(p), f.rt) && tasksFor(p, f.track).some(function(t){
       var state = taskOwner(t).state;
-      return (state === "unknown" || state === "conflict") && stageOwner(t.cat, t.sub, t.track) === "ours";
+      // A queue of Online Permits lists everything assigned, also what waits.
+      return (state === "unknown" || state === "conflict") && (f.view.online || stageOwner(t.cat, t.sub, t.track) === "ours");
     });
   }).length;
 }
@@ -22540,7 +22551,13 @@ function yes(){ return true; }
     facts: ["intakeStatus", "filed"]},
   {id: "PI-INT-INFO", exception: "", name: "Waiting for the applicant's information", kind: "applicant", priority: 3,
     when: "At Intake with more information asked of the applicant",
-    applies: intakeIs(CAT_ON_APPL, ""), leads: yes,
+    applies: function(x){ return intakeIs(CAT_ON_APPL, "")(x) && !intakeApplicantLate(x.t); }, leads: yes,
+    action: function(x){ return onlineAction(x.t); },
+    why: function(){ return "More information was requested"; },
+    facts: ["intakeStatus", "intakeRecord"]},
+  {id: "PI-INT-FOLLOWUP", exception: "EX04", name: "The applicant's information is overdue", kind: "staff", priority: 1, comparedAs: "PI-INT-INFO",
+    when: "At Intake with more information asked of the applicant, past the existing Overdue limit",
+    applies: function(x){ return intakeIs(CAT_ON_APPL, "")(x) && intakeApplicantLate(x.t); }, leads: yes,
     action: function(x){ return onlineAction(x.t); },
     why: function(){ return "More information was requested"; },
     facts: ["intakeStatus", "intakeRecord"]},
@@ -22594,6 +22611,10 @@ function intelUrgency(t){
   return state === "alert" || state === "warn" ? state : "";
 }
 function intelUrgent(t){ return !!intelUrgency(t); }
+// Asked of the applicant and overdue: staff follow it up (7.93, D-134).
+function applicantLate(t){ return stageOwner(t.cat, t.sub, t.track) === "applicant" && intelUrgency(t) === "alert"; }
+function intakeApplicantLate(t){ return t.track === "itk" && t.cat === CAT_ON_APPL && intelUrgency(t) === "alert"; }
+var FOLLOW_UP_ACTION = "Follow up with the applicant";
 function intelLimitText(t){ return ageUrgency(t.days, thresholdsFor(t.cat, t.sub, t.track)).text; }
 
 // --- Findings ---------------------------------------------------------------
@@ -22665,7 +22686,7 @@ function recordFindings(p, views, ctx){
     if (!tasks.length) tasks = [{none: true, id: "", track: view.track, cat: null, sub: "", rev: "", dept: "", days: null, status: ""}];
     tasks.forEach(function(t, i){
       // At Permit Issuance: judged as Online Permits judges it.
-      var at = view.issuanceSubs && t.cat === CAT_READY ? tasksFor(p, "iss")[0] : null, run = at ? intelRulesFor("iss") : rules;
+      var at = t.cat === CAT_READY && (view.issuanceSubs || view.issuanceHere && view.issuanceHere(p)) ? tasksFor(p, "iss")[0] : null, run = at ? intelRulesFor("iss") : rules;
       t = at || t;
       // The issuance task's reasons live on the reported task, not on the
       // copy the lists read.
@@ -22781,8 +22802,14 @@ function atIssuance(x){ return x.t.cat === CAT_READY; }
     why: function(x){ return x.t.label + ": " + intelLimitText(x.t); }});
   rule("APPLICANT", {name: area.what + " waits for the applicant", kind: "applicant", priority: 3,
     when: "A " + area.what + " with revisions or information asked of the applicant",
-    applies: function(x){ return !x.none && reviewOwner(x) === "applicant"; },
+    applies: function(x){ return !x.none && reviewOwner(x) === "applicant" && !(area.limits && applicantLate(x.t)); },
     action: function(){ return "Wait for the applicant"; },
+    why: reviewStatus});
+  // 7.93 (D-134): past the Overdue limit it is staff work again.
+  if (area.limits) rule("FOLLOWUP", {name: area.what + ": the applicant is overdue", exception: "EX04", kind: "staff", priority: 1, comparedAs: "PI-" + area.code + "-APPLICANT",
+    when: "A " + area.what + " with revisions or information asked of the applicant, past the existing Overdue limit",
+    applies: function(x){ return !x.none && applicantLate(x.t); },
+    action: function(){ return FOLLOW_UP_ACTION; },
     why: reviewStatus});
   if (area.pair) {
     rule("OTHER", {name: area.what + " done, another review open", kind: "review", priority: 3,
@@ -22979,9 +23006,10 @@ function actionDepartments(records, me){
   });
   return out;
 }
-// Is the work theirs? Only what is assigned to them. Who approved a finished
+// Is the work theirs? Only what is assigned to them, or to the group chosen
+// as the name (certificates: Clerical Staff). Who approved a finished
 // review keeps the credit under Staff, and has nothing left to do (R1).
-function findingIsOf(f, person){ return !!person && f.staff === person && (f.owner === "assigned" || f.owner === "stale"); }
+function findingIsOf(f, person){ return !!person && f.staff === person && (f.owner === "assigned" || f.owner === "stale" || f.owner === "team"); }
 // Nobody can say from the reports who has it.
 function findingUnowned(f){ return f.owner === "unknown" || f.owner === "conflict"; }
 function actionFindingPasses(f, x, departments){
@@ -23200,7 +23228,7 @@ function actionStaffText(f){
 function actionStaffHtml(f){
   var title = f.owner === "unknown" ? "The reports do not say who this is assigned to." + (f.actor ? " Last action by " + f.actor + "." : "") :
     f.owner === "approval" ? "Approved by " + f.staff + "; nobody is assigned" : f.owner === "stale" ? "The report of assignments is not current" :
-    f.owner === "none" ? "This list does not say who a permit is assigned to" : "";
+    f.owner === "team" ? "The work of the clerical staff together; no one person is assigned" : f.owner === "none" ? "This list does not say who a permit is assigned to" : "";
   return (title ? '<span title="' + esc(title) + '">' : '<span>') + esc(actionStaffText(f)) + '</span>';
 }
 
@@ -23591,11 +23619,14 @@ function visitMoney(p, view){
   var n = issuanceNumber(view.track === "itk" ? p.itk_item && p.itk_item.balance : currentIssuanceBalance(p));
   return n === null ? "" : n > 0 && !underOneCent(n) ? "d" : "z";
 }
+// The rule kept of a finding. One that only says how late it is (comparedAs) is
+// kept as the rule it follows: the calendar is no change.
+function visitRuleId(f){ return (f.rule && f.rule.comparedAs || f.ruleId).slice(3); }
 var VISIT_DOUBT = "?";           // in the list, and nothing can be said of it
 function visitState(p, view, findings){
   var rules = [], words = [], staff = [], tasks = {};
   findings.filter(visitRule).forEach(function(f){
-    var id = f.ruleId.slice(3);
+    var id = visitRuleId(f);
     if (rules.indexOf(id) < 0) rules.push(id);
     // "-": the report of assignments has it, and names nobody.
     // "?": who has it was not reported, so a name later is no assignment.
@@ -23652,7 +23683,7 @@ function visitDiff(before, after, findings, view){
       var rule = visitRuleOf(r);
       return rule && a.rules.indexOf(r) < 0 && (actionGroupOf(rule.kind) === "waiting" || rule.kind === "verify");
     });
-    var why = findings.filter(function(f){ return held.indexOf(f.ruleId.slice(3)) >= 0; }).map(function(f){ return f.explanation; });
+    var why = findings.filter(function(f){ return held.indexOf(visitRuleId(f)) >= 0; }).map(function(f){ return f.explanation; });
     if (why.length) say("held", "Now held: " + why.join("; "));
   }
   if (!out.length && a.words !== b.words && b.words) say("status", searchAllViewName(view) + " status changed to " + visitWords(b.words) + (a.words ? ", from " + visitWords(a.words) : ""));
@@ -23668,7 +23699,7 @@ function staffFromTasks(view){ var def = REVIEW_TRACKS[view.track]; return !def.
 function visitSources(view){
   var out = [view.report || "main"];
   intelRulesFor(view.track).forEach(function(r){ r.sources.forEach(function(s){ if (out.indexOf(s) < 0) out.push(s); }); });
-  if (view.issuanceSubs && out.indexOf("issuance") < 0) out.push("issuance");
+  if ((view.issuanceSubs || view.issuanceHere) && out.indexOf("issuance") < 0) out.push("issuance");
   // Who a review is assigned to comes from the task list.
   if (staffFromTasks(view) && out.indexOf("tasks") < 0) out.push("tasks");
   return out;
@@ -23697,7 +23728,7 @@ function visitNow(records, ctx){
   return out;
 }
 function visitRulesOf(view, sources){
-  var rules = intelRulesFor(view.track).concat(view.issuanceSubs ? intelRulesFor("iss") : []);
+  var rules = intelRulesFor(view.track).concat(view.issuanceSubs || view.issuanceHere ? intelRulesFor("iss") : []);
   return VISIT_RULES + "." + shortCode(rules.map(function(r){ return r.id + ":" + (r.version || 1); }).join() + "|" + sources.map(function(id){
     var c = REPORT_SOURCES[id].contract || {}, b = c.bounds || {};
     return [id, c.schema || "", c.scope || "", b.window || "", b.limit || ""].join(":"); }).join());

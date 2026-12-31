@@ -96,6 +96,8 @@ Result: ______  Findings: ______________________________
 1. Select **Assigned To Me** and choose your name.
 2. A second staff member does the same on their own computer and account.
 3. Compare **Assigned To Me** with your task list in Accela. Then choose **All Work** and, under **Staff**, **Assignment Not Reported** and **Unassigned**. Check 5 of each in Accela.
+4. Choose **Clerical Staff** as the name: it lists the certificates.
+5. In the Action Center choose **Zoning** under List. Compare 5 permits at Permit Issuance with Accela. Note how many there are: ____
 
 Expected: each sees their own work, and nothing that Accela assigns to somebody else. Unassigned permits have nobody in Accela. Marking changes as seen on one computer changes nothing on the other.
 Result, person 1: ______  Result, person 2: ______  Findings: ______________________________

@@ -999,7 +999,7 @@ function onlineAction(b){
   if (b.sub === INTAKE_LEFT_SUB) return "Verify open Intake task";
   if (b.sub === SUB_ISS_BUILDING) return "Wait for the building permit";
   if (b.sub === INTAKE_BUILT_SUB) return "Continue the intake";
-  return b.cat === CAT_ON_APPL ? "Check for applicant reply" : "Review application";
+  return intakeApplicantLate(b) ? FOLLOW_UP_ACTION : b.cat === CAT_ON_APPL ? "Check for applicant reply" : "Review application";
 }
 
 // The Staff column's words when no one is assigned, or "" where it says

@@ -83,11 +83,14 @@ function visitMoney(p, view){
   var n = issuanceNumber(view.track === "itk" ? p.itk_item && p.itk_item.balance : currentIssuanceBalance(p));
   return n === null ? "" : n > 0 && !underOneCent(n) ? "d" : "z";
 }
+// The rule kept of a finding. One that only says how late it is (comparedAs) is
+// kept as the rule it follows: the calendar is no change.
+function visitRuleId(f){ return (f.rule && f.rule.comparedAs || f.ruleId).slice(3); }
 var VISIT_DOUBT = "?";           // in the list, and nothing can be said of it
 function visitState(p, view, findings){
   var rules = [], words = [], staff = [], tasks = {};
   findings.filter(visitRule).forEach(function(f){
-    var id = f.ruleId.slice(3);
+    var id = visitRuleId(f);
     if (rules.indexOf(id) < 0) rules.push(id);
     // "-": the report of assignments has it, and names nobody.
     // "?": who has it was not reported, so a name later is no assignment.
@@ -144,7 +147,7 @@ function visitDiff(before, after, findings, view){
       var rule = visitRuleOf(r);
       return rule && a.rules.indexOf(r) < 0 && (actionGroupOf(rule.kind) === "waiting" || rule.kind === "verify");
     });
-    var why = findings.filter(function(f){ return held.indexOf(f.ruleId.slice(3)) >= 0; }).map(function(f){ return f.explanation; });
+    var why = findings.filter(function(f){ return held.indexOf(visitRuleId(f)) >= 0; }).map(function(f){ return f.explanation; });
     if (why.length) say("held", "Now held: " + why.join("; "));
   }
   if (!out.length && a.words !== b.words && b.words) say("status", searchAllViewName(view) + " status changed to " + visitWords(b.words) + (a.words ? ", from " + visitWords(a.words) : ""));
@@ -160,7 +163,7 @@ function staffFromTasks(view){ var def = REVIEW_TRACKS[view.track]; return !def.
 function visitSources(view){
   var out = [view.report || "main"];
   intelRulesFor(view.track).forEach(function(r){ r.sources.forEach(function(s){ if (out.indexOf(s) < 0) out.push(s); }); });
-  if (view.issuanceSubs && out.indexOf("issuance") < 0) out.push("issuance");
+  if ((view.issuanceSubs || view.issuanceHere) && out.indexOf("issuance") < 0) out.push("issuance");
   // Who a review is assigned to comes from the task list.
   if (staffFromTasks(view) && out.indexOf("tasks") < 0) out.push("tasks");
   return out;
@@ -189,7 +192,7 @@ function visitNow(records, ctx){
   return out;
 }
 function visitRulesOf(view, sources){
-  var rules = intelRulesFor(view.track).concat(view.issuanceSubs ? intelRulesFor("iss") : []);
+  var rules = intelRulesFor(view.track).concat(view.issuanceSubs || view.issuanceHere ? intelRulesFor("iss") : []);
   return VISIT_RULES + "." + shortCode(rules.map(function(r){ return r.id + ":" + (r.version || 1); }).join() + "|" + sources.map(function(id){
     var c = REPORT_SOURCES[id].contract || {}, b = c.bounds || {};
     return [id, c.schema || "", c.scope || "", b.window || "", b.limit || ""].join(":"); }).join());

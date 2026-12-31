@@ -254,7 +254,13 @@ function yes(){ return true; }
     facts: ["intakeStatus", "filed"]},
   {id: "PI-INT-INFO", exception: "", name: "Waiting for the applicant's information", kind: "applicant", priority: 3,
     when: "At Intake with more information asked of the applicant",
-    applies: intakeIs(CAT_ON_APPL, ""), leads: yes,
+    applies: function(x){ return intakeIs(CAT_ON_APPL, "")(x) && !intakeApplicantLate(x.t); }, leads: yes,
+    action: function(x){ return onlineAction(x.t); },
+    why: function(){ return "More information was requested"; },
+    facts: ["intakeStatus", "intakeRecord"]},
+  {id: "PI-INT-FOLLOWUP", exception: "EX04", name: "The applicant's information is overdue", kind: "staff", priority: 1, comparedAs: "PI-INT-INFO",
+    when: "At Intake with more information asked of the applicant, past the existing Overdue limit",
+    applies: function(x){ return intakeIs(CAT_ON_APPL, "")(x) && intakeApplicantLate(x.t); }, leads: yes,
     action: function(x){ return onlineAction(x.t); },
     why: function(){ return "More information was requested"; },
     facts: ["intakeStatus", "intakeRecord"]},
@@ -308,6 +314,10 @@ function intelUrgency(t){
   return state === "alert" || state === "warn" ? state : "";
 }
 function intelUrgent(t){ return !!intelUrgency(t); }
+// Asked of the applicant and overdue: staff follow it up (7.93, D-134).
+function applicantLate(t){ return stageOwner(t.cat, t.sub, t.track) === "applicant" && intelUrgency(t) === "alert"; }
+function intakeApplicantLate(t){ return t.track === "itk" && t.cat === CAT_ON_APPL && intelUrgency(t) === "alert"; }
+var FOLLOW_UP_ACTION = "Follow up with the applicant";
 function intelLimitText(t){ return ageUrgency(t.days, thresholdsFor(t.cat, t.sub, t.track)).text; }
 
 // --- Findings ---------------------------------------------------------------
@@ -379,7 +389,7 @@ function recordFindings(p, views, ctx){
     if (!tasks.length) tasks = [{none: true, id: "", track: view.track, cat: null, sub: "", rev: "", dept: "", days: null, status: ""}];
     tasks.forEach(function(t, i){
       // At Permit Issuance: judged as Online Permits judges it.
-      var at = view.issuanceSubs && t.cat === CAT_READY ? tasksFor(p, "iss")[0] : null, run = at ? intelRulesFor("iss") : rules;
+      var at = t.cat === CAT_READY && (view.issuanceSubs || view.issuanceHere && view.issuanceHere(p)) ? tasksFor(p, "iss")[0] : null, run = at ? intelRulesFor("iss") : rules;
       t = at || t;
       // The issuance task's reasons live on the reported task, not on the
       // copy the lists read.

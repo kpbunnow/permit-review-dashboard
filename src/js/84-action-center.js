@@ -50,9 +50,10 @@ function actionDepartments(records, me){
   });
   return out;
 }
-// Is the work theirs? Only what is assigned to them. Who approved a finished
+// Is the work theirs? Only what is assigned to them, or to the group chosen
+// as the name (certificates: Clerical Staff). Who approved a finished
 // review keeps the credit under Staff, and has nothing left to do (R1).
-function findingIsOf(f, person){ return !!person && f.staff === person && (f.owner === "assigned" || f.owner === "stale"); }
+function findingIsOf(f, person){ return !!person && f.staff === person && (f.owner === "assigned" || f.owner === "stale" || f.owner === "team"); }
 // Nobody can say from the reports who has it.
 function findingUnowned(f){ return f.owner === "unknown" || f.owner === "conflict"; }
 function actionFindingPasses(f, x, departments){
@@ -271,7 +272,7 @@ function actionStaffText(f){
 function actionStaffHtml(f){
   var title = f.owner === "unknown" ? "The reports do not say who this is assigned to." + (f.actor ? " Last action by " + f.actor + "." : "") :
     f.owner === "approval" ? "Approved by " + f.staff + "; nobody is assigned" : f.owner === "stale" ? "The report of assignments is not current" :
-    f.owner === "none" ? "This list does not say who a permit is assigned to" : "";
+    f.owner === "team" ? "The work of the clerical staff together; no one person is assigned" : f.owner === "none" ? "This list does not say who a permit is assigned to" : "";
   return (title ? '<span title="' + esc(title) + '">' : '<span>') + esc(actionStaffText(f)) + '</span>';
 }
 

@@ -233,6 +233,11 @@ When authors finished was not recorded then.
 | D-128 | Where several things hold a permit at issuance, the next action names what comes first; "Check all blockers" only among checks | the coordinator (D-73, D-74), in [7.90](#790-the-action-center-for-every-list-and-full-details) |
 | D-129 | What changed since the last check stays until it is marked as seen; only lists with current data are compared; Issued Permits is not | the coordinator (D-73, D-74), in [7.91](#791-what-changed-and-the-daily-briefing) |
 | D-130 | Work belongs to the person Accela has assigned, never to the last person who acted; an approval keeps its credit and is nobody's work to do; unknown is not unassigned | the maintainer's reliability plan of December 31, 2026 (R1); details by the coordinator (D-73, D-74), in [7.92](#792-reliability-of-the-action-center) |
+| D-131 | A zoning-only permit at Permit Issuance is judged as Online Permits judges its own | the maintainer, December 31, 2026: "zoning-only permits at issuance should be judged the way Online Permits are" |
+| D-132 | Certificates of Occupancy are the clerical staff's work | the same: "Clerical staff" own "a certificate of occupancy" |
+| D-133 | No permit may lack a licensed professional: D-125 has no exception | the same: "It is not acceptable for a permit to have no professional listed" |
+| D-134 | Staff follow up with an applicant who is overdue | the same: "Yes staff follow up with applicants who are overdue" |
+| D-135 | The "last check" may stay on each computer; one shared place would be better, if it can be done | the same; design open in the [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md#one-last-check-for-everyone) |
 | D-116 | Refresh Data stays on the screen while a list scrolls, in every section | the maintainer, December 29, 2026: "I'd like that to always be available to them" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
@@ -590,6 +595,16 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - Merged as #448. Staff package 7.86 handed to the maintainer on December 30, 2026, in place of 7.85, which was not published: 7.58 to 7.86 and back rehearsed; the page itself is the same as in 7.85.
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
+
+## 7.93 The maintainer's five answers
+
+TRIAL-173-P, D-131 to D-135.
+
+- D-131. "Zoning-only" is a permit the Building Code view does not list, so one whose Plan Review is Not Required counts. The Zoning view keeps no At Permit Issuance card (6.45, staff), and Online Permits still leaves out a permit with a Zoning Review (6.96). How many there are is not known; the pilot will show it.
+- D-132. One name for the group, never a person. The Staff column of the list itself still names who set the task's status (7.78).
+- D-133. Nothing to change: 7.87 does it. Sign permits stay outside, as decided in D-125.
+- D-134. Only past the existing Overdue limit (45 business days for revisions, 10 for information at intake); near it, it still waits. Balances have no limit. The change of card by the calendar alone is no event under Changed.
+- D-135. Not built. Staff can only read the shared folder, so that nobody can alter an update; a shared last check needs a second folder they can write to, and a decision on whose marks it holds.
 
 ## 7.92 Reliability of the Action Center
 
