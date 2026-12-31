@@ -20,7 +20,7 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Merged and built by CI | [7.91](HISTORY.md#791-what-changed-and-the-daily-briefing) |
+| Merged and built by CI | [7.94](HISTORY.md#794-one-last-check-on-every-computer) |
 | Package handed to maintainer | [7.86](HISTORY.md#786-closed-permits-leave-issued-permits), checks reported fine without counts |
 | Staff use confirmed | 7.58 on December 26, 2026. No later publication confirmed |
 
@@ -44,7 +44,7 @@ The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). Firs
 | TRIAL-172-P | P / V | In Historic, a permit with two reviews where the assignment of one is not reported: a new assignee of the other is not listed under Changed (`85-action-changes.js`, the staff part of a mark is one value per rule) | 7.92 | With one of two assignments unknown, a change of the known one is listed once |
 | TRIAL-174-P | P / V | My Work & Team does not list a task as newly reported when it is first assigned to the person as a doubt about its record ends (`workObservedTask`) | 7.92 | It is listed once; a doubt that starts and ends without a change of person still lists nothing |
 | TRIAL-176-P | P / V | A permit the issuance data already has at Permit Issuance while the active workflow report does not: Building Code and Zoning advise nothing for it (`83a-intelligence-rules.js`, rules NEXT and ISSUANCE) | 7.93 | It gets the issuance advice, or a notice to refresh |
-| TRIAL-177-P | P / V | A last-check file damaged by hand in `at` is accepted, and that list is then not compared (`serve_dashboard.py`, `LAST_CHECK_FIELDS`) | 7.94 | It counts as damaged and is replaced |
+| TRIAL-180-P | P / V | Two people with the same first initial and last name have one code: a change from one to the other is not under Changed, and the page names the pair only while both have work in the lists (`staffAlike`, `84-action-center.js`). No approved query returns a stable staff id (V794-05) | 7.95; a source with a stable id, or the maintainer's word to keep more about a person | Such a change is shown, or the warning no longer depends on the first person still having work |
 | TRIAL-178-P | P / V | With old intake data, Full Details names an action for an overdue applicant where the Action Center asks for a refresh | 7.93 | Both say the same |
 | TRIAL-179-S | S / V | GitHub's run on `main` failed when a runner could not reach packages.microsoft.com to install the browser (run 53022052111, no seed) | a second such failure | A failed install is named as one; a change of the workflow needs the maintainer |
 | TRIAL-175-C | maintainer and City IT | The [folder for the last check](../DESKTOP_APP.md#one-last-check-on-every-computer-794) (D-136; built in 7.94, off) | a folder staff can write to | On two City computers one person sees the same Changed list; a second person's marks do not touch it |

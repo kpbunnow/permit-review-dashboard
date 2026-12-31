@@ -1,29 +1,44 @@
 // ============================================================================
 // ACTION CENTER: WHAT CHANGED, AND THE DAILY BRIEFING (PI6, PI10)
 // ============================================================================
-// Three small copies per list, on this computer (`ack` also in the person's
-// file, where the office has a folder for it; see "The last check on every
-// computer" below): `ack`, what the person had last marked as seen; `prev`, the load before this one; and `cur`, this
-// one. A refresh moves cur to prev and never touches ack.
+// Three small copies per list, on this computer: `ack`, what the person had
+// last marked as seen; `prev`, the load before this one; and `cur`, this one. A
+// refresh moves cur to prev and never touches ack. `ack` is also in the person's
+// file, where the office has a folder for it ("The last check on every computer").
 //
 // A list is compared, and its copies move, only when every report its rules
 // read is current and came the same way as before (database or report server).
 // So a failed or partial load makes no change, clears nothing and pays nothing.
 // Issued Permits is not compared: its list is long and loaded on request.
 //
-// What is kept for a record: its number, the names of the rules that apply,
-// the dashboard's own status words, how many agency reviews are complete,
+// What is kept for a record: its number, the names of the rules that apply, a
+// code of the dashboard's own status words, how many agency reviews are complete,
 // whether a balance is due (never how much), and a short code for each person
-// assigned. No name, address, contact, comment,
-// amount or description.
+// assigned. No name, address, contact, comment, amount or description. The
+// server checks this form before it writes anything (VISIT_STATE here,
+// LAST_CHECK_STATE there; tests/fixtures/last_check_states.json holds both to it).
+//
+// `ack` can hold more than one state of a record, joined with "|": two
+// computers counted from different ones, and nobody said which was seen. The
+// record then shows what changed since any of them (visitSince). An empty one
+// means that it was not in the list.
 
-var VISIT_KEY = "permit-dash-visit";
-var VISIT_VERSION = 1;
+// Its own copy since 7.95: a page of 7.94 or before, still open or rolled back
+// to, keeps the old one and cannot touch this.
+var VISIT_KEY = "permit-dash-visit-2", VISIT_KEY_BEFORE = "permit-dash-visit";
+var VISIT_VERSION = 2;
 // Raise VISIT_RULES when what is kept, or how it is compared, changes: every
 // list then starts again. When only one rule's meaning changes, raise that
 // rule's `version` instead: only the lists that use it start again. A source
 // whose contract changes (columns, window) does so by itself (visitRulesOf).
-var VISIT_RULES = 2;
+var VISIT_RULES = 3;
+// Raise this whenever the rules of any list change in one of these ways (a test
+// compares tests/fixtures/visit_rules.json). An older page that is still open,
+// or was rolled back to, then never clears what a newer one keeps.
+var VISIT_ORDER = 1;
+var VISIT_STATE = /^([A-Z]{2,4}(-[A-Z]{2,14}){1,2}(,[A-Z]{2,4}(-[A-Z]{2,14}){1,2})*)?~\^?[0-9a-z]{0,7}(\/[0-9a-z]{1,7})?(;\^?[0-9a-z]{0,7}(\/[0-9a-z]{1,7})?)*~(([a-z]{1,6}\.[0-9a-z]{0,7}|-|\?)(,([a-z]{1,6}\.[0-9a-z]{0,7}|-|\?))*)?~[0-9]{0,3}~[dz]?$/;
+var VISIT_RECORD = /^[A-Za-z]{2,10}-[0-9]{4}-[0-9]{3,7}(-[A-Z0-9]{1,6})?$/;
+var VISIT_STATES_MAX = 6;
 // notes: what to say once about the copies themselves (visitNotes). first: this
 // is the first load ever kept, so there is nothing to compare it with.
 var VISIT = {raw: null, data: null, saved: true, undo: null, taken: null, notes: {}, first: false};
@@ -56,7 +71,11 @@ function shortCode(text){
 function staffCode(name){
   var s = staffParse(name), initials = "";
   if (!s) return "";
-  [s.first].concat(STAFF_NICKNAMES[s.first] || []).forEach(function(n){ if (initials.indexOf(n.charAt(0)) < 0) initials += n.charAt(0); });
+  [s.first].concat(STAFF_NICKNAMES[s.first] || []).forEach(function(n){
+    var c = n.charAt(0);
+    if (!/[a-z]/.test(c)) c = String.fromCharCode(97 + c.charCodeAt(0) % 26);   // a code has plain letters only
+    if (initials.indexOf(c) < 0) initials += c;
+  });
   return initials + "." + (s.last ? shortCode(s.last) : "");
 }
 function sameStaff(a, b){
@@ -88,6 +107,20 @@ function visitMoney(p, view){
 // kept as the rule it follows: the calendar is no change.
 function visitRuleId(f){ return (f.rule && f.rule.comparedAs || f.ruleId).slice(3); }
 var VISIT_DOUBT = "?";           // in the list, and nothing can be said of it
+// A status word is kept as a code. The page knows the words again from its own
+// lists and from the records it shows; one it does not know is not named.
+var _visitWords = null;
+function visitWordCode(text){
+  if (!_visitWords) {
+    _visitWords = {};
+    CATEGORY_ORDER.concat(SUB_UNDER, SUB_REV_RECEIVED, SUB_REV_NEEDED, SUB_APPROVED, SUB_ISS_READY, SUB_ISS_VERIFY, SUB_ISS_BALANCE,
+      SUB_ISS_UNVERIFIED, SUB_ISS_BUILDING, SUB_ISS_PROFESSIONAL).forEach(function(w){ _visitWords[shortCode(w)] = w; });
+  }
+  if (!text) return "";
+  var code = shortCode(text);
+  _visitWords[code] = text;
+  return code;
+}
 function visitState(p, view, findings){
   var rules = [], words = [], staff = [], tasks = {};
   // In the order the followed rules give, too: the first decides whether the
@@ -103,7 +136,7 @@ function visitState(p, view, findings){
     var mark = f.owner === "unassigned" ? "-" : ["unknown", "conflict", "stale"].indexOf(f.owner) >= 0 ? "?" : "";
     if (mark && staff.indexOf(mark) < 0) staff.push(mark);
     if (f.owner === "assigned" && staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
-    if (!tasks[f.task.id]) { tasks[f.task.id] = true; words.push((f.task.track === "iss" && view.track !== "iss" ? "^" : "") + [f.task.cat || "", f.task.sub || ""].filter(Boolean).join(" / ")); }
+    if (!tasks[f.task.id]) { tasks[f.task.id] = true; words.push((f.task.track === "iss" && view.track !== "iss" ? "^" : "") + visitWordCode(f.task.cat) + (f.task.sub ? "/" + visitWordCode(f.task.sub) : "")); }
   });
   return [rules.join(","), words.sort().join(";"), staff.sort().join(","), view.track === "lu" ? String(landReadinessFor(p).completed) : "", visitMoney(p, view)].join("~");
 }
@@ -123,7 +156,7 @@ function visitKind(parts){ var r = visitRuleOf(parts.rules[0]); return r ? r.kin
 function visitGroup(parts){ return visitKind(parts) ? actionGroupOf(visitKind(parts)) : ""; }
 // "^": the review's permit is at Permit Issuance, so its review was over. That
 // it was approved is said only when the review's own status says so.
-function visitApproved(words){ return words !== "" && words.split(";").every(function(w){ return w.indexOf(CAT_REV_DONE) === 0; }); }
+function visitApproved(words){ var done = visitWordCode(CAT_REV_DONE); return words !== "" && words.split(";").every(function(w){ return w.split("/")[0] === done; }); }
 function visitAtIssuance(words){ return words.charAt(0) === "^"; }
 function visitPaid(a, b){ return a.money === "d" && b.money === "z"; }
 
@@ -156,10 +189,38 @@ function visitDiff(before, after, findings, view){
     var why = findings.filter(function(f){ return held.indexOf(visitRuleId(f)) >= 0; }).map(function(f){ return f.explanation; });
     if (why.length) say("held", "Now held: " + why.join("; "));
   }
-  if (!out.length && a.words !== b.words && b.words) say("status", searchAllViewName(view) + " status changed to " + visitWords(b.words) + (a.words ? ", from " + visitWords(a.words) : ""));
+  if (!out.length && a.words !== b.words && b.words) say("status", searchAllViewName(view) + " status changed to " + visitWords(b.words) + (visitWords(a.words) ? ", from " + visitWords(a.words) : ""));
   return out;
 }
-function visitWords(words){ return words.split(";").map(function(w){ var f = w.replace("^", "").split(" / "); return f[1] || f[0]; }).join(", "); }
+function visitWords(words){
+  visitWordCode("");
+  var out = words.split(";").map(function(w){ var f = w.replace("^", "").split("/"); return _visitWords[f[1] || f[0]] || ""; });
+  return out.every(Boolean) ? out.join(", ") : "";
+}
+// --- More than one state to count from --------------------------------------
+function visitStates(text){ return text === undefined ? [""] : String(text).split("|"); }
+// The states of several copies as one; undefined when it was in none of them.
+function visitAny(states){
+  var out = states.filter(function(s, i){ return states.indexOf(s) === i; }).sort();
+  // One that is not known says nothing beside one that is, but that it was listed.
+  if (out.some(function(s){ return s && s !== VISIT_DOUBT; })) out = out.filter(function(s){ return s !== VISIT_DOUBT; });
+  // Too many to keep: also as one never seen before, which always shows.
+  if (out.length > VISIT_STATES_MAX) out = [""].concat(out.filter(Boolean).slice(0, VISIT_STATES_MAX - 1));
+  return out.length === 1 && !out[0] ? undefined : out.join("|");
+}
+// What changed since any of these states, each said once.
+function visitSince(before, after, findings, view){
+  var out = [];
+  visitStates(before).forEach(function(was){
+    (!was ? [{kind: "new", text: "New in " + searchAllViewName(view)}] : was === after ? [] : visitDiff(was, after, findings, view)).forEach(function(c){
+      // Reviews complete since either of two states: the larger count has both.
+      var same = out.filter(function(o){ return o.kind === c.kind && (o.text === c.text || c.kind === "agency"); })[0];
+      if (!same) out.push(c);
+      else if (parseInt(c.text, 10) > parseInt(same.text, 10)) out[out.indexOf(same)] = c;
+    });
+  });
+  return out;
+}
 
 // --- Which lists can be compared --------------------------------------------
 function visitViews(){
@@ -184,8 +245,8 @@ function visitNow(records, ctx){
     if (v.track === "lu" && !landSourceCurrent(ctx.reports.landuse, ctx.now)) bad = true;
     out[v.id] = bad ? {why: "its data is not current"} : {
       at: ids.map(function(id){ return new Date(ctx.reports[id].at).toISOString(); }).join(","),
-      via: ids.map(function(id){ var m = ctx.reports[id]; return [m.via || "", m.source || "", m.freshness || ""].join("/"); }).join(","),
-      rules: visitRulesOf(v, ids), n: {}};
+      via: ids.map(function(id){ var m = ctx.reports[id]; return shortCode([m.via || "", m.source || "", m.freshness || ""].join("/")); }).join(","),
+      rules: visitRulesOf(v, ids), by: VISIT_ORDER, n: {}};
   });
   records.forEach(function(r){
     var by = {}, doubt = identityConflict(r.p);   // listed, but which record it is, is not known
@@ -207,12 +268,15 @@ function visitOlder(before, now){
   var then = before.at.split(",");
   return now.at.split(",").some(function(at, i){ return at < (then[i] || ""); });
 }
+// Kept by a later version of the dashboard: not this page's to change.
+function visitNewer(before, now){ return before.rules !== now.rules && (before.by || 0) > (now.by || 0); }
 // Why `now` cannot be compared with `before`, or "".
 function visitApart(before, now){
   if (!now || !now.n) return now ? now.why : "it is not loaded";
   if (!before) return "";
   // Another window of this computer may have taken in, or marked, a later load.
   if (visitOlder(before, now)) return "this window has older data; choose Refresh Data";
+  if (visitNewer(before, now)) return "a newer version of the dashboard keeps its last check";
   if (before.rules !== now.rules) return "the dashboard now reads it another way";
   if (before.via !== now.via) return "its data came from another source than before";
   if (before.odd) return "the load before was very different";
@@ -248,9 +312,8 @@ function visitClean(value, now){
       if (!c || typeof c.at !== "string" || typeof c.via !== "string" || typeof c.rules !== "string" || !c.n || typeof c.n !== "object" || Array.isArray(c.n)) return;
       if (isNaN(seen) || seen > now.getTime() + 864e5 || now.getTime() - seen > CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS * 864e5) return;
       var ids = Object.keys(c.n);
-      if (ids.length > CONFIG.ACTION_CENTER.CHANGES_MAX_RECORDS || ids.some(function(id){ return typeof c.n[id] !== "string" || c.n[id].length > 600; })) return;
-      out[part][v.id] = {at: c.at, via: c.via, rules: c.rules, seen: c.seen, n: Object.assign(Object.create(null), c.n)};
-      if (typeof c.last === "string" && !isNaN(Date.parse(c.last))) out[part][v.id].last = c.last;
+      if (ids.length > CONFIG.ACTION_CENTER.CHANGES_MAX_RECORDS || ids.some(function(id){ return typeof c.n[id] !== "string" || !c.n[id] || c.n[id].length > 600 * VISIT_STATES_MAX; })) return;
+      out[part][v.id] = {at: c.at, via: c.via, rules: c.rules, by: Number(c.by) || 0, seen: c.seen, n: Object.assign(Object.create(null), c.n)};
       if (c.odd === true) out[part][v.id].odd = true;
     });
   });
@@ -309,7 +372,11 @@ function visitLocked(work, done){
   function run(){ if (!ran) { ran = true; work(); } }
   locks.request(VISIT_KEY, function(){ run(); }).catch(function(){ run(); }).then(function(){ if (done) done(); });
 }
+// `was` with what `is` first says of it; `is` is one state, `was` may be several.
 function visitLearned(was, is){
+  return was.indexOf("|") < 0 ? visitLearnedOne(was, is) : visitAny(visitStates(was).map(function(s){ return visitLearnedOne(s, is); }));
+}
+function visitLearnedOne(was, is){
   if (is === undefined || is === VISIT_DOUBT || was === is) return was;
   if (was === VISIT_DOUBT) return is;
   var a = was.split("~"), b = is.split("~");
@@ -323,7 +390,8 @@ function visitTake(data, now, when){
   var out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: Object.assign({}, data.prev), cur: Object.assign({}, data.cur)}, moved = false, again = [], made = [], learned = false;
   Object.keys(now).forEach(function(id){
     var c = now[id];
-    if (!c.n) return;
+    // What a later version keeps stays as it is, whole, until the person says so (visitRestart).
+    if (!c.n || ["ack", "prev", "cur"].some(function(part){ return out[part][id] && visitNewer(out[part][id], c); })) return;
     var copy = visitCopy(c, when);
     // Other rules: nothing before can be compared, so the list starts again.
     // An older window (before an update) never clears what a newer one keeps.
@@ -337,12 +405,10 @@ function visitTake(data, now, when){
     // load that says it.
     var known = visitOlder(out.ack[id], c) ? [] : Object.keys(out.ack[id].n).filter(function(r){ return visitLearned(out.ack[id].n[r], c.n[r]) !== out.ack[id].n[r]; });
     if (known.length) {
-      out.ack[id] = Object.assign({}, out.ack[id], {last: visitLast(c, out.ack[id]), n: Object.assign(Object.create(null), out.ack[id].n)});
+      out.ack[id] = Object.assign({}, out.ack[id], {n: Object.assign(Object.create(null), out.ack[id].n)});
       known.forEach(function(r){ out.ack[id].n[r] = visitLearned(out.ack[id].n[r], c.n[r]); });
       moved = learned = true;
     }
-    // Kept before 7.94, which did not say: all of it was loaded here, before this.
-    if (!out.ack[id].last) { out.ack[id] = Object.assign({}, out.ack[id], {last: visitLast(c)}); moved = true; }
     // A sudden change of the list is withheld when it is compared; the load
     // before moves on all the same, or it would stay behind for good. Such a
     // load is `odd`: the next one is not compared with it either.
@@ -361,138 +427,126 @@ function visitTake(data, now, when){
 // away changes nothing but that.
 //
 // Nothing may be hidden that this person did not mark; showing a record again
-// is allowed. So the file and this computer are joined with what is known:
+// is allowed. So where the file and this computer differ:
 //
 // - `id` names the file, new whenever one is made. Only a copy that came from
 //   this very file (visitSharedNote: id and rev) says what was changed here;
-//   then each record takes the change of the side that made one.
-// - Otherwise (first use, a list that started again here: `fresh`, or one
-//   changed here, `dirty`, from a copy no longer at hand) every record that
-//   differs counts as changed on both sides: a new computer's first load is no
-//   check of anybody.
-// - Changed on both sides: the value that still shows the record now. It takes
-//   data newer than all in the file (`last`, with ten minutes for clocks that
-//   differ), or loaded after the file was first read; until then that record
-//   is left as it is on both sides (`open`). A state that was not known never
-//   stands against one that is.
+//   then a mark, or one taken back, counts for the state it was made on, and a
+//   state that the other side added stays (visitMerge).
+// - Otherwise the record keeps the states of both (visitAny) and shows what
+//   changed since either: changed on both sides, first use, a list that started
+//   again here (`fresh`), or one changed here (`dirty`) from a copy no longer at
+//   hand, or a save of this computer's with no answer yet (`sent`): what the
+//   file has may be its own. A new computer's first load is no check of anybody.
+//
+// No clock and no order of the computers decides anything (7.95; until then one
+// state was chosen of the two, and the changes since the other could be lost).
+// A record or a state that is not of the form the file may hold stays here.
 //
 // Lists read by other rules (a computer not updated yet) are kept in the file
 // and never compared.
-var VISIT_REV_KEY = "permit-dash-visit-shared";
+var VISIT_REV_KEY = "permit-dash-visit-2-shared";
 var SHARE = {state: "", rec: null, rev: "", base: null, busy: false, again: false, at: 0};
 function visitSharedNote(){
   var rec = SHARE.rec;
   if (VISIT.saved) try { rec = JSON.parse(localStorage.getItem(VISIT_REV_KEY) || "null"); } catch (e) { rec = null; }
   SHARE.rec = rec;                                 // cleared in the browser is cleared here
-  if (rec && typeof rec.id === "string" && typeof rec.rev === "string" && Array.isArray(rec.fresh) && rec.open && typeof rec.open === "object" &&
-      Object.keys(rec.open).every(function(id){
-        var one = rec.open[id], ids = one && typeof one === "object" && !Array.isArray(one) ? Object.keys(one) : [];
-        return ids.length && ids.every(function(r){ return Array.isArray(one[r]) && typeof one[r][0] === "string" && typeof one[r][1] === "string"; });
-      })) return rec;
-  return {id: "", rev: "", fresh: [], open: {}, dirty: false};
+  return rec && typeof rec.id === "string" && typeof rec.rev === "string" && Array.isArray(rec.fresh) ? rec : {id: "", rev: "", fresh: [], dirty: false, sent: ""};
 }
 function visitSharedKeep(rec){
   SHARE.rec = rec;
   if (VISIT.saved) try { localStorage.setItem(VISIT_REV_KEY, JSON.stringify(rec)); } catch (e) { try { localStorage.removeItem(VISIT_REV_KEY); } catch (e2) {} }
+}
+function visitSharedRefused(sent){
+  var rec = visitSharedNote();
+  if (rec.sent === sent.sent && rec.sent !== "?") visitSharedKeep(Object.assign({}, rec, {sent: ""}));
 }
 // Before the copies here change on their own: `fresh` started again, `dirty`
 // was marked or learned. Without a file there is nothing to note.
 function visitSharedChanged(fresh, dirty){
   var rec = visitSharedNote();
   if (!rec.id || !fresh.length && (!dirty || rec.dirty)) return;
-  visitSharedKeep({id: rec.id, rev: rec.rev, open: rec.open, dirty: rec.dirty || !!dirty, fresh: rec.fresh.concat(fresh.filter(function(id){ return rec.fresh.indexOf(id) < 0; }))});
+  visitSharedKeep({id: rec.id, rev: rec.rev, sent: rec.sent || "", dirty: rec.dirty || !!dirty, fresh: rec.fresh.concat(fresh.filter(function(id){ return rec.fresh.indexOf(id) < 0; }))});
 }
 function visitSame(a, b){
   var x = Object.keys(a.n);
-  return a.at === b.at && a.via === b.via && a.rules === b.rules && a.seen === b.seen && a.last === b.last && x.length === Object.keys(b.n).length &&
+  return a.at === b.at && a.via === b.via && a.rules === b.rules && a.by === b.by && a.seen === b.seen && x.length === Object.keys(b.n).length &&
     x.every(function(id){ return a.n[id] === b.n[id]; });
 }
+// The states two sides have of a record that both had as `base`, or no base: a
+// state that one side let go (marked) is gone, one that a side added stays.
+function visitMerge(mine, file, base){
+  var out = mine.concat(file).filter(function(s){ return !base || base.indexOf(s) < 0 || mine.indexOf(s) >= 0 && file.indexOf(s) >= 0; });
+  return visitAny(out.length ? out : mine.concat(file));     // each let go what the other kept: both stay
+}
 // here, there: {view id: copy}. m: {line: from this very file, fresh, dirty,
-// open: records that wait, {view id: {record: [the file's state, when it was
-// first read]}}, base: the copy both started from or null, now: this load}.
-// Gives `here` and `there`: what each side then has. They differ only in the
-// records in `open`, which wait for newer data. Pure.
-function visitJoin(here, there, m, when){
-  var out = {here: {}, there: {}, open: {}};
+// base: the copy both started from, or null}. Gives what both sides then have.
+// Pure.
+function visitJoin(here, there, m){
+  var out = {};
   Object.keys(Object.assign({}, here, there)).forEach(function(id){
     var l = here[id], s = there[id];
-    if (!l || !s || visitSame(l, s)) { out.here[id] = out.there[id] = s || l; return; }
-    var known = m.line && m.fresh.indexOf(id) < 0, open = known && m.open && m.open[id] || {}, waits = Object.keys(open).length;
-    var b = known && m.base ? m.base[id] : null, c = m.now[id], load = c && c.n ? c.at.split(",").sort() : null;
-    var take = b && (l.via !== b.via || s.via !== b.via) ? visitSame(s, b) ? l : s :       // counted from now on one of them
-      known && !waits && (b ? visitSame(l, b) : !m.dirty) ? s : null;
-    if (take) { out.here[id] = out.there[id] = take; return; }
-    // Another window may have taken in a newer load than this one.
-    if (load && l.last <= when && load[load.length - 1] < l.last) load = null;
-    var sure = new Date(Date.parse(s.last) + 6e5).toISOString(), used = "", mineN = Object.create(null), fileN = Object.create(null), left = {};
-    Object.keys(Object.assign({}, l.n, s.n, b ? b.n : {})).forEach(function(r){
-      // A state that was not known says nothing against one that is.
-      var mine = visitKnown(l.n[r], s.n[r]), v = visitKnown(s.n[r], l.n[r]), wait = open[r], is = load ? c.n[r] : undefined;
-      if (v !== mine) {
-        var start = !known || wait || !b && m.dirty ? null : [b ? b.n[r] : l.n[r]];    // null: not at hand
-        if (start && (v === start[0] || mine === start[0])) v = v === start[0] ? mine : v;
-        else {
-          var read = wait && wait[0] === (s.n[r] === undefined ? "" : s.n[r]) ? wait[1] : "";
-          if (!load || !(load[0] > sure || read && load[0] > read) || visitMay(v, is) && visitMay(mine, is)) {
-            left[r] = [s.n[r] === undefined ? "" : s.n[r], read || when];
-            if (l.n[r] !== undefined) mineN[r] = l.n[r];
-            if (s.n[r] !== undefined) fileN[r] = s.n[r];
-            return;
-          }
-          used = load[load.length - 1];
-          if (visitMay(v, is)) v = mine;
-        }
-      }
-      if (v !== undefined) mineN[r] = fileN[r] = v;
+    if (!l || !s || visitSame(l, s)) { out[id] = s || l; return; }
+    var known = m.line && m.fresh.indexOf(id) < 0, b = known && m.base ? m.base[id] : null;
+    if (b ? visitSame(l, b) : known && !m.dirty) { out[id] = s; return; }
+    if (b && (visitSame(s, b) || l.via !== b.via || s.via !== b.via)) { out[id] = visitSame(s, b) ? l : s; return; }    // counted from now on one of them
+    var n = Object.create(null), then = s.at.split(","), at = l.at.split(",");
+    Object.keys(Object.assign({}, l.n, s.n)).forEach(function(r){
+      var mine = l.n[r], file = s.n[r], v = mine === file ? mine : visitMerge(visitStates(mine), visitStates(file), b && visitStates(b.n[r]));
+      if (v !== undefined) n[r] = v;
     });
-    if (Object.keys(left).length) out.open[id] = left;
-    var made = {at: visitOlder(s, l) ? s.at : l.at, via: s.via, rules: s.rules,
-      seen: b && s.seen === b.seen ? l.seen : b || s.seen > l.seen ? s.seen : l.seen,
-      // The newest of both, or a record of the newer one would count as old. A
-      // time to come is a clock set wrong: nothing here was loaded after now.
-      last: [used, [when, l.last > s.last ? l.last : s.last].sort()[0]].sort()[1]};
-    out.here[id] = Object.assign({n: mineN}, made);
-    out.there[id] = Object.assign({n: fileN}, made);
+    // As new as both: a window with older data compares nothing before a refresh.
+    out[id] = {at: at.length !== then.length ? s.at : at.map(function(t, i){ return t > then[i] ? t : then[i]; }).join(","), via: s.via, rules: s.rules, by: s.by,
+      seen: b && s.seen === b.seen ? l.seen : b || s.seen > l.seen ? s.seen : l.seen, n: n};
   });
   return out;
 }
-// May the two be the same state, as far as both are known?
-function visitMay(a, b){ return a === b || a === VISIT_DOUBT || b === VISIT_DOUBT || visitKnown(a, b) === visitKnown(b, a); }
-function visitKnown(a, b){ return a === undefined ? a : visitLearned(a, b); }
+// What the file may hold of a record; the server refuses anything else.
+function visitSharable(id, state){
+  var all = visitStates(state), known = all.filter(Boolean);
+  return VISIT_RECORD.test(id) && known.length > 0 && all.length <= VISIT_STATES_MAX && all.length - known.length <= (all[0] ? 0 : 1) &&
+    known.every(function(s){ return s === VISIT_DOUBT || s.length <= 600 && VISIT_STATE.test(s); });
+}
 // One round with the file's answer. Pure: what to keep here, what the file has
 // then, what to note about it, and what to send (or null).
-function visitRound(a, ack, rec, mem, loaded, now){
-  var got = visitFromShared(a.lists, now), line = !!a.id && rec.id === a.id, mine = {}, apart = {};
-  // Another version of the dashboard keeps lists here, too: this page neither
-  // sends nor replaces them, and that version joins them as new to the file.
+function visitRound(a, ack, rec, mem, now){
+  var got = visitFromShared(a.lists, now), line = !!a.id && rec.id === a.id, mine = {}, apart = {}, only = {};
   Object.keys(ack).forEach(function(id){
-    var view = reviewTypeDef(id);
-    // Nor one kept before 7.94 until a load has said how new it is (visitTake).
-    (ack[id].last && ack[id].rules === visitRulesOf(view, visitSources(view)) ? mine : apart)[id] = ack[id];
+    var view = reviewTypeDef(id), c = ack[id];
+    // Another version of the dashboard keeps lists here, too: this page neither
+    // sends nor replaces them, and that version joins them as new to the file.
+    if (c.rules !== visitRulesOf(view, visitSources(view))) { apart[id] = c; return; }
+    var own = Object.keys(c.n).filter(function(r){ return !visitSharable(r, c.n[r]); });
+    if (own.length) {
+      only[id] = {};
+      c = Object.assign({}, c, {n: Object.assign(Object.create(null), c.n)});
+      own.forEach(function(r){ only[id][r] = c.n[r]; delete c.n[r]; });
+    }
+    mine[id] = c;
   });
-  var j = visitJoin(mine, got.ack, {line: line, fresh: rec.fresh, dirty: rec.dirty, open: line ? rec.open : null, now: loaded,
-    base: !line ? null : rec.rev === a.rev ? got.ack : mem.base && mem.rev === rec.rev ? mem.base : null}, now.toISOString());
-  var send = Object.keys(j.there).some(function(id){ return !got.ack[id] || !visitSame(j.there[id], got.ack[id]); });
-  return {ack: Object.assign(j.here, apart), there: j.there, base: got.ack, rec: {id: a.id, rev: a.rev, fresh: Object.keys(apart), open: j.open, dirty: send},
-    send: send ? {rev: a.rev, lists: visitToShared(j.there, got.other)} : null};
+  var there = visitJoin(mine, got.ack, {line: line, fresh: rec.fresh, dirty: rec.dirty,
+    base: !line ? null : rec.rev === a.rev ? got.ack : !rec.sent && mem.base && mem.rev === rec.rev ? mem.base : null}), here = Object.assign({}, there, apart);
+  Object.keys(only).forEach(function(id){ here[id] = Object.assign({}, here[id], {n: Object.assign(Object.create(null), here[id].n, only[id])}); });
+  var send = Object.keys(there).some(function(id){ return !got.ack[id] || !visitSame(there[id], got.ack[id]); });
+  // An earlier save that may still arrive, as the file has not changed since.
+  var waits = rec.rev === a.rev && rec.sent ? "?" : "";
+  return {ack: here, there: there, base: got.ack, rec: {id: a.id, rev: a.rev, fresh: Object.keys(apart), dirty: send, sent: waits || (send ? String(Math.random()) : "")},
+    send: send ? {rev: a.rev, lists: visitToShared(there, got.other)} : null};
 }
-// The file's lists: `ack`, those this dashboard can compare, and `other`, the
-// newest one per list of those it cannot.
+// The file's lists: `ack`, those this dashboard can compare, and `other`, of
+// those it cannot the one of the latest version per list.
 function visitFromShared(lists, now){
   var ack = {}, other = {};
   (Array.isArray(lists) ? lists : []).forEach(function(c){
     var view = c && visitViews().filter(function(v){ return v.id === c.view; })[0];
-    if (view && c.rules === visitRulesOf(view, visitSources(view))) {
-      // One damaged by hand is as good as not there: the one here replaces it.
-      if (typeof c.last === "string" && !isNaN(Date.parse(c.last))) ack[c.view] = c;
-    }
+    if (view && c.rules === visitRulesOf(view, visitSources(view))) ack[c.view] = c;
     else if (c && now.getTime() - Date.parse(c.seen) < CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS * 864e5 &&
-             (!other[c.view] || other[c.view].seen < c.seen)) other[c.view] = c;
+             (!other[c.view] || other[c.view].by < c.by || other[c.view].by === c.by && other[c.view].seen < c.seen)) other[c.view] = c;
   });
   return {ack: visitClean({v: VISIT_VERSION, ack: ack}, now).ack, other: Object.keys(other).map(function(k){ return other[k]; })};
 }
 function visitToShared(ack, other){
-  return Object.keys(ack).map(function(id){ var c = ack[id]; return {view: id, at: c.at, via: c.via, rules: c.rules, seen: c.seen, last: c.last, n: c.n}; }).concat(other);
+  return Object.keys(ack).map(function(id){ var c = ack[id]; return {view: id, at: c.at, via: c.via, rules: c.rules, by: c.by, seen: c.seen, n: c.n}; }).concat(other);
 }
 // Reads the file, joins it with what is kept here, and saves what is new.
 // One at a time; a change made meanwhile goes in the next round.
@@ -522,7 +576,7 @@ function visitShare(){
         });
         function take(){
           var now = new Date(), data = visitRead(now);
-          step = visitRound(a, data.ack, visitSharedNote(), {rev: SHARE.rev, base: SHARE.base}, VISIT.taken ? VISIT.taken.now : {}, now);
+          step = visitRound(a, data.ack, visitSharedNote(), {rev: SHARE.rev, base: SHARE.base}, now);
           if (Object.keys(step.ack).some(function(id){ return !data.ack[id] || !visitSame(step.ack[id], data.ack[id]); })) {
             visitWrite(Object.assign({}, data, {ack: step.ack}));
             VISIT.first = false; drew = true;
@@ -532,14 +586,18 @@ function visitShare(){
         }
         function send(){
           ask(step.send).then(function(b){
-            if (b.state === "changed") { done(left ? round(left - 1) : "away"); return; }
+            if (b.state === "changed") {
+              // Refused, so what the file has is certainly not ours.
+              visitLocked(function(){ visitSharedRefused(step.rec); }, function(){ done(left ? round(left - 1) : "away"); });
+              return;
+            }
             if (b.state !== "ok") { done("away"); return; }
             visitLocked(function(){
               // Another window may have gone on with a later copy meanwhile.
               var rec = visitSharedNote();
               if (rec.rev !== a.rev || rec.id !== a.id) return;
               var ack = visitRead(new Date()).ack;
-              visitSharedKeep({id: b.id, rev: b.rev, fresh: rec.fresh, open: rec.open,
+              visitSharedKeep({id: b.id, rev: b.rev, fresh: rec.fresh, sent: "",
                 dirty: Object.keys(ack).some(function(id){ return !step.ack[id] || !visitSame(ack[id], step.ack[id]); })});
               SHARE.rev = b.rev; SHARE.base = step.there;
             }, function(){ done("on"); });
@@ -575,14 +633,13 @@ function visitChanges(records, now, base, listed){
   Object.keys(now).forEach(function(id){ if (now[id].n) Object.keys(now[id].n).forEach(function(r){ present.add(r); }); });
   function add(id, view, list, before){
     if (!best.has(id)) best.set(id, []);
-    best.get(id).push({view: view, changes: list, staffBefore: visitParts(before || "").staff});
+    best.get(id).push({view: view, changes: list, staffBefore: visitStates(before).reduce(function(all, s){ return all.concat(visitParts(s).staff); }, [])});
   }
   ready.forEach(function(v){
     var was = base[v.id].n, is = now[v.id].n;
     Object.keys(is).forEach(function(id){
       var r = byId.get(id), mine = r ? r.findings.filter(function(f){ return f.destination === v.id; }) : [];
-      if (!Object.prototype.hasOwnProperty.call(was, id) && was[id] === undefined) add(id, v, [{kind: "new", text: "New in " + searchAllViewName(v)}]);
-      else if (was[id] !== is[id]) { var d = visitDiff(was[id], is[id], mine, v); if (d.length) add(id, v, d, was[id]); }
+      if (was[id] !== is[id]) { var d = visitSince(was[id], is[id], mine, v); if (d.length) add(id, v, d, was[id]); }
     });
     Object.keys(was).forEach(function(id){
       // In another list now, or here without advice: not gone.
@@ -613,6 +670,9 @@ function actionChangesNow(snap){
     if (taken) VISIT.notes = {};                       // said while that load was on the page
     var is = visitNow(snap.records, snap.ctx), before = visitRead(now), step = visitTake(before, is, now);
     if (step.again.length) VISIT.notes.again = "Started again after an update of the dashboard: " + step.again.map(function(id){ return searchAllViewName(reviewTypeDef(id)); }).join(", ") + ".";
+    if (!Object.keys(before.ack).length) try {
+      if (localStorage.getItem(VISIT_KEY_BEFORE)) VISIT.notes.again = "Started again after an update of the dashboard.";
+    } catch (e) {}
     if (step.moved) {
       // The lists of a first load arrive one by one, and none has a load before it.
       VISIT.first = (VISIT.first || !Object.keys(before.ack).length) && !Object.keys(step.data.prev).length;
@@ -674,40 +734,46 @@ function actionChangeRows(changes, x, records){
 // so those lists then count from now. It starts from the copies kept at this
 // moment. A list that cannot be compared keeps its copy, and one another
 // window has read or marked later is refused, record by record or whole (R4).
+//
+// `shown` is the copy the page had drawn when the person chose to mark. A record
+// that counts from something else by now (another window took a mark back, or
+// another computer's check came in) shows changes nobody saw here: it stays (7.95).
 var VISIT_REFUSED = "This list has changed in another window. Choose Refresh Data before marking these records as seen.";
-function visitMark(rows, whole, when){
-  var data = visitRead(when), out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: data.prev, cur: data.cur}, now = VISIT.taken.now, undo = {}, refused = false;
+function visitMark(rows, whole, when, shown){
+  var data = visitRead(when), out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: data.prev, cur: data.cur}, now = VISIT.taken.now, undo = {}, refused = false, other = Object.create(null);
   function open(id){
     if (!out.ack[id] || !now[id] || !now[id].n) return false;
     if (visitOlder(out.ack[id], now[id])) { refused = true; return false; }
     return out.ack[id].rules === now[id].rules;
   }
   function mark(id, ids, seen){
-    var was = data.ack[id], n = Object.assign(Object.create(null), out.ack[id].n), u = undo[id] = undo[id] || {seen: [was.seen, seen || was.seen], n: Object.create(null)};
+    var was = data.ack[id], n = Object.assign(Object.create(null), out.ack[id].n), u = undo[id] = undo[id] || {seen: [was.seen, seen || was.seen], n: Object.create(null)}, left = false;
     ids.forEach(function(r){
       if (n[r] === now[id].n[r] || now[id].n[r] === VISIT_DOUBT && n[r] !== undefined) return;
+      if (shown && (!shown[id] || shown[id].n[r] !== n[r])) { other[r] = left = true; return; }
       // Nothing is known now of who has it: the person known before stays.
       var v = now[id].n[r];
-      if (n[r] !== undefined && v !== undefined && visitParts(v).staff.join() === "?") v = visitLearned(v, n[r]);
+      if (n[r] !== undefined && v !== undefined && visitParts(v).staff.join() === "?") v = visitAny(visitStates(n[r]).map(function(was){ return was ? visitLearnedOne(v, was) : v; }));
       u.n[r] = [n[r], v];
       if (v === undefined) delete n[r]; else n[r] = v;
     });
-    out.ack[id] = {at: now[id].at, via: was.via, rules: was.rules, seen: seen || was.seen, last: visitLast(now[id], out.ack[id]), n: n};
+    if (!Object.keys(u.n).length && (left || !seen)) { delete undo[id]; return; }
+    if (left) u.seen[1] = seen = was.seen;         // not all of it was seen now
+    out.ack[id] = Object.assign({}, was, {at: now[id].at, seen: seen || was.seen, n: n});
   }
   if (whole) Object.keys(now).forEach(function(id){
     if (open(id) && !visitApart(out.ack[id], now[id])) mark(id, Object.keys(Object.assign({}, out.ack[id].n, now[id].n)), when.toISOString());
   });
   else rows.forEach(function(r){ r.change.views.forEach(function(id){ if (open(id)) mark(id, [r.id]); }); });
-  VISIT.notes.refused = refused ? VISIT_REFUSED : "";
+  var kept = Object.keys(other).length;
+  VISIT.notes.refused = refused ? VISIT_REFUSED : kept ? fmtCount(kept) + (kept === 1 ? " record" : " records") + " changed in another window while you marked, and " + (kept === 1 ? "stays" : "stay") + " listed." : "";
   if (!Object.keys(undo).length) return;
   VISIT.undo = undo;
   visitSharedChanged([], true);
   visitWrite(out);
   VISIT.unkept = !VISIT.saved;                     // marks only this page has
 }
-function visitCopy(c, when){ return {at: c.at, via: c.via, rules: c.rules, seen: when.toISOString(), last: visitLast(c), n: c.n}; }
-// When the newest data in a copy was loaded.
-function visitLast(c, was){ return c.at.split(",").concat(was && was.last || []).sort().pop(); }
+function visitCopy(c, when){ return {at: c.at, via: c.via, rules: c.rules, by: c.by || 0, seen: when.toISOString(), n: c.n}; }
 // The lists that have current data and still cannot be compared (another source,
 // far fewer records) count from now, because the person says so.
 function visitRestarts(data, now){
@@ -722,6 +788,13 @@ function visitRestart(when){
 }
 // Takes back this window's own last marking, and only the records it marked
 // that nobody has marked again since: another window's marks stay (R4).
+// The state a mark left, or that state with the person found out since.
+function visitStillMarked(left, now){
+  if (left === now) return true;
+  if (!left || !now || left === VISIT_DOUBT || now === VISIT_DOUBT) return false;
+  var a = left.split("~"), b = now.split("~");
+  return a[2].split(",").indexOf("?") >= 0 && a.every(function(part, i){ return i === 2 || part === b[i]; });
+}
 function visitUndo(when){
   var undo = VISIT.undo, data = visitRead(when || new Date()), kept = 0;
   VISIT.undo = null;
@@ -732,8 +805,14 @@ function visitUndo(when){
     if (!c) return;
     var n = Object.assign(Object.create(null), c.n);
     Object.keys(u.n).forEach(function(r){
-      if (n[r] !== u.n[r][1]) { kept++; return; }
-      if (u.n[r][0] === undefined) delete n[r]; else n[r] = u.n[r][0];
+      var was = u.n[r][0], left = u.n[r][1];
+      if (n[r] !== left) {
+        // Joined with another computer's copy since: the mark is still in it, so
+        // what was before it counts again beside the rest. Marked later: stays.
+        if (!visitStates(left).every(function(s){ return visitStates(n[r]).some(function(t){ return visitStillMarked(s, t); }); })) { kept++; return; }
+        was = visitAny(visitStates(n[r]).concat(visitStates(was)));
+      }
+      if (was === undefined) delete n[r]; else n[r] = was;
     });
     out.ack[id] = Object.assign({}, c, {seen: c.seen === u.seen[1] ? u.seen[0] : c.seen, n: n});
   });

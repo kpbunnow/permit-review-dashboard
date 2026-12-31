@@ -107,7 +107,8 @@ Without one, nothing changes. To turn it on:
    change and delete files there. Best: each person can open only the files they
    made (Windows: **CREATOR OWNER**). It must be outside the update folder, which
    staff must only read. The app refuses a folder inside it, or one whose path
-   holds it. Check it yourself all the same: one place can have several names.
+   holds it, and looks again each time it uses the folder (7.95). Check it yourself
+   all the same: a share can hide where it lies.
 2. Name it when the package is built:
    `python tools/make_update_package.py --target production --last-check-folder PATH`,
    or for one computer in its own `settings.ini` as `last_check_folder = PATH`.
@@ -115,13 +116,29 @@ Without one, nothing changes. To turn it on:
    the same Windows sign-in, and see that it is not listed.
 
 There is one small file for each person. Its name is a code made from the Windows
-sign-in, but Windows shows who made a file. It holds record numbers, status words
-and short codes for assigned staff. It holds no names, addresses, contacts,
-comments or amounts. If the folder cannot be reached, each computer uses its own
-copy, says so, and joins the two later. When it is turned on, or a file was
-deleted, what still shows on one computer shows on all, so some records may show
-again. A new computer may need one **Refresh Data** before it shows them. If
-the only computers a person used are gone too, the check starts new.
+sign-in, but Windows shows who made a file. The code can be guessed by somebody
+who knows the name, and a code for a person or a status can be worked out from a
+list of them, so the file is not secret: use the folder's rights to protect it.
+
+The server writes and reads nothing but this form (7.95); any other save is
+refused whole, and a file that does not have it counts as empty:
+
+| Field | Holds |
+|---|---|
+| list | its short name, such as `plan`; when its reports were loaded and when it was last marked; codes for where the data came from and which rules read it |
+| record number | letters, a year and a number, such as `BLDNRC-2099-00001`; one of another form stays on that computer |
+| state, up to six | rule names, status codes, staff codes (first initials and a code of the last name), how many agency reviews are complete, and `d` or `z`: a balance is due or not |
+
+It has no place for names, addresses, contacts, comments, descriptions or
+amounts, and no message or log line repeats what was refused.
+
+If the folder cannot be reached, or now lies in an update folder, each computer
+uses its own copy, says so, asks again after a minute, and joins the two later.
+Two computers that started from different points keep both: a record shows what
+changed since either one. So when it is turned on, or a file was deleted, some
+records may show again. If the only computers a person used are gone too, the
+check starts new. A computer with an older version leaves the lists of a newer
+one alone.
 
 ### Where problem reports go (6.57)
 

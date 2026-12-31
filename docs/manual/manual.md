@@ -171,7 +171,8 @@ load, so it is added when you select **Load Issued Permits**.
   **Mark All … Matching Records As Seen**. It marks the records your choices
   show. A refresh or a restart does not do that for you. After
   90 days it starts again. **Undo** takes back your last marking in this window
-  only. If another window has newer data, choose **Refresh Data** first.
+  only. If another window has newer data, choose **Refresh Data** first. If a record
+  changed in another window while you marked, it stays, and the page says so.
   **Compared With** can also show what changed since the load before.
 - A list is compared only when its data is current. The page names the lists it
   did not compare. If a list is empty, much shorter or much longer than before,
@@ -184,10 +185,11 @@ load, so it is added when you select **Load Issued Permits**.
 - These choices and the comparison stay on this computer. If your office has set
   up a shared folder for it, your last check follows you to any computer where you
   sign in. Nobody else's marks change yours. The comparison keeps record numbers,
-  statuses and a short code for each staff member, but no names, addresses,
+  codes for the statuses and a short code for each staff member, but no names, addresses,
   contacts, comments or amounts. Two people with the same last name and first
   initial have the same code: a change from one to the other is not shown as
-  assigned. The page names such pairs under **Changed**.
+  assigned. The page names such a pair under **Changed** only while both have work
+  in the lists.
 - **Copy List** copies every record shown, and **Print** prints them.
 - Tick **Open The Dashboard Here** to start here each time, on this computer.
 

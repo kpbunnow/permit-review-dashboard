@@ -81,8 +81,9 @@ Result: ______  Findings: ______________________________
 2. Later the same day, after somebody has worked in Accela, select **Refresh Data**.
 3. Check 5 changes in Accela. Close the dashboard, open it again, and look again.
 4. Open the dashboard in a second window. Mark one record in each window, then select **Undo** in one.
+5. Mark one record in the first window. Select **Undo** there, then at once **Mark All** in the second.
 
-Expected: each change is real. The list is still there after a restart, until you mark it as seen. Undo brings back only the record marked in that window.
+Expected: each change is real. The list is still there after a restart, until you mark it as seen. Undo brings back only the record marked in that window. In step 5 no record disappears that the second window did not show when you selected Mark All.
 Result: ______  Findings: ______________________________
 
 ### A9. Daily Briefing
@@ -127,6 +128,19 @@ Result: ______  Findings: ______________________________
 2. Zoom to 200%. Then try the dark theme.
 
 Expected: you always see where you are, everything can be reached, and all text is readable.
+Result: ______  Findings: ______________________________
+
+### A15. One last check on every computer (only with the shared folder)
+Needs the folder from City IT ([setup](../DESKTOP_APP.md#one-last-check-on-every-computer-794)). Synthetic tests stand in for none of this.
+
+1. City IT confirms the folder's rights and that it is outside the update folder.
+2. One person, two computers, the same sign-in. Mark one record on the first, open the Action Center on the second, then **Refresh Data**.
+3. The other way round, and **Undo** on one.
+4. A second person marks another record on one of the two computers.
+5. Disconnect one computer from the network, mark a record, and connect it again.
+6. Look at a file in the folder with Notepad.
+
+Expected: a mark is gone on both computers of one person and for nobody else. Without the network the page says that the folder cannot be reached and goes on working; both have both marks afterwards. The file holds record numbers and codes only. A record may show again; no change disappears that nobody marked.
 Result: ______  Findings: ______________________________
 
 ## Outcome

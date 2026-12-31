@@ -289,6 +289,49 @@ module.exports = async function (scenario, origin) {
     await q.close();
   });
 
+  // V794-02: the browser's lock is held from a third window, so that the order is
+  // certain: one window takes its mark back, then the other marks all it shows.
+  await scenario("Action Center: Mark All marks what this window shows, not what another one just took back", async p => {
+    await start(p); await open(p);
+    let n = 0;
+    const held = D.issuance().replace(/<Details [^>]*RecordID="BLD[^>]* Holds="0"[^>]*>/g, r => n++ < 6 ? r.replace(/ Holds="0"/, ' Holds="1"') : r);
+    const at = m => new Date(D.TODAY.getTime() + m * 6e4), focused = w => w.waitForFunction(() => document.activeElement.id === "actCount");
+    p.answers["db/issuance"] = [held, 7];
+    const load = async (w, m) => { await w.clock.setFixedTime(at(m)); await w.locator("#refreshBtn").evaluate(e => e.click()); await quiet(w); await settled(w); };
+    const listed = w => w.locator("#actBody tbody tr").evaluateAll(l => l.map(r => r.dataset.recordId));
+    const rowsOf = (w, k) => w.waitForFunction(n => document.querySelectorAll("#actBody tbody tr").length === n, k);
+    await load(p, 1);
+    const q = await p.context().newPage(), third = await p.context().newPage();
+    await start(q, p.answers); await q.clock.setFixedTime(at(1)); await open(q); await load(q, 1);
+    await third.goto(origin + "/version");
+    const hold = () => third.evaluate(() => new Promise(got => navigator.locks.request("permit-dash-visit-2", () => { got(); return new Promise(r => { window.free = r; }); })));
+    const waiting = k => third.waitForFunction(async n => (await navigator.locks.query()).pending.length === n, k);
+    const free = () => third.evaluate(() => window.free());
+    const all = await cardCount(p, "changed");
+    for (const w of [p, q]) await card(w, "changed").click();
+    const id = (await listed(p))[0];
+    await p.locator("#actSearch").fill(id); await rowsOf(p, 1);
+    await p.locator("#actSeen").click(); await focused(p); await rowsOf(q, all - 1);
+    await hold();
+    await p.locator("#actUnseen").click(); await waiting(1);
+    await q.locator("#actSeen").click(); await waiting(2);
+    await free();
+    await q.waitForFunction(() => /1 record changed in another window while you marked, and stays listed/.test(document.getElementById("actChange").textContent));
+    assert.deepEqual(await listed(q), [id]);
+    await p.locator("#actSearch").fill(""); await rowsOf(p, 1);
+    assert.deepEqual(await listed(p), [id]);
+    // Its own Undo brings back what it marked, and nothing twice.
+    await q.locator("#actUnseen").click(); await rowsOf(q, all); await rowsOf(p, all);
+    // New data while the mark waits: nothing is marked, and it is said.
+    await hold();
+    await q.locator("#actSeen").click(); await waiting(1);
+    await q.clock.setFixedTime(at(5)); await q.locator("#refreshBtn").evaluate(e => e.click()); await quiet(q);
+    await free();
+    await q.waitForFunction(() => /New data arrived while you marked, so nothing was marked/.test(document.getElementById("actChange").textContent));
+    await rowsOf(q, all);
+    await q.close(); await third.close();
+  });
+
   // D-136: the answers of serve_dashboard.last_check_answer, on one kept file.
   await scenario("Action Center: a person's last check follows them to another computer, and works alone when the folder is away", async p => {
     const file = {rev: "", lists: [], away: false, asked: 0, saves: 0};
@@ -299,7 +342,7 @@ module.exports = async function (scenario, origin) {
       if (r.request().method() === "GET") return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev, id: file.rev && "f", lists: file.lists})});
       const b = r.request().postDataJSON();
       assert.deepEqual(Object.keys(b).sort(), ["lists", "rev"]);
-      for (const l of b.lists) assert.deepEqual(Object.keys(l).sort(), ["at", "last", "n", "rules", "seen", "via", "view"]);
+      for (const l of b.lists) assert.deepEqual(Object.keys(l).sort(), ["at", "by", "n", "rules", "seen", "via", "view"]);
       if (b.rev !== file.rev) return r.fulfill({status: 409, contentType: "application/json", body: '{"state":"changed"}'});
       file.rev = String(++file.saves).padStart(64, "0"); file.lists = b.lists;
       return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev, id: "f"})});
@@ -349,12 +392,13 @@ module.exports = async function (scenario, origin) {
       s = file.saves; await markOne(q); await saved(s + 1); await q.locator("#actUnseen").click(); await idle(q); await saved(s + 2);
       await load(p, 15); await shows(p, all - 3);
       // A computer whose own copy is gone takes the file's, and never clears it.
-      await q.evaluate(() => localStorage.removeItem("permit-dash-visit"));
+      await q.evaluate(() => localStorage.removeItem("permit-dash-visit-2"));
       await q.clock.setFixedTime(at(30)); await q.reload(); await quiet(q); await open(q); await shows(q, all - 3);
       await load(p, 31); await shows(p, all - 3);
     } finally { await other.close(); }
     // Nothing but numbers and codes: no address, contact or name of anybody.
     assert.ok(!/Example|@|555-01/.test(JSON.stringify(file.lists)));
+    for (const l of file.lists) for (const r of Object.keys(l.n)) assert.match(r + " " + l.n[r], /^[A-Za-z]+-\d{4}-\d+ (\?|\||[A-Z,-]*~[\da-z^\/;]*~[\da-z.,?-]*~\d*~[dz]?)+$/);
   });
 
   await scenario("Action Center: the briefing's numbers open exactly their records, and its choices are kept", async p => {

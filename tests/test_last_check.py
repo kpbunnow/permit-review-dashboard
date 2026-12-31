@@ -18,9 +18,13 @@ import launch_app as la  # noqa: E402
 import serve_dashboard as sd  # noqa: E402
 
 
-def one(state="BLD-REVIEW~Needs Review~a1~~", **change):
-    return dict({"view": "plan", "at": "2099-01-05T15:00:00.000Z,2099-01-05T15:00:01.000Z", "via": "database/live/live,//",
-                 "rules": "2.1a2b3c", "seen": "2099-01-05T15:00:00.000Z", "last": "2099-01-05T15:00:00.000Z", "n": {"BLDNRC-2099-00001": state}}, **change)
+T = "2099-01-05T15:00:00.000Z"
+with open(os.path.join(ROOT, "tests", "fixtures", "last_check_states.json"), encoding="utf-8") as _fh:
+    FORM = json.load(_fh)             # made by tests/js/intelligence-lists.test.js
+
+
+def one(state="BLD-REVIEW~4vt5gt~p.1a2b3c~~d", record="BLDNRC-2099-00001", **change):
+    return dict({"view": "plan", "at": T + "," + T, "via": "1a2b3c,4d5e6f", "rules": "3.1a2b3c", "by": 1, "seen": T, "n": {record: state}}, **change)
 
 
 class LastCheck(unittest.TestCase):
@@ -70,7 +74,7 @@ class LastCheck(unittest.TestCase):
         self.assertEqual(self.save("", one())[0], 200)
         with mock.patch.dict(os.environ, {"USERNAME": "stest"}):
             self.assertEqual(sd.last_check_answer(), (200, {"state": "ok", "rev": "", "id": "", "lists": []}))
-            self.assertEqual(self.save("", one("other"))[0], 200)
+            self.assertEqual(self.save("", one("?"))[0], 200)
         with mock.patch.dict(os.environ, {"USERNAME": "PTest", "USERDOMAIN": "example"}):     # Windows does not tell them apart
             self.assertEqual(sd.last_check_answer()[1]["lists"], [one()])
         names = os.listdir(self.folder)
@@ -84,13 +88,13 @@ class LastCheck(unittest.TestCase):
             self.assertEqual(sd.last_check_answer()[1], {"state": "off"})
 
     def test_a_save_from_an_older_copy_is_refused(self):
-        code, first = self.save("", one("a"))
+        code, first = self.save("", one("BLD-REVIEW~a~-~~"))
         self.assertEqual(code, 200)
-        self.assertEqual(sd.last_check_answer()[1], {"state": "ok", "rev": first["rev"], "id": first["id"], "lists": [one("a")]})
-        self.assertEqual(self.save("", one("b")), (409, {"state": "changed"}))
-        self.assertEqual(self.save(first["rev"], one("b"))[1]["id"], first["id"], "the same file")
-        self.assertEqual(self.save(first["rev"], one("c")), (409, {"state": "changed"}))
-        self.assertEqual(sd.last_check_answer()[1]["lists"], [one("b")])
+        self.assertEqual(sd.last_check_answer()[1], {"state": "ok", "rev": first["rev"], "id": first["id"], "lists": [one("BLD-REVIEW~a~-~~")]})
+        self.assertEqual(self.save("", one("BLD-REVIEW~b~-~~")), (409, {"state": "changed"}))
+        self.assertEqual(self.save(first["rev"], one("BLD-REVIEW~b~-~~"))[1]["id"], first["id"], "the same file")
+        self.assertEqual(self.save(first["rev"], one("BLD-REVIEW~c~-~~")), (409, {"state": "changed"}))
+        self.assertEqual(sd.last_check_answer()[1]["lists"], [one("BLD-REVIEW~b~-~~")])
         os.remove(sd.last_check_file())
         self.assertNotEqual(self.save("", one())[1]["id"], first["id"], "another file")
         self.assertEqual(len(os.listdir(self.folder)), 1, "no lock or half-written copy stays")
@@ -101,7 +105,7 @@ class LastCheck(unittest.TestCase):
 
         def save(i):
             go.wait()
-            results.append(sd._last_check_write(path, "", [one("s%d" % i)]))
+            results.append(sd._last_check_write(path, "", [one("BLD-REVIEW~~-~%d~" % i)]))
         threads = [threading.Thread(target=save, args=(i,)) for i in range(8)]
         for t in threads:
             t.start()
@@ -129,32 +133,127 @@ class LastCheck(unittest.TestCase):
         self.assertEqual(self.save("", one())[0], 200)
         self.assertEqual([os.path.exists(left), os.path.exists(new), len(os.listdir(self.folder))], [False, True, 3])
 
-    def test_only_record_numbers_and_codes_are_kept(self):
-        bad = [one(note="x"), one(view="../x"), one(view="Plan1"), one(at="yesterday"), one(rules="a b"), one(n=[]),
-               one("person@example.com"), one("a\nb"), one("x" * 601), one(5), one(n={"": "a"}), one(n={"x" * 61: "a"}),
-               {k: v for k, v in one().items() if k != "seen"}, "text", None]
+    def test_every_list_the_page_makes_is_kept_as_it_is(self):
+        self.assertGreater(len(FORM["states"]), 100)
+        lists = [dict(o, n={"BLDNRC-2099-%05d" % i: state for i, state in enumerate(FORM["states"] + FORM["statesToo"])}) for o in FORM["lists"]]
+        lists[0]["n"].update({r: "?" for r in FORM["records"] + FORM["recordsToo"]})
+        code, answer = self.save("", *lists)
+        self.assertEqual(code, 200)
+        self.assertEqual(sd.last_check_answer()[1], dict(answer, lists=lists))
+
+    def test_nothing_else_is_kept_written_or_logged(self):
+        said = "Owner Pat Example, 12 Example Street, said call 608-555-0100 about $250"
+        bad = [one(s) for s in FORM["refusedStates"] + [said, "BLD-REVIEW~~-~~|" + said, "BLD-REVIEW~~%s~~" % said, "x" * 5000, 5, None, True, ["?"], {"s": "?"}, "\ud800"]]
+        bad += [one(record=r) for r in FORM["refusedRecords"] + [said]]
+        bad += [{k: v for k, v in one().items() if k != gone} for gone in one()]
+        bad += [one(**{k: v}) for k in ("view", "at", "via", "rules", "seen") for v in (said, "", 5, None, True, [T], one()[k] + "\n", one()[k] + ",", "a" * 9000)]
+        bad += [one(at="2099-13-05T15:00:00.000Z"), one(seen="2099-02-30T15:00:00.000Z"), one(at=",".join([T] * 21)), one(seen="2099-01-05"), one(view="Plan"),
+                one(by=-1), one(by=10000), one(by="1"), one(by=True), one(by=1.0), one(by=None), one(n=[]), one(n=None), one(note=said), one(last=T), one(text=""),
+                "text", said, None, 5, [one()]]
         for value in bad:
-            self.assertEqual(self.save("", value), (400, {"state": "refused"}), value)
-        for body in (b"", b"[", b"null", b"[]", b"{}", b'{"rev": "x", "lists": []}', b'{"rev": 1, "lists": []}',
-                     b'{"rev": "", "lists": {}}', b'{"rev": "", "lists": [], "file": "x"}', b"\xff", b"[" * 100000):
+            self.assertEqual(self.save("", value), (400, {"state": "refused"}), repr(value)[:200])
+            self.assertEqual(self.save("", one(), value)[0], 400, "beside a good one")
+        for body in (b"", b"[", b"null", b"[]", b"{}", b'{"rev": "x", "lists": []}', b'{"rev": 1, "lists": []}', b'{"rev": null, "lists": []}',
+                     b'{"rev": "", "lists": {}}', b'{"rev": "", "lists": [], "file": "x"}', b'{"rev": "", "lists": [], "note": "' + said.encode() + b'"}', b"\xff", b"[" * 100000):
             self.assertEqual(sd.last_check_answer(body)[0], 400, body[:40])
         self.assertEqual(os.listdir(self.folder), [])
-
-    def test_a_damaged_file_starts_again_and_a_newer_one_is_left(self):
+        with self.assertNoLogs("permit_dashboard"):
+            self.save("", one(said))
+        # Neither does a file that holds such a thing hand it to a page.
         path = sd.last_check_file()
-        for raw in (b"", b"not json", b"[]", b'{"v": 1, "lists": [{"view": "plan"}]}',
-                    json.dumps({"v": 1, "id": "0" * 32, "lists": [one(last="-")]}).encode()):
+        for value in bad:
+            with open(path, "w", encoding="ascii") as fh:
+                json.dump({"v": 2, "id": "0" * 32, "lists": [value]}, fh)
+            self.assertEqual(sd.last_check_answer()[1]["lists"], [], repr(value)[:200])
+            self.assertEqual(sd.last_check_answer()[1]["id"], "", "a page takes nothing from it as its own")
+
+    def test_a_refused_save_leaves_the_good_copy(self):
+        rev = self.save("", one())[1]["rev"]
+        self.assertEqual(self.save(rev, one("Owner said no"))[0], 400)
+        self.assertEqual(sd.last_check_answer()[1]["lists"], [one()])
+
+    def test_a_damaged_or_older_file_starts_again_and_a_newer_one_is_left(self):
+        path = sd.last_check_file()
+        old = {"view": "plan", "at": T, "via": "database/live/live", "rules": "2.1a2b3c", "seen": T, "last": T, "n": {"BLDNRC-2099-00001": "BLD-REVIEW~Needs Review~a1~~"}}
+        good = {"v": 2, "id": "0" * 32, "lists": [one()]}
+        for raw in (b"", b"not json", b"[]", b'"text"', b'{"v": 2, "lists": [{"view": "plan"}]}', json.dumps({"v": 1, "id": "0" * 32, "lists": [old]}).encode(),
+                    json.dumps(dict(good, v=1)).encode(), json.dumps(dict(good, v="2")).encode(), json.dumps(dict(good, v=True)).encode(),
+                    json.dumps(dict(good, id="x")).encode(), json.dumps(dict(good, note="x")).encode(), json.dumps(good).encode()[:-9]):
             with open(path, "wb") as fh:
                 fh.write(raw)
             code, got = sd.last_check_answer()
-            self.assertEqual((code, got["lists"]), (200, []), raw)
+            self.assertEqual((code, got["lists"], got["id"]), (200, [], ""), raw)
         self.assertEqual(self.save(got["rev"], one())[0], 200)
-        with open(path, "wb") as fh:
-            fh.write(b'{"v": 2, "lists": []}')
-        with self.assertLogs("permit_dashboard", "WARNING"):
-            self.assertEqual(sd.last_check_answer()[0], 503)
-        with open(path, "rb") as fh:
-            self.assertEqual(fh.read(), b'{"v": 2, "lists": []}')
+        for version in (3, 99, 2.5):
+            raw = json.dumps({"v": version, "id": "0" * 32, "lists": [], "more": "x"}).encode()
+            with open(path, "wb") as fh:
+                fh.write(raw)
+            for ask in (sd.last_check_answer, lambda: self.save("", one()), lambda: self.save(sd.hashlib.sha256(raw).hexdigest(), one())):
+                sd._last_check_away[0] = None
+                with self.assertLogs("permit_dashboard", "WARNING"):
+                    self.assertEqual(ask()[0], 503)
+            with open(path, "rb") as fh:
+                self.assertEqual(fh.read(), raw)
+        self.assertEqual(os.listdir(self.folder), [os.path.basename(path)])
+
+    def test_the_folder_is_looked_at_every_time(self):
+        """V794-04: a folder that was fine once can lie in an update folder later."""
+        base, marker = os.path.dirname(self.folder), os.path.join(os.path.dirname(self.folder), "latest.txt")
+        rev = self.save("", one())[1]["rev"]
+
+        def good():
+            sd._last_check_away[0] = None
+            self.assertEqual(sd.last_check_answer()[0], 200)
+            self.assertEqual(self.save("", one())[0], 409, "asked, and the file is there")
+
+        def away(kept=True):
+            before = {n: open(os.path.join(self.folder, n), "rb").read() for n in os.listdir(self.folder)} if kept else None
+            for ask in (sd.last_check_answer, lambda: self.save(rev, one("?"))):
+                sd._last_check_away[0] = None
+                with self.assertLogs("permit_dashboard", "WARNING") as logged:
+                    self.assertEqual(ask(), (503, {"state": "away"}))
+                for word in (base, "ptest", "PTEST", os.path.basename(sd.last_check_file())):
+                    self.assertNotIn(word, "".join(logged.output))
+            if before is not None:
+                self.assertEqual({n: open(os.path.join(self.folder, n), "rb").read() for n in os.listdir(self.folder)}, before)
+        good()
+        for where in (marker, os.path.join(self.folder, "latest.txt")):     # a folder above, or this one, became an update folder
+            open(where, "w").close()
+            away()
+            os.remove(where)
+            good()
+        os.rename(self.folder, self.folder + "2")     # gone, and back
+        away(False)
+        os.rename(self.folder + "2", self.folder)
+        good()
+        with mock.patch.object(sd.os.path, "isdir", side_effect=PermissionError("no")):
+            away()
+        good()
+        sd.set_last_check_folder("")
+        self.assertEqual(sd.last_check_answer(), (200, {"state": "off"}))
+        self.assertEqual(sd.last_check_file(), "")
+
+    @unittest.skipIf(os.name == "nt", "links need a right on Windows; the real path is asked the same way there")
+    def test_the_same_path_can_come_to_mean_an_update_folder(self):
+        base = os.path.dirname(self.folder)
+        updates, link, other = os.path.join(base, "updates"), os.path.join(base, "drive"), os.path.join(base, "alias")
+        os.makedirs(os.path.join(updates, "in", "it"))
+        os.symlink(self.folder, link)
+        os.symlink(updates, other)
+        for source in (updates, other):               # the settings may name either
+            self.assertTrue(sd.set_last_check_folder(link, source))
+            self.assertEqual(self.save("", one())[0] in (200, 409), True)
+            for place in (updates, os.path.join(updates, "in", "it"), base):      # it, a folder in it, one that holds it
+                os.remove(link)
+                os.symlink(place, link)
+                sd._last_check_away[0] = None
+                with self.assertLogs("permit_dashboard", "WARNING"):
+                    self.assertEqual(self.save("", one())[0], 503)
+            self.assertEqual(os.listdir(os.path.join(updates, "in", "it")), [])
+            os.remove(link)
+            os.symlink(self.folder, link)
+            sd._last_check_away[0] = None
+            self.assertEqual(sd.last_check_answer()[0], 200, "right again")
 
     def test_a_folder_that_is_away_is_not_asked_again_at_once(self):
         os.rmdir(self.folder)

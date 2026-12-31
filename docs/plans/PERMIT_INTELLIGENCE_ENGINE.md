@@ -166,6 +166,16 @@ One answer for each, used by every list and the Action Center:
 `version` when only that rule means something else: only the lists that use it. A changed source contract
 does it by itself. Staff are told once that it started again.
 
+Raise `VISIT_ORDER` with each of these (a test fails until you do). A page of an older version, still open
+or rolled back to, then knows which copy is newer: it never clears or changes it, and says that a newer
+version keeps the last check. Only Count These Lists From Now replaces it.
+
+### What a mark covers (7.95)
+
+What the page showed when the button was selected, state by state. A record that another window changed
+since then stays and is counted in a line above the list; the time of the last check then does not move.
+When a new load arrived in between, nothing is marked. Undo takes back only this window's last marking.
+
 A list whose reports are all current is still not compared when it emptied (10 records or more), halved
 (20 or more), doubled (to 40 or more), or has mostly other records within 14 days (20 or more). These
 are questions to the person, never events: Count These Lists From Now answers them.
@@ -176,7 +186,10 @@ Personal (D-136, December 31, 2026): it follows the person, and nobody's mark hi
 
 - Only `ack` travels; the load before stays on each computer. The kept fields are those of the copy on the computer, checked by the server on every read and save.
 - The page names no file and no folder. The server makes the file name from the Windows sign-in; the service, which runs for everybody, has it off.
-- A save names the copy it started from and is refused if the file has changed. The page then joins the two record by record, from the copy both started from. Without one, every record that differs counts as changed on both sides, because a new computer's first load is no check. Such a record waits, alone, for data newer than the file's, and then keeps the value that still shows the record. A state that was not known never stands against one that is. The rule for every doubt: a record may show again, and none is hidden that was not marked.
+- A save names the copy it started from and is refused if the file has changed. The page then joins the two record by record. With the copy both started from, a mark, or one taken back, counts for the state it was made on, and a state the other side added stays. Without one, the record keeps the states of both, because a new computer's first load is no check. It then shows what changed since either. No clock and no order decides (7.95: until then one state was chosen, and what had changed since the other could be lost). A save whose answer never came is remembered, so the page does not take its own save for another computer's.
+- Six states of a record are kept. With more, it shows as New until it is marked.
+- A state that was not known never stands against one that is. The rule for every doubt: a record may show again, and none is hidden that was not marked.
+- The [form of the file](../DESKTOP_APP.md#one-last-check-on-every-computer-794) is one pattern in the page (`VISIT_STATE`, `VISIT_RECORD`) and one in the server (`LAST_CHECK_STATE`, `LAST_CHECK_RECORD`). `tests/fixtures/last_check_states.json`, made from every decision case, holds both to it.
 - Lists of a computer with another version are kept in the file and not compared.
 
 ## Rounds and acceptance
