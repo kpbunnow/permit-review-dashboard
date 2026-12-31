@@ -6,7 +6,7 @@
 
 [7.83 plan](prompts/BUILD_PLAN_7_83.md) covers the merged contact and navigation changes. Extend the cross-view tests and shared presentation helpers when decisions change. The [7.81 city measurements](swarm/HISTORY.md#781-ten-years-days-since-the-status-and-refresh-data-at-hand) cover the former ten-year queries. The current window is twenty years with the [7.86 closed-record exclusion](../CHANGELOG.md#786). Measure the current sources before raising limits.
 
-Current runtime **[v7.91](../CHANGELOG.md#791)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
+Current runtime **[v7.92](../CHANGELOG.md#792)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
 
 The permanent development swarm keeps its own tasks, measures and the questions it raises in the [swarm backlog](swarm/BACKLOG.md) until they are decided; a decision that changes the product plan is then recorded here.
 
@@ -30,8 +30,11 @@ The maintainer's directive of December 30, 2026; [plan, rule catalog and coverag
 | PI3 exceptions | done where the data supports them (7.89, 7.90); [coverage](plans/PERMIT_INTELLIGENCE_ENGINE.md#exceptions-what-the-data-supports) |
 | PI4 Action Center | done (7.89, 7.90) |
 | PI5 Full Details, PI7 related permits | done (7.90) |
-| PI6 what changed, PI10 daily briefing | in 7.91 |
-| PI8 verification, PI9 speed | with every step; the final pass is last |
+| PI6 what changed, PI10 daily briefing | done (7.91) |
+| PI8 verification, PI9 speed | done with synthetic data (7.91); the [checks on a City computer](acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md) are not started |
+| Reliability review R1 to R10: ownership, identity and old data, coverage, windows, comparison, counts, evidence, labels, accessibility, tests | done with synthetic data (7.92) |
+
+The Changed card and the Daily Briefing stay on trial, and the dashboard still opens where it did, until the City computer checks are signed.
 
 ## Highest long-term priority: foundation and reusable SQL access
 

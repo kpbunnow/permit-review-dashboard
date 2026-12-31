@@ -14,7 +14,7 @@
 var ACTION_PREFS_KEY = "permit-dash-action-center";
 var ACTION_SCOPES = ["mine", "department", "all"];
 var ACTION_SORTS = ["urgency", "oldest", "newest"];
-var UNASSIGNED_STAFF = "(unassigned)";
+var UNASSIGNED_STAFF = "(unassigned)", UNREPORTED_STAFF = "(not reported)";
 var ACT = {
   f: {scope: "all", me: "", staff: "", view: "", priority: "", sort: "urgency", q: "", group: "", kind: "", since: "ack"},
   limit: 0, snapshot: null, shown: null, returnTo: null, y: 0, typing: null,
@@ -46,14 +46,19 @@ function intelSourceKey(id, now){ return intelSourceState(id, {now: now, reports
 function actionDepartments(records, me){
   var out = {};
   if (me) records.forEach(function(r){
-    r.findings.forEach(function(f){ if (f.staff === me && f.dept) out[collapse(f.dept)] = true; });
+    r.findings.forEach(function(f){ if (findingIsOf(f, me) && f.dept) out[collapse(f.dept)] = true; });
   });
   return out;
 }
+// Is the work theirs? Only what is assigned to them. Who approved a finished
+// review keeps the credit under Staff, and has nothing left to do (R1).
+function findingIsOf(f, person){ return !!person && f.staff === person && (f.owner === "assigned" || f.owner === "stale"); }
+// Nobody can say from the reports who has it.
+function findingUnowned(f){ return f.owner === "unknown" || f.owner === "conflict"; }
 function actionFindingPasses(f, x, departments){
-  if (x.scope === "mine" && (!x.me || f.staff !== x.me)) return false;
+  if (x.scope === "mine" && !findingIsOf(f, x.me)) return false;
   if (x.scope === "department" && !(f.dept && departments[collapse(f.dept)])) return false;
-  if (x.scope === "all" && x.staff && (x.staff === UNASSIGNED_STAFF ? !!f.staff : f.staff !== x.staff)) return false;
+  if (x.scope === "all" && x.staff && (x.staff === UNASSIGNED_STAFF ? f.owner !== "unassigned" : x.staff === UNREPORTED_STAFF ? !findingUnowned(f) : f.staff !== x.staff)) return false;
   return !x.view || f.destination === x.view;
 }
 
@@ -63,7 +68,7 @@ function actionFindingPasses(f, x, departments){
 // the others are named beside it.
 function actionRows(records, x){
   var words = searchWords(collapse(x.q)), departments = x.scope === "department" ? actionDepartments(records, x.me) : {};
-  var groups = {}, kinds = {}, rows = [], total = 0;
+  var groups = {}, kinds = {}, inGroup = {}, rows = [], total = 0;
   records.forEach(function(r){
     var mine = r.findings.filter(function(f){ return actionFindingPasses(f, x, departments); });
     if (!mine.length) return;
@@ -75,17 +80,23 @@ function actionRows(records, x){
     var f = mine[0];
     total++;
     groups[f.group] = (groups[f.group] || 0) + 1;
-    kinds[f.category] = (kinds[f.category] || 0) + 1;
-    // A limit never leads, so its kind lists the work it stands beside.
-    var limit = f.group === "attention" && f.category !== "deadline" && mine.some(function(o){ return o.category === "deadline"; });
-    if (limit) kinds.deadline = (kinds.deadline || 0) + 1;
+    // Under its own card, each kind of finding it has, once (R6): a review
+    // to do that is also past its limit is found under both.
+    // A limit is also found under Waiting: late is late, whoever is next.
+    var has = {}, here = inGroup[f.group] = inGroup[f.group] || {};
+    mine.forEach(function(o){
+      if (has[o.category] || o.group !== f.group && o.category !== "deadline") return;
+      has[o.category] = true;
+      here[o.category] = (here[o.category] || 0) + 1;
+      if (o.group === f.group) kinds[o.category] = (kinds[o.category] || 0) + 1;
+    });
     if (x.group && f.group !== x.group) return;
-    if (x.kind && f.category !== x.kind && !(limit && x.kind === "deadline")) return;
+    if (x.kind && !has[x.kind]) return;
     rows.push({p: r.p, main: f, others: actionOthers(f, mine), priority: priority, days: f.days,
       late: mine.some(function(o){ return o.category === "deadline" && o.priority === 1; })});
   });
   rows.sort(actionOrder(x.sort));
-  return {rows: rows, groups: groups, kinds: kinds, total: total};
+  return {rows: rows, groups: groups, kinds: kinds, inGroup: inGroup, total: total};
 }
 // The further findings to name: one per rule, never the main one again.
 function actionOthers(main, list){
@@ -111,7 +122,7 @@ function actionOrder(sort){
 // The lists the rules read: missing ones by name and reason, and the ones
 // whose copy is here but cannot be fully relied on. Text only.
 function actionCoverage(reports, now){
-  var scope = searchAllScope(reports), missing = [], doubtful = [], seen = {}, lists = 0, failed = false, onRequest = false;
+  var scope = searchAllScope(reports), missing = [], doubtful = [], seen = {}, lists = 0, failed = false, onRequest = false, loading = false;
   function name(v){ return searchAllViewName(v); }
   var gone = {};
   scope.missing.forEach(function(m){ if (!m.source) gone[m.view.id] = m.why; });
@@ -125,11 +136,37 @@ function actionCoverage(reports, now){
       onRequest: searchAllLoadable(m) && actionOnRequest(m),
       why: m.why === "unverified" ? "cannot be shown until the active workflow report is current" : m.why});
   });
-  var oldest = null;
+  function tell(s, state, text){
+    if (told[s]) return;
+    told[s] = true;
+    if (state === "loading") loading = true;
+    doubtful.push(((REPORT_SOURCES[s] || {}).label || s) + " " + text);
+  }
+  // Loaded, and still no ground for "nothing": a downloaded or daily copy, or
+  // a list's own report without one record.
+  function unreliable(s, own){
+    var meta = reports[s] || {}, state = sourceCoverage(s, meta, now, reports).state;
+    if (state === "loading") return;
+    if (intelSourceState(s, {now: now, reports: reports, states: {}}) !== "current") tell(s, state, state === "file" ? "is a downloaded copy" : "is not current");
+    else if (s === "landuse" && !landSourceCurrent(meta, now) || s === "issuance" && !issuanceDataCurrent({now: now, reports: reports}) || s === "certificates" && !certificateDataCurrent(reports, now)) tell(s, state, "is not live data");
+    else if (own && state === "empty") tell(s, state, "came without any record");
+  }
+  // The person work is assigned to, for the lists of reviews.
+  var staffKnown = !scope.ready.some(staffFromTasks) || intelSourceKey("tasks", now) === "current";
+  var oldest = null, told = {};
   scope.ready.forEach(function(v){
     var id = v.report || "main";
     if (!intelRulesFor(v.track).length) return;
     lists++;
+    // Each other report its advice is read from, or who has the work.
+    visitSources(v).forEach(function(s){
+      if (s === id || told[s]) return;
+      var meta = reports[s];
+      if (meta && meta.loading && meta.ok && meta.at) return;         // its earlier copy is here
+      var state = sourceCoverage(s, meta, now, reports).state;
+      if (INCOMPLETE_TEXT[state]) tell(s, state, INCOMPLETE_TEXT[state](meta || {}, now));
+      else unreliable(s, false);
+    });
     if (seen[id]) return;
     seen[id] = true;
     intelRulesFor(v.track).forEach(function(r){ r.sources.forEach(function(s){
@@ -137,11 +174,14 @@ function actionCoverage(reports, now){
       if (at && (!oldest || at < oldest)) oldest = at;
     }); });
     viewCompleteness(v.id, reports, now).forEach(function(c){
-      if (c.id !== id || c.state === "unconfirmed") return;
-      doubtful.push(c.label + " " + c.text);
+      if (c.id === id && c.state !== "unconfirmed") tell(c.id, c.state, c.text);
     });
+    unreliable(id, true);
   });
-  return {missing: missing, doubtful: doubtful, lists: lists, failed: failed, onRequest: onRequest, oldest: oldest, loading: missing.some(function(m){ return m.why === "loading"; })};
+  return {missing: missing, doubtful: doubtful, lists: lists, failed: failed, onRequest: onRequest, oldest: oldest, staffKnown: staffKnown,
+    loading: loading || missing.some(function(m){ return m.why === "loading"; }),
+    // Whether nothing found means nothing there, in the lists that load by themselves.
+    whole: lists > 0 && !doubtful.length && !missing.some(function(m){ return !m.onRequest; })};
 }
 // A list nobody has asked for yet, because its queries are long.
 function actionOnRequest(m){ return m.why === "not loaded" && CONFIG.ACTION_CENTER.ON_REQUEST.indexOf(m.view.report) >= 0; }
@@ -184,7 +224,7 @@ function actionSources(){
     if (!intelRulesFor(v.track).length) return;
     var id = v.report || "main", asked = (REPORT_SOURCES[id] || {}).requested;
     if (!asked && CONFIG.ACTION_CENTER.ON_REQUEST.indexOf(id) >= 0) return;
-    [id].concat(reportCompanions(id), queueCountSources(v)).forEach(function(s){
+    [id].concat(reportCompanions(id), queueCountSources(v), visitSources(v)).forEach(function(s){
       if (REPORT_SOURCES[s] && out.indexOf(s) < 0) out.push(s);
     });
   });
@@ -192,26 +232,48 @@ function actionSources(){
 }
 
 // --- Drawing ----------------------------------------------------------------
-function actionCountsHtml(result, x, changed){
-  return ACTION_GROUPS.concat(changed ? [{id: "changed", label: "Changed"}] : []).filter(function(g){ return !g.quiet || result.groups[g.id] || x.group === g.id; }).map(function(g){
+// A number is drawn once it is known: a zero of lists that are still coming, or
+// that never came, is none (R3).
+function actionCountHtml(n, coverage){
+  if (n || coverage.lists && !coverage.loading) return fmtCount(n);
+  return coverage.loading ? '<span aria-hidden="true">…</span><span class="visually-hidden">Loading</span>' : '<span aria-hidden="true">–</span><span class="visually-hidden">Not Known</span>';
+}
+function actionCountsHtml(result, x, changed, coverage){
+  return ACTION_GROUPS.concat(changed ? [{id: "changed", label: "Changed", title: x.since === "prev" ? "Since the load before" : "Since my last check"}] : []).filter(function(g){ return !g.quiet || result.groups[g.id] || x.group === g.id; }).map(function(g){
     var on = x.group === g.id;
-    return '<button type="button" class="card act-card" data-act-group="' + g.id + '" aria-pressed="' + on + '">' +
-      '<span class="card-n">' + fmtCount(g.id === "changed" ? changed.total : result.groups[g.id] || 0) + '</span><span class="card-gap"> </span>' +
+    return '<button type="button" class="card act-card" data-act-group="' + g.id + '" aria-pressed="' + on + '"' + (g.title ? ' title="' + g.title + '"' : '') + '>' +
+      '<span class="card-n">' + actionCountHtml(g.id === "changed" ? changed.total : result.groups[g.id] || 0, coverage) + '</span><span class="card-gap"> </span>' +
       '<span class="card-l">' + esc(g.label) + '</span></button>';
   }).join("");
 }
+var ACTION_SHOW = '<span class="fb-lab" title="A record can match more than one of these. Each card counts a record once.">Show</span>';
 // The kinds of the chosen card alone (D-110).
 function actionKindsHtml(result, x){
   if (!x.group) return "";
-  var kinds = ACTION_KINDS.filter(function(k){ return k.group === x.group && (result.kinds[k.id] || x.kind === k.id); });
+  var counts = (result.inGroup || {})[x.group] || {}, kinds = ACTION_KINDS.filter(function(k){ return counts[k.id] || x.kind === k.id; });
   if (kinds.length < 2 && !x.kind) return "";
-  return '<span class="fb-lab">Show</span>' + kinds.map(function(k){
+  return ACTION_SHOW + kinds.map(function(k){
     return '<button type="button" class="subchip act-chip" data-act-kind="' + k.id + '" aria-pressed="' + (x.kind === k.id) + '">' +
-      '<span class="subchip-n">' + fmtCount(result.kinds[k.id] || 0) + '</span> <span class="subchip-l">' + esc(k.label) + '</span></button>';
+      '<span class="subchip-n">' + fmtCount(counts[k.id] || 0) + '</span> <span class="subchip-l">' + esc(k.label) + '</span></button>';
   }).join("");
 }
+// What the number of days counts from: the words of Full Details.
+function actionAgeBasis(r){
+  var f = r.main, clock = f.task.none ? null : drawerClock(r.p, reviewTypeDef(f.destination), f.task);
+  return clock && clock.days !== null && clock.days === r.days ? "Counted from " + drawerClockBasis(r.p, f.task, clock) : "";
+}
 function actionAgeText(days){ return days === null || days === undefined ? "Not reported" : String(days); }
-function actionStaffText(f){ return f.staff || (REVIEW_TRACKS[f.task.track].kind === "record" && f.task.track !== "itk" ? "" : "Unassigned"); }
+// Under the heading Staff (R1): a name only when a report gives it.
+var ACTION_OWNER_TEXT = {unassigned: "Unassigned", unknown: "Not Reported", conflict: "Check In Accela", none: "Not Available"};
+function actionStaffText(f){
+  return f.owner === "stale" ? (f.staff || "Unassigned") + " (Needs Verification)" : f.staff || ACTION_OWNER_TEXT[f.owner] || "";
+}
+function actionStaffHtml(f){
+  var title = f.owner === "unknown" ? "The reports do not say who this is assigned to." + (f.actor ? " Last action by " + f.actor + "." : "") :
+    f.owner === "approval" ? "Approved by " + f.staff + "; nobody is assigned" : f.owner === "stale" ? "The report of assignments is not current" :
+    f.owner === "none" ? "This list does not say who a permit is assigned to" : "";
+  return (title ? '<span title="' + esc(title) + '">' : '<span>') + esc(actionStaffText(f)) + '</span>';
+}
 
 // A further finding on the same review does not name the review again.
 function actionAlsoText(main, also){
@@ -221,7 +283,7 @@ function actionAlsoText(main, also){
 function actionRowHtml(r){
   if (!r.main) return actionGoneRowHtml(r);
   var f = r.main, id = r.p.record_id, view = reviewTypeDef(f.destination), name = searchAllViewName(view);
-  var why = issuanceTextHtml(r.p, f.explanation);
+  var why = issuanceTextHtml(r.p, f.explanation), basis = actionAgeBasis(r);
   return '<tr data-record-id="' + esc(id) + '" data-view="' + esc(view.id) + '">' +
     '<td data-label="Priority"><span class="act-pri act-pri-' + r.priority + '">' + ACTION_PRIORITIES[r.priority] + '</span></td>' +
     '<th scope="row">' + permitNumberHtml(id, r.p) + '</th>' +
@@ -229,8 +291,8 @@ function actionRowHtml(r){
     '<td data-label="Next Action" class="act-next">' + (r.change ? '<strong>' + esc(changeText(r.change)) + '</strong><span class="act-why">' + esc(f.action) + ". " + why :
       '<strong>' + esc(f.action) + '</strong><span class="act-why">' + why) +
       (r.others.length ? '. Also: ' + r.others.map(function(o){ return issuanceTextHtml(r.p, actionAlsoText(f.explanation, o.explanation)); }).join("; ") : '') + '</span></td>' +
-    '<td data-label="Staff">' + esc(actionStaffText(f)) + '</td>' +
-    '<td data-label="Days" class="act-days">' + esc(actionAgeText(r.days)) + '</td>' +
+    '<td data-label="Staff">' + actionStaffHtml(f) + '</td>' +
+    '<td data-label="Days" class="act-days"' + (basis ? ' title="' + esc(basis) + '"' : '') + '>' + esc(actionAgeText(r.days)) + '</td>' +
     '<td class="act-open"><button type="button" class="details-btn act-details" data-act-key="d:' + esc(id) + '" aria-haspopup="dialog" aria-label="Full Details for ' + esc(id) + '">Full Details</button>' +
       '<button type="button" class="fb-link act-view" data-act-key="v:' + esc(id) + '" aria-label="Open ' + esc(id) + ' in ' + esc(name) + '">' + esc(name) + '</button></td></tr>';
 }
@@ -243,8 +305,8 @@ function actionGoneRowHtml(r){
 function actionListHtml(result, x, limit, coverage){
   if (!result.rows.length) return '<p class="act-empty">' + esc(actionEmptyText(result, x, coverage)) + '</p>';
   var rows = result.rows.slice(0, limit), left = result.rows.length - rows.length;
-  return '<table class="act-table"><thead><tr><th scope="col">Priority</th><th scope="col">Permit</th><th scope="col">Address</th>' +
-    '<th scope="col">' + (x.group === "changed" ? "What Changed" : "Next Action") + '</th><th scope="col">Staff</th><th scope="col">Days</th><th scope="col">Open</th></tr></thead><tbody>' +
+  return '<table class="act-table"><thead><tr><th scope="col" title="The card says what a record needs. Priority says how soon to look at it.">Priority</th><th scope="col">Permit</th><th scope="col">Address</th>' +
+    '<th scope="col">' + (x.group === "changed" ? "What Changed" : "Next Action") + '</th><th scope="col">Staff</th><th scope="col" title="Each list counts from its own date. Hover a number, or open Full Details, to see which.">Days</th><th scope="col">Open</th></tr></thead><tbody>' +
     rows.map(actionRowHtml).join("") + '</tbody></table>' +
     (left ? '<button type="button" class="fb-btn act-more" data-act-key="more">Show ' + fmtCount(Math.min(left, CONFIG.ACTION_CENTER.ROWS)) + ' More</button>' +
       '<p class="act-print-left">' + fmtCount(left) + ' more records are not on this page.</p>' : '');
@@ -254,19 +316,28 @@ function actionEmptyText(result, x, coverage){
   if (x.scope !== "all" && !x.me) return "Choose your name under Staff to see your work.";
   if (coverage.loading) return "Still loading. Records appear here when they arrive.";
   // Nothing arrived at all: say so, never that nothing needs action.
-  if (!coverage.lists) return "No list could be loaded. Choose Refresh Data, or check Accela.";
+  if (!coverage.lists) return "No list could be loaded, so work cannot be shown. Choose Refresh Data, or check Accela.";
+  if (x.group !== "changed" && x.scope !== "all" && !coverage.staffKnown) return "Who reviews are assigned to is not known now. Choose Refresh Data, or look under All Work.";
   if (x.group === "changed" && (x.kind || x.q || x.view || x.priority || x.staff || x.scope !== "all")) return "No change matches these choices.";
+  if (x.group === "changed" && VISIT.first) return "No comparison is available yet. Changes show from the next refresh on.";
   if (x.group === "changed") return "Nothing changed in the lists that could be compared.";
   var some = x.q || x.group || x.kind || x.view || x.priority || (x.scope === "all" && x.staff);
   var text = result.total ? "No record matches this card." : some ? "No record matches these choices." :
     x.scope === "mine" ? "No loaded list has work assigned to " + x.me + "." :
     x.scope === "department" ? "No loaded list has work for your department." : "No record in the loaded lists needs action.";
-  return text + (coverage.missing.length ? " Some lists are not included; see above." : "");
+  return text + (coverage.whole ? "" : " Some information is missing; see above.") + (coverage.onRequest ? " Issued Permits is not included." : "");
 }
-function actionNoticeHtml(c){
-  var parts = [];
+// x, records: with a person or department chosen, what that choice cannot see.
+function actionNoticeHtml(c, x, records){
+  var parts = [], unowned = 0, noDept = 0;
   if (c.missing.length) parts.push('<strong>Not included:</strong> ' + esc(c.missing.map(function(m){ return m.name + " (" + m.why + ")"; }).join(", ")) + '.');
   if (c.doubtful.length) parts.push('<strong>Incomplete information:</strong> ' + esc(c.doubtful.join("; ")) + '.');
+  if (x && x.scope !== "all") (records || []).forEach(function(r){
+    if (r.findings.some(findingUnowned)) unowned++;
+    if (!r.findings.some(function(f){ return f.dept; })) noDept++;
+  });
+  if (x && x.scope === "department" && noDept) parts.push('Department work includes only records whose department is reported; ' + fmtCount(noDept) + (noDept === 1 ? ' record has' : ' records have') + ' none.');
+  else if (unowned) parts.push('The assignment of ' + fmtCount(unowned) + (unowned === 1 ? ' record' : ' records') + ' is not reported, so this may be incomplete. <button type="button" class="fb-link" id="actUnowned">Show ' + (unowned === 1 ? 'It' : 'Them') + '</button>');
   return parts.join(" ") + (c.failed ? ' <button type="button" class="src-act" id="actLoad" data-act-key="load">Try Again</button>' : '') +
     (c.onRequest ? ' <button type="button" class="src-act" id="actLoadIssued" data-act-key="load-issued">Load Issued Permits</button>' : '');
 }
@@ -275,7 +346,8 @@ function actionStaffOptions(records, x){
   var names = {};
   records.forEach(function(r){ r.findings.forEach(function(f){ if (f.staff) names[f.staff] = true; }); });
   if (x.me) names[x.me] = true;
-  if (x.staff && x.staff !== UNASSIGNED_STAFF) names[x.staff] = true;
+  if (x.scope !== "all" && WORK.person) names[WORK.person] = true;
+  if (x.staff && x.staff !== UNASSIGNED_STAFF && x.staff !== UNREPORTED_STAFF) names[x.staff] = true;
   return Object.keys(names).sort(function(a, b){ return a.localeCompare(b); });
 }
 function setOptions(select, options, value){
@@ -307,28 +379,32 @@ function renderActions(){
       b.title = none ? "The loaded lists name no department for your work" : "Work of the departments your own work is in";
     }
   });
-  var staff = actionStaffOptions(snap.records, x).map(function(n){ return [n, n]; });
+  var staff = actionStaffOptions(snap.records, x).map(function(n){
+    // Two names can be kept, here and in My Work & Team: say which is that one.
+    return [n, n + (x.scope !== "all" && WORK.person && x.me !== WORK.person && n === WORK.person ? " (as in My Work & Team)" : "")]; });
   document.getElementById("actStaffLabel").textContent = x.scope === "all" ? "Staff" : "My Name";
-  setOptions(document.getElementById("actStaff"), (x.scope === "all" ? [["", "Everyone"], [UNASSIGNED_STAFF, "Unassigned"]] : [["", "Choose Your Name"]]).concat(staff), x.scope === "all" ? x.staff : x.me);
+  setOptions(document.getElementById("actStaff"), (x.scope === "all" ? [["", "Everyone"], [UNASSIGNED_STAFF, "Unassigned"], [UNREPORTED_STAFF, "Assignment Not Reported"]] : [["", "Choose Your Name"]]).concat(staff), x.scope === "all" ? x.staff : x.me);
   setOptions(document.getElementById("actView"), [["", "All Lists"]].concat(REVIEW_TYPES.filter(function(v){ return intelRulesFor(v.track).length; })
     .map(function(v){ return [v.id, searchAllViewName(v)]; })), x.view);
   document.getElementById("actPriority").value = x.priority;
   document.getElementById("actSort").value = x.sort;
   var q = document.getElementById("actSearch");
   if (document.activeElement !== q) q.value = x.q;
-  var noticeHtml = actionNoticeHtml(coverage);
+  var noticeHtml = actionNoticeHtml(coverage, x, snap.records);
   var focus = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-act-key");
   actionFill("actNotice", noticeHtml);
   document.getElementById("actNotice").classList.toggle("hidden", !noticeHtml);
   // Only the long list nobody asked for is left out: said, but no warning.
   document.getElementById("actNotice").classList.toggle("act-quiet", !coverage.doubtful.length && !coverage.missing.some(function(m){ return !m.onRequest; }));
-  actionFill("actCards", actionCountsHtml(all, x, changed));
+  actionFill("actCards", actionCountsHtml(all, x, changed, coverage));
   actionFill("actKinds", x.group === "changed" ? actionChangeKindsHtml(result, x) : actionKindsHtml(result, x));
-  actionFill("actChange", x.group === "changed" && changes ? actionChangeBarHtml(changes, result, x) : "");
+  actionFill("actChange", x.group === "changed" && changes ? actionChangeBarHtml(changes, result, x, staffAlike(snap.records)) : "");
   // Its numbers are those of the lists they open, whatever is chosen below it.
   var plain = {scope: x.scope, me: x.me, staff: x.staff, view: "", priority: "", sort: x.sort, q: "", group: "", kind: "", since: x.since};
-  var prefs = readActionPrefs(), brief = coverage.lists ? briefHtml(briefCounts(actionRows(snap.records, plain), actionChangeRows(changes, plain, snap.records)),
-    x, prefs, visitTime(changes.since), chicagoDateIso(now), changes.apart.length) : "";
+  var plainRows = actionRows(snap.records, plain);
+  if (plainRows.groups.unchecked) coverage = Object.assign({}, coverage, {whole: false});
+  var prefs = readActionPrefs(), brief = coverage.lists ? briefHtml(briefCounts(plainRows, actionChangeRows(changes, plain, snap.records)),
+    x, prefs, visitTime(changes.since), chicagoDateIso(now), changes.apart.length, coverage, VISIT.first) : "";
   actionFill("actBrief", brief);
   document.getElementById("actBrief").classList.toggle("hidden", !brief);
   document.getElementById("actBriefShow").classList.toggle("hidden", !coverage.lists || prefs.briefOff !== chicagoDateIso(now));
@@ -425,6 +501,8 @@ function wireActions(){
     clearTimeout(ACT.typing);
     ACT.typing = setTimeout(function(){ actionChoose({q: value}); }, 150);
   });
+  // Another window marked something: the counts here follow it.
+  window.addEventListener("storage", function(ev){ if (!ev.key || ev.key === VISIT_KEY) renderActions(); });
   if (prefs.open) openLayoutSection("act");
 }
 function actionClick(ev){
@@ -448,10 +526,12 @@ function actionClick(ev){
   else if (hit("#actBriefShow")) { writeActionPrefs({briefOff: ""}); renderActions(); }
   else if (hit("#actSeen")) {
     var x = ACT.f;
-    visitMark(ACT.shown.rows, x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind, new Date());
-    renderActions(); document.getElementById("actCount").focus({preventScroll: true});
-  } else if (hit("#actUnseen")) { visitUndo(); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
-  else if (hit("#actRestart")) { visitRestart(new Date()); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
+    // The rows, whatever a refresh draws while another window finishes.
+    var rows = ACT.shown.rows, whole = x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind, taken = VISIT.taken;
+    actionVisit(function(){ if (VISIT.taken === taken) visitMark(rows, whole, new Date()); });
+  } else if (hit("#actUnseen")) actionVisit(function(){ visitUndo(); });
+  else if (hit("#actRestart")) actionVisit(function(){ visitRestart(new Date()); });
+  else if (hit("#actUnowned")) { writeActionPrefs({scope: "all"}); actionChoose({scope: "all", staff: UNREPORTED_STAFF, view: "", priority: "", q: "", group: "", kind: ""}); document.getElementById("actCount").focus({preventScroll: true}); }
   else if (hit("#actLoad")) actionLoad(false);
   else if (hit("#actLoadIssued")) actionLoad(true);
   else if (hit("#actReset")) actionChoose({q: "", group: "", kind: "", view: "", priority: "", staff: ""});
@@ -467,6 +547,9 @@ function actionClick(ev){
     ACT.y = window.scrollY;
     searchAllOpen(tr.getAttribute("data-view"), tr.getAttribute("data-record-id"));
   }
+}
+function actionVisit(work){
+  visitLocked(work, function(){ renderActions(); document.getElementById("actCount").focus({preventScroll: true}); });
 }
 function actionChange(ev){
   var el = ev.target, v = el.value;

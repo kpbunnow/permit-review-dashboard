@@ -242,6 +242,20 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#myReviewer').inputValue(), 'Pat Reviewer');
     });
 
+    await scenario("without Assignments an empty review queue says whose data is missing", async p => {
+      await p.route("**/db/tasks.xml", r => r.fulfill({status: 404, contentType: "text/plain", body: "not available"}));
+      await p.goto(origin); await count(p, 4);
+      const text = () => p.locator("#emptyStateText").innerText();
+      await p.locator("#queuePreset").selectOption("unassigned"); await count(p, 0);
+      assert.match(await text(), /The person assigned is not reported or not certain for \d+ permits? in this view, so work may be missing here/);
+      await p.locator("#queuePreset").selectOption("mine"); await count(p, 0);
+      const me = await p.locator("#myReviewer option").evaluateAll(o => o.map(x => x.value).filter(Boolean)[0]);
+      assert.ok(me, "a name is offered"); { await p.locator("#myReviewer").selectOption(me); assert.match(await text(), /The person assigned is not reported/); }
+      assert.match(await p.locator("#activeFilterChips").innerText(), /My Review Queue \(.+\), \d+ Not Reported/);
+      await p.locator("#q").fill("zzz"); await p.locator("#queuePreset").selectOption("all"); await count(p, 0);
+      assert.match(await text(), /match this view and your filters/);
+    });
+
     await scenario("contact controls hydrate once and remain searchable before opening", async p => {
       await p.goto(origin); await count(p, 4);
       assert.equal(await p.locator('.cpanel input').count(), 0);

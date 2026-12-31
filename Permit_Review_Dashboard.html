@@ -2107,6 +2107,7 @@ html:not([data-layout="actions"]) .act-panel { display: none; }
 .act-bar .fb-row { margin-bottom: 10px; }
 .act-bar .cards { margin: 0; flex-wrap: wrap; }
 .act-bar .search { min-width: 0; }
+.act-bar #actStaff, .act-bar #actView { width: 150px; }   /* the search stays beside them at 1366 */
 .act-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .act-kinds:empty { display: none; }
 .act-kinds .fb-lab { font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -2447,7 +2448,7 @@ html[data-density="compact"] .act-table th, html[data-density="compact"] .act-ta
     <div class="arr-bar act-bar">
       <div class="fb-row">
         <div class="seg arr-modes" role="group" aria-label="Whose work">
-          <button class="arr-mode" type="button" data-act-scope="mine" aria-pressed="false">My Work</button>
+          <button class="arr-mode" type="button" data-act-scope="mine" aria-pressed="false">Assigned To Me</button>
           <button class="arr-mode" type="button" data-act-scope="department" aria-pressed="false">My Department</button>
           <button class="arr-mode" type="button" data-act-scope="all" aria-pressed="true">All Work</button>
         </div>
@@ -2465,8 +2466,8 @@ html[data-density="compact"] .act-table th, html[data-density="compact"] .act-ta
         <div class="act-kinds" id="actKinds" role="group" aria-label="Kind of action"></div>
       </div>
     </div>
-    <section class="act-brief hidden" id="actBrief" aria-label="Daily briefing"></section>
     <div class="act-notice hidden" id="actNotice" role="status"></div>
+    <section class="act-brief hidden" id="actBrief" aria-label="Daily briefing"></section>
     <div class="act-change" id="actChange"></div>
     <div class="act-strip">
       <p class="act-count" id="actCount" tabindex="-1" role="status" aria-live="polite"></p>
@@ -2786,7 +2787,10 @@ var CONFIG = {
   // The Action Center (84-action-center.js). ON_REQUEST: reports it does not
   // ask for by itself, because their queries are long; its notice offers them.
   // ROWS: how many rows it draws at a time.
-  ACTION_CENTER: { ON_REQUEST: ["issued"], ROWS: 100, CHANGES_MAX_RECORDS: 8000, CHANGES_MAX_DAYS: 90 },
+  // CHANGES_EMPTY: a list that had this many and has none is asked about, not
+  // read as finished; a shorter one may simply be done. CHANGES_REPLACED_DAYS:
+  // how soon most of a list being other records is not ordinary work.
+  ACTION_CENTER: { ON_REQUEST: ["issued"], ROWS: 100, CHANGES_MAX_RECORDS: 8000, CHANGES_MAX_DAYS: 90, CHANGES_EMPTY: 10, CHANGES_REPLACED_DAYS: 14 },
 
   ARRIVALS: {
     ENABLED: false,
@@ -6191,10 +6195,11 @@ function reviewTasks(p, track){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
       var owner = approvalAssignee(t.status, t.reviewer, t.actionBy);
+      var basis = identityConflict(p) ? "conflict" : owner ? "approval" : "known";
       // assignedDate: since when the assignee has the task. Only for a person the
       // source names, and only while it is theirs (not once it is completed).
       // No age, group or limit reads it.
-      return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
+      return { assignment: basis, id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
         cat: tr[0], sub: tr[1] || "", chip: t.chip || "",
         recordStatus: t.recordStatus || "", blockers: t.blockers || "", nextAction: t.nextAction || "", comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
@@ -6227,7 +6232,7 @@ function reviewTasks(p, track){
     out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
       rev: inactive ? "" : asg.name, status: status, date: date,
       cat: tr[0], sub: tr[1] || "", chip: at ? at.sub : "", comments: clean(p[prefix + "_comments"]),
-      assignment: asg.basis || (asg.known ? "known" : "unknown"), actionBy: inactive ? "" : asg.actionBy,
+      assignment: identityConflict(p) ? "conflict" : asg.basis || (asg.known ? "known" : "unknown"), actionBy: inactive ? "" : asg.actionBy,
       assignedDate: asg.date, dept: asg.dept, others: inactive ? [] : (asg.others || []),
       days: taskAge(status, date, p.intake_date) });
   });
@@ -6516,18 +6521,36 @@ function taskStaff(t){
   return clean(t.actionBy);
 }
 
+// Who is responsible for a task (R1, 7.92): the one answer for My Review Queue,
+// Unassigned, Metrics, My Work & Team and the Action Center.
+//   assigned    a source names the current assignee
+//   approval    nobody is assigned; `name` approved it (credit, not an assignment)
+//   unassigned  the source of assignments has the task and names nobody
+//   unknown     no source reports the assignment; `name` is empty and
+//               `actor` the last person who acted
+//   conflict    the reports disagree on which record this is
+//   none        its list has no assignee (Issued Permits, certificates)
+function taskOwner(t){
+  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return {state: "none", name: "", actor: t.actionBy || ""};
+  if (t.assignment === "conflict") return {state: "conflict", name: "", actor: t.rev || t.actionBy || ""};
+  if (t.assignment === "unknown") return {state: "unknown", name: "", actor: t.rev || t.actionBy || ""};
+  return {state: !t.rev ? "unassigned" : t.assignment === "approval" ? "approval" : "assigned", name: t.rev || "", actor: t.actionBy || ""};
+}
+
 // Queue predicates always apply to the same task as reviewer/category filters.
 function taskMatchesQueue(task, preset, reviewer){
-  var ours = stageOwner(task.cat, task.sub, task.track) === "ours";
+  var ours = stageOwner(task.cat, task.sub, task.track) === "ours", owner = taskOwner(task);
   // Names on tasks are already one per person (33-staff-names.js); a saved
   // "my name" from before 6.34 is resolved the same way.
-  if (preset === "mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer) && ours;
-  if (preset === "online-unassigned") return !task.rev;
+  // Assigned, never only credited with an approval (7.92).
+  var theirs = !!reviewer && owner.state === "assigned" && owner.name === staffName(reviewer);
+  if (preset === "mine") return theirs && ours;
+  if (preset === "online-unassigned") return owner.state === "unassigned";
   // The queues of Online Permits have no "ours": what is assigned to you there
   // is yours, also while it waits for a payment or an answer (7.84). With the
   // rule above a person with ten permits at issuance read "0 permits".
-  if (preset === "online-mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer);
-  if (preset === "unassigned") return !task.rev && (ours || task.track === "iss");
+  if (preset === "online-mine") return theirs;
+  if (preset === "unassigned") return owner.state === "unassigned" && (ours || task.track === "iss");
   if (preset === "overdue") return taskColour(task) === "red";
   if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";
   return true;
@@ -15912,8 +15935,8 @@ function calculateWorkTasks(p){
           // Ownership is the CURRENT assignee only (roadmap A3). A last actor
           // from the report ("assignment unknown") is not an owner: such a
           // task counts as "Unassigned / not reported", never as theirs.
-          rev: t.assignment === "unknown" ? "" : t.rev,
-          lastActor: t.assignment === "unknown" ? t.rev : (t.actionBy || ""),
+          rev: taskOwner(t).name,
+          lastActor: taskOwner(t).actor,
           record: p.record_id,
           key: JSON.stringify([p.record_id, track, t.key || t.id]),
           legacyKey: t.legacyKey ? JSON.stringify([p.record_id, track, t.legacyKey]) : "",
@@ -15932,7 +15955,7 @@ function calculateWorkTasks(p){
 function workPersonText(t, none){
   if (t.rev) return t.rev;
   var actor = t.lastActor || t.actionBy;
-  if (actor) return actor + " (last action)";
+  if (actor) return actor + (t.assignment === "conflict" ? " (check in Accela)" : " (last action)");
   return none || "Unassigned / not reported";
 }
 // Whose move it is: "ours", "applicant", "pickup", "done" or "other".
@@ -16031,10 +16054,16 @@ function workNext(p, tasks, person){
     return "Follow up on reported applicant revisions when appropriate.";
   if (
     tasks.some(function(t){
-      return workOpen(t) && !t.rev && t.assignment !== "unknown";
+      return workOpen(t) && taskOwner(t).state === "unassigned";
     })
   )
     return "Review assignment needed for an open task.";
+  if (
+    tasks.some(function(t){
+      return workOpen(t) && t.assignment === "conflict";
+    })
+  )
+    return "The reports disagree on this record; check its assignment in Accela.";
   if (
     tasks.some(function(t){
       return workOpen(t) && t.assignment === "unknown";
@@ -16169,7 +16198,10 @@ function observationSources(ids){
 // first load does. Watching a record adds only its handoffs (as the My work
 // handoff queue): its tasks would all read as "Newly reported" next load.
 function workObservedTask(p, t){
-  return !!WORK.person && t.rev === WORK.person;
+  // A record the reports disagree on stays under the name reported for it, so
+  // that its doubt (evidence.conflict) stops the comparison. Left out, it would
+  // read as "No longer yours" (7.92).
+  return !!WORK.person && (t.rev || (t.assignment === "conflict" ? t.lastActor : "")) === WORK.person;
 }
 // Snapshot each successful SERVER report and record what changed since the
 // last snapshot of that same report. Files, failures and partial loads are
@@ -19823,7 +19855,9 @@ function reviewPersonHtml(t){
   // Intake is a record track (REVIEW_TRACKS.itk), but its task has an assignee.
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return '<span class="kv-none">Not applicable</span>';
   var html;
-  if (t.assignment === "unknown") {
+  if (t.assignment === "conflict") {
+    html = '<span class="kv-none">Check Assignment In Accela</span>' + (t.rev ? '<span class="rd-sub">Reported: ' + esc(t.rev) + assignedSinceHtml(t) + '</span>' : '');
+  } else if (t.assignment === "unknown") {
     html = '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
   } else {
     // 6.32 (staff request): with nobody assigned the last actor's name leads,
@@ -20078,7 +20112,7 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
       // Their names stand in the table right below, unless one has no row there.
       cell("Agencies Remaining", '<strong>' + left.all.length + ' of ' + left.total + '</strong>' +
         (lead || left.rows.length < left.all.length ? drawerSub(left.all.map(landUseRemainingName).join(", ")) : '') + mine);
-    } else if (t) cell("Assigned To", (t.track === "itk" ? esc(t.rev || "Unassigned") + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
+    } else if (t) cell("Assigned To", (t.track === "itk" ? esc(t.rev || (taskOwner(t).state === "unassigned" ? "Unassigned" : "Not Reported")) + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
   }
   var clock = drawerClock(p, view, t), age = drawerAge(p, t, clock.days, clock.cat, clock.sub, t ? t.track : view.track), u = age.u;
   cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(age.limit) + '">' + esc(u.text) + '</strong>' +
@@ -20509,6 +20543,17 @@ function landProgress(p){
 var PROGRESS_MARKS = {done: ["\u2713", "Done"], aside: ["\u2013", "Set aside"], now: ["\u25cf", "Open now"], next: ["\u25cb", "Comes next"]};
 var PROGRESS_FACT_MARKS = {"true": ["\u2713", "Met", "is-met"], "false": ["!", "Still needed", "is-open"], "null": ["?", "Cannot be confirmed", "is-unsure"]};
 function progressMark(m, cls){ return '<span class="pg-mark' + (cls ? " " + cls : "") + '"><span aria-hidden="true">' + m[0] + '</span><span class="visually-hidden">' + m[1] + ': </span></span>'; }
+// Where it comes from (R7): the reports that have this record, when they were
+// loaded (the oldest; no report says how old its data is), and any that is not
+// current now.
+function progressSourceText(p, ctx){
+  var from = recordSources(p).filter(function(s){ return REPORT_SOURCES[s] && ctx.reports[s] && ctx.reports[s].at; });
+  if (!from.length) return "Accela has the full history.";
+  var old = from.filter(function(s){ return intelSourceState(s, ctx) !== "current"; });
+  function names(list){ return list.map(function(s){ return REPORT_SOURCES[s].label; }).join(", "); }
+  return "Loaded " + freshTime(new Date(Math.min.apply(null, from.map(function(s){ return +new Date(ctx.reports[s].at); }))), ctx.now ? new Date(ctx.now) : new Date()) +
+    " from " + names(from) + "." + (old.length ? " Not current: " + names(old) + "." : "") + " Accela has the full history.";
+}
 function progressHtml(p){
   return '<ol class="pg-list">' + recordProgress(p).map(function(s){
     return '<li class="pg-step is-' + s.state + '">' + progressMark(PROGRESS_MARKS[s.state]) + '<div><strong>' + esc(s.label) + '</strong>' +
@@ -20517,7 +20562,7 @@ function progressHtml(p){
         var m = PROGRESS_FACT_MARKS[String(f.ok)];
         return '<li>' + progressMark(m, m[2]) + issuanceTextHtml(p, f.text) + '</li>';
       }).join("") + '</ul>' : '') + '</div></li>';
-  }).join("") + '</ol><p class="rd-note">From the loaded reports. Accela has the full history.</p>';
+  }).join("") + '</ol><p class="rd-note">' + esc(progressSourceText(p, intelContext(new Date(), STATE.reports || {}))) + '</p>';
 }
 
 // --- Related records (PI7) --------------------------------------------------
@@ -20761,7 +20806,7 @@ function applyFilters(opts){
   if (blocked && wait !== "loading") document.getElementById("countbar").textContent = "Queue unverified";
   else document.getElementById("countbar").innerHTML = countbarHtml(result.shown, result.inType, f.view.noun || "permits", wait);
   renderEmptyState(f, result.shown, result.inType, wait);
-  renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
+  renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType, assignmentsMissing(f));
   if (_appliedView !== f.rt)
     _rowLimit = opts && typeof opts.restoreLimit === "number" ? opts.restoreLimit : CONFIG.LIST_PAGE_ROWS || 0;
   if (!reused) capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
@@ -21192,6 +21237,18 @@ function certificateReadyUnavailable(f){
   return f.track === "cof" && f.cats.length === 1 && f.cats[0] === CAT_READY &&
     !STATE.certificateCurrent && STATE.reports.certificates && STATE.reports.certificates.at;
 }
+// 7.92: how many permits of the open view have a review whose assignment nobody
+// reported (Assignments failed or does not have it) or is in doubt. My Review Queue and
+// Unassigned leave them out, so an empty one must not read as "no work".
+function assignmentsMissing(f){
+  if (f.preset !== "mine" && f.preset !== "unassigned") return 0;
+  return STATE.permits.filter(function(p){
+    return inReviewType(permitMembershipRow(p), f.rt) && tasksFor(p, f.track).some(function(t){
+      var state = taskOwner(t).state;
+      return (state === "unknown" || state === "conflict") && stageOwner(t.cat, t.sub, t.track) === "ours";
+    });
+  }).length;
+}
 function emptyStateText(f, inType){
   if (certificateReadyUnavailable(f)) return "Certificate data could not be refreshed. No permits can be confirmed ready. Press Refresh Data to try again.";
   if (onlineUnavailable(f.view)) return "Online Permits needs current Active Workflow data to exclude Building Code, Zoning and Sign/Letter records. Refresh Active Workflow to verify this queue.";
@@ -21206,6 +21263,9 @@ function emptyStateText(f, inType){
   var missing = inType !== 0 ? null : viewListSources(f.rt).filter(function(id){ return sourceWait((STATE.reports || {})[id]); })[0];
   if (missing) return "The " + REPORT_SOURCES[missing].label + " report is missing, incomplete or out of date, so permits may be missing here. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
+  var unsaid = assignmentsMissing(f);
+  if (unsaid) return "The person assigned is not reported or not certain for " + (unsaid === 1 ? "1 permit" : unsaid + " permits") + " in this view, so work may be missing here. Choose All Permits under Queue to see " +
+    (unsaid === 1 ? "it" : "them") + ", or press Refresh Data to try again.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
   if (f.view.readyQueue && f.preset === "bpapproved" && (STATE.reports || {}).siteApprovals && STATE.reports.siteApprovals.uncheckedSites)
@@ -21643,7 +21703,7 @@ function updateHeaderDates(rt, rows){
 // Active filters: one removable chip per filter in force, so nothing hides
 // the list without saying so, even when the "Filters" area is collapsed.
 // ---------------------------------------------------------------------------
-function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType){
+function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType, unsaid){
   var out = [];
   if (term) out.push({ kind: "search", value: "",
     label: "Search: \u201c" + document.getElementById("q").value.trim() + "\u201d" });
@@ -21651,7 +21711,9 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
     var opt = document.querySelector('#queuePreset option[value="' + preset + '"]');
     var name = opt ? opt.textContent : preset;
     out.push({ kind: "queue", value: preset,
-      label: "Queue: " + name + (preset === "mine" && myReviewer ? " (" + myReviewer + ")" : "") });
+      label: "Queue: " + name + (preset === "mine" && myReviewer ? " (" + myReviewer + ")" : "") +
+        // The list can be short of these: whose they are is not known (7.92).
+        (unsaid ? ", " + unsaid + " Not Reported" : "") });
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
   needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: categoryLabel(subChipCard(s), reviewType()) + ": " + subChipLabel(s) }); });
@@ -21664,8 +21726,8 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
 
 var FILTER_INPUT_CLASS = { cat: "f-cat", needsub: "f-needsub", rev: "f-rev", hgrp: "f-hgrp" };
 
-function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups, taskType){
-  var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType);
+function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups, taskType, unsaid){
+  var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType, unsaid);
   var box = document.getElementById("activeFilters");
   box.classList.toggle("hidden", !list.length);
   document.getElementById("activeFilterChips").innerHTML = list.filter(function(f){ return f.kind !== "cat" && f.kind !== "needsub"; }).map(function(f){
@@ -22352,6 +22414,11 @@ function factText(f){
 //   leads(x)   this is the view's own status, so it is the main recommendation
 //   action(x), why(x)   what to do, and the reason in one line
 //   facts      the PERMIT_FACTS that prove it
+//   needs      the sources that must be current for it to be said (default:
+//              all of `sources`; R2). Advice on an old copy is never given
+//   gate       "identity": said alone while the reports disagree on which
+//              record this is. "source": said when what the others need is
+//              not current. One of each for a track, so that no list is silent
 var INTEL_RULES = [];
 var _intelByTrack = null;
 function registerIntelRule(rule){
@@ -22369,6 +22436,8 @@ function intelRuleProblems(rule){
   if (!ACTION_PRIORITIES[rule.priority]) out.push(id + ": priority must be 1, 2 or 3");
   if (!rule.sources || !rule.sources.length || rule.sources.some(function(s){ return !REPORT_SOURCES[s]; })) out.push(id + ": a source does not exist");
   if ((rule.facts || []).some(function(f){ return !PERMIT_FACTS[f]; })) out.push(id + ": a fact does not exist");
+  if (rule.needs && rule.needs.some(function(s){ return rule.sources.indexOf(s) < 0; })) out.push(id + ": needs a source it does not name");
+  if (rule.gate && INTEL_RULES.some(function(r){ return r !== rule && r.track === rule.track && r.gate === rule.gate; })) out.push(id + ": its track already has a " + rule.gate + " gate");
   ["name", "when"].forEach(function(k){ if (typeof rule[k] !== "string" || !rule[k]) out.push(id + ": " + k + " is missing"); });
   ["applies", "leads", "action", "why"].forEach(function(k){ if (typeof rule[k] !== "function") out.push(id + ": " + k + " is missing"); });
   return out;
@@ -22397,17 +22466,17 @@ function issuanceUnsure(x){ return !!x.p.iss_conflict || identityConflict(x.p); 
     action: function(x){ return onlineAction(x.t); },
     why: function(){ return "Paid, no holds and nothing else open"; },
     facts: ["issuanceTask", "balance", "feesNew", "holds", "otherOpen", "professionals", "buildingLinks"]},
-  {id: "PI-ISS-SOURCE", exception: "", name: "Issuance data is not current", kind: "source", priority: 3,
+  {id: "PI-ISS-SOURCE", exception: "", name: "Issuance data is not current", kind: "source", priority: 3, gate: "source",
     when: "At Permit Issuance while the issuance data is old, downloaded, incomplete or could not be refreshed",
     applies: issuanceStale, leads: function(){ return true; },
     action: function(){ return "Refresh Data, or check Accela"; },
     why: function(){ return "The issuance data is not current"; },
     facts: ["issuanceTask"]},
-  {id: "PI-ISS-CONFLICT", exception: "EX10", name: "Conflicting issuance information", kind: "verify", priority: 2,
+  {id: "PI-ISS-CONFLICT", exception: "EX10", name: "Conflicting issuance information", kind: "verify", priority: 2, gate: "identity",
     when: "Issuance rows of one permit disagree, or the reports disagree on the record's Accela key",
-    applies: issuanceUnsure, leads: function(x){ return !issuanceStale(x); },
-    action: function(x){ return identityConflict(x.p) ? "Check record identity" : "Compare issuance rows"; },
-    why: function(x){ return identityConflict(x.p) ? "Reports disagree on this record's Accela key" : "Issuance rows disagree on fees, holds or open tasks"; },
+    applies: issuanceUnsure,
+    action: function(x){ return identityConflict(x.p) ? INTEL_IDENTITY_ACTION : "Compare issuance rows"; },
+    why: function(x){ return identityConflict(x.p) ? intelIdentityWhy(x) : "Issuance rows disagree on fees, holds or open tasks"; },
     facts: ["issuanceTask", "balance", "holds", "otherOpen"]},
   {id: "PI-ISS-VERIFY", exception: "EX10", name: "Check before issuing", kind: "verify", priority: 2,
     when: "At Permit Issuance with a fee, hold, open task, record status or missing value that somebody must check",
@@ -22439,7 +22508,7 @@ function issuanceUnsure(x){ return !!x.p.iss_conflict || identityConflict(x.p); 
     why: function(x){ return reasonsText(issuanceReasonsOf(x, "applicant")); },
     facts: ["issuanceTask", "balance"]}
 ].forEach(function(r){
-  r.track = "iss"; r.sources = ["issuance", "main"];
+  r.track = "iss"; r.sources = ["issuance", "main"]; r.needs = ["issuance"];
   if (!r.leads) r.leads = function(){ return true; };
   registerIntelRule(r);
 });
@@ -22493,13 +22562,30 @@ function yes(){ return true; }
     action: function(){ return "Check payment"; },
     why: function(x){ return "Balance due " + issuanceMoney(x.p.itk_item.balance); },
     facts: ["intakeBalance"]},
-  {id: "PI-INT-IDENTITY", exception: "EX10", name: "Conflicting record identity at Intake", kind: "verify", priority: 2,
+  {id: "PI-INT-IDENTITY", exception: "EX10", name: "Conflicting record identity at Intake", kind: "verify", priority: 2, gate: "identity",
     when: "The reports disagree on the Accela key of a record at Intake",
     applies: function(x){ return identityConflict(x.p); }, leads: yes,
-    action: function(){ return "Check record identity"; },
-    why: function(){ return "Reports disagree on this record's Accela key"; },
+    action: function(){ return INTEL_IDENTITY_ACTION; },
+    why: function(x){ return intelIdentityWhy(x); },
     facts: ["intakeStatus"]}
-].forEach(function(r){ r.track = "itk"; r.sources = ["intake", "main"]; registerIntelRule(r); });
+].forEach(function(r){ r.track = "itk"; r.sources = ["intake", "main"]; r.needs = ["intake"]; registerIntelRule(r); });
+registerIntelRule(intelSourceGate("PI-INT-SOURCE", "itk", "Intake", ["intake"], ["intakeStatus"]));
+
+// The two gates of a list (R2). Two records under one number, or a copy that is
+// old, downloaded or could not be refreshed, leave nothing to advise but this.
+var INTEL_IDENTITY_ACTION = "Check record identity";
+function intelIdentityWhy(){ return "The reports disagree on which Accela record this is; verify it in Accela"; }
+function intelIdentityGate(id, track, what, sources, facts){
+  return {id: id, track: track, exception: "EX10", name: what + ": conflicting record identity", kind: "verify", priority: 2, gate: "identity", sources: sources, facts: facts,
+    when: "The reports disagree on the Accela key of a record in " + what, applies: function(x){ return identityConflict(x.p); }, leads: function(){ return true; },
+    action: function(){ return INTEL_IDENTITY_ACTION; }, why: intelIdentityWhy};
+}
+function intelSourceGate(id, track, what, sources, facts){
+  return {id: id, track: track, exception: "", name: what + ": data is not current", kind: "source", priority: 3, gate: "source", sources: sources, facts: facts,
+    when: "Something can be said of a record in " + what + " only from a report that is missing, old, downloaded or could not be refreshed", applies: function(){ return false; }, leads: function(){ return true; },
+    action: function(){ return "Refresh Data, or check Accela"; },
+    why: function(x){ return "Not current: " + (x.lost || []).map(function(s){ return REPORT_SOURCES[s].label; }).join(", "); }};
+}
 
 // The existing age limits (thresholdsFor), never a new one: "alert", "warn"
 // or "" for the task's own stage.
@@ -22524,8 +22610,32 @@ function makeFinding(rule, x){
       var s = intelSourceState(id, x.ctx);
       return s === "unavailable" || worst === "unavailable" ? "unavailable" : s === "stale" || worst === "stale" ? "stale" : "current";
     }, "current"),
-    destination: x.view.id, staff: x.t.rev || "", dept: x.t.dept || "", days: x.t.days, leads: rule.leads(x)
+    destination: x.view.id, staff: x.owner.name, owner: x.owner.state, actor: x.owner.actor, dept: x.t.dept || "", days: x.t.days, leads: rule.leads(x)
   };
+}
+// Who has the finding's task: taskOwner's answer, or "stale" when the report
+// that names the assignee is not current.
+function intelOwner(t, view, ctx){
+  if (t.none) return {state: "none", name: "", actor: ""};
+  var owner = taskOwner(t), from = (REVIEW_TRACKS[t.track] || {}).taskList ? view.report || "main" : "tasks";
+  if (t.track === "iss") from = "issuance";
+  return (owner.state === "assigned" || owner.state === "unassigned") && intelSourceState(from, ctx) !== "current" ? Object.assign(owner, {state: "stale"}) : owner;
+}
+// The rules of one task that may be said now. Advice whose reports are not
+// current is dropped, and when that leaves no main advice, the list says so.
+function intelRulesNow(rules, x){
+  function gate(name){ return rules.filter(function(r){ return r.gate === name; })[0]; }
+  var source = gate("source"), identity = gate("identity"), lost = [];
+  if (source && source.applies(x)) return x.first ? [source] : [];
+  if (identity && identity.applies(x)) return x.first ? [identity] : [];
+  var hits = rules.filter(function(r){ return !r.gate && r.applies(x); });
+  var said = hits.filter(function(r){
+    var bad = r.kind === "source" ? [] : (r.needs || r.sources).filter(function(s){ return intelSourceState(s, x.ctx) !== "current"; });
+    if (r.leads(x)) bad.forEach(function(s){ if (lost.indexOf(s) < 0) lost.push(s); });
+    return !bad.length;
+  });
+  if (lost.length && source && !said.some(function(r){ return r.leads(x); })) { x.lost = lost; said.push(source); }
+  return said;
 }
 function findingEvidence(f, ctx){
   return (f.rule.facts || []).map(function(name){ return permitFact(f.p, name, ctx); });
@@ -22560,8 +22670,8 @@ function recordFindings(p, views, ctx){
       // The issuance task's reasons live on the reported task, not on the
       // copy the lists read.
       var own = t.track === "iss" ? (p.iss_tasks || []).filter(function(o){ return o.id === t.id; })[0] : null;
-      var x = {p: p, t: own ? Object.assign({}, t, {reasons: own.reasons}) : t, view: view, ctx: ctx, first: !i, none: !!t.none};
-      run.forEach(function(rule){ if (rule.applies(x)) out.push(makeFinding(rule, x)); });
+      var x = {p: p, t: own ? Object.assign({}, t, {reasons: own.reasons}) : t, view: view, ctx: ctx, first: !i, none: !!t.none, owner: intelOwner(t, view, ctx)};
+      intelRulesNow(run, x).forEach(function(rule){ out.push(makeFinding(rule, x)); });
     });
   });
   return out.length > 1 ? out.sort(compareFindings) : out;
@@ -22640,27 +22750,29 @@ function reviewOwner(x){ return stageOwner(x.t.cat, x.t.sub, x.t.track); }
 function reviewStatus(x){ return x.t.label + ": " + taskStatusText(x.t.track, x.t.status, x.t.sub, x.t.recordStatus); }
 function atIssuance(x){ return x.t.cat === CAT_READY; }
 [
-  {code: "BLD", track: "plan", what: "Building Code Review", sources: ["main"], fact: "planReviews", pair: true, limits: true},
-  {code: "ZON", track: "zon", what: "Zoning Review", sources: ["main"], fact: "zonReviews", pair: true, limits: true},
-  {code: "HIS", track: "hist", what: "Historic review", sources: ["historic"], fact: "histReviews", limits: true},
-  {code: "SPR", track: "lu", what: "Site Plan task", sources: ["landuse"], fact: "luReviews"}
+  {code: "BLD", track: "plan", list: "Building Code", what: "Building Code Review", sources: ["main"], fact: "planReviews", pair: true, limits: true},
+  {code: "ZON", track: "zon", list: "Zoning", what: "Zoning Review", sources: ["main"], fact: "zonReviews", pair: true, limits: true},
+  {code: "HIS", track: "hist", list: "Historic", what: "Historic review", sources: ["historic"], fact: "histReviews", limits: true},
+  {code: "SPR", track: "lu", list: "Site Plan", what: "Site Plan task", sources: ["landuse"], fact: "luReviews"}
 ].forEach(function(area){
   function rule(name, def){
     registerIntelRule(Object.assign({id: "PI-" + area.code + "-" + name, exception: "", track: area.track, sources: area.sources,
       facts: [area.fact], leads: yes}, def));
   }
+  registerIntelRule(intelIdentityGate("PI-" + area.code + "-IDENTITY", area.track, area.list, area.sources, [area.fact]));
+  registerIntelRule(intelSourceGate("PI-" + area.code + (area.track === "lu" ? "-OLD" : "-SOURCE"), area.track, area.list, area.sources, [area.fact]));
   // LM Agency Verification waits for its agencies; its own rules follow below.
   function own(x){ return !x.none && !(area.track === "lu" && x.t.id === landReadinessFor(x.p).parentId); }
   rule("REVIEW", {name: area.what + " to do", kind: "staff", priority: 2,
-    when: "An open " + area.what + " that waits for the City and names a person",
-    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && !!x.t.rev; },
+    when: "An open " + area.what + " that waits for the City, assigned or with no reported assignment",
+    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && x.owner.state !== "unassigned"; },
     action: function(x){ return x.t.sub === SUB_REV_RECEIVED ? "Review the revision" : x.t.cat === CAT_IN_LINE ? "Start the review" : "Continue the review"; },
     why: reviewStatus});
   rule("UNASSIGNED", {name: area.what + " without a reviewer", exception: "EX03", kind: "staff", priority: 2,
-    when: "An open " + area.what + " that waits for the City and names nobody",
-    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && !x.t.rev; },
+    when: "An open " + area.what + " that waits for the City and is reported as assigned to nobody",
+    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && x.owner.state === "unassigned"; },
     action: function(){ return "Assign a reviewer"; },
-    why: function(x){ return reviewStatus(x) + ", nobody named"; }});
+    why: function(x){ return reviewStatus(x) + ", nobody assigned"; }});
   if (area.limits) rule("LIMIT", {name: area.what + " near or past its limit", exception: "EX04", kind: "deadline", priority: 1,
     when: "A " + area.what + " as old as, or older than, its existing Due Soon or Overdue limit",
     applies: function(x){ return intelUrgent(x.t); }, leads: function(){ return false; },
@@ -22762,6 +22874,9 @@ REVIEW_TYPES.forEach(function(view){
     facts: ["issuedOn", "inspections"]});
 });
 
+registerIntelRule(intelIdentityGate("PI-ISD-IDENTITY", "isd", "Issued Permits", ["issued"], ["issuedOn"]));
+registerIntelRule(intelSourceGate("PI-ISD-SOURCE", "isd", "Issued Permits", ["issued"], ["issuedOn"]));
+
 // --- Certificate Of Occupancy -----------------------------------------------
 // certificateVerdict decides; the manual checks (such as a commercial permit
 // without a Fire Inspection task) stay in sight beside a ready permit.
@@ -22777,7 +22892,7 @@ function certificateToVerify(x){ return x.p.cof_item.openItems.filter(function(t
     action: function(){ return "Confirm in Accela before issuing"; },
     why: function(x){ return "Fee paid and nothing else open" + (x.p.cof_item.manualChecks.length ? ". Check by hand: " + x.p.cof_item.manualChecks.join("; ") : ""); },
     facts: ["certificate", "certificateManual"]},
-  {id: "PI-CO-SOURCE", exception: "", name: "Certificate data is not current", kind: "source", priority: 3,
+  {id: "PI-CO-SOURCE", exception: "", name: "Certificate data is not current", kind: "source", priority: 3, gate: "source",
     when: "A certificate permit while the certificate data is old or could not be refreshed",
     applies: function(x){ return !certificateLive(x); }, leads: yes,
     action: function(){ return "Refresh Data, or check Accela"; },
@@ -22811,6 +22926,7 @@ function certificateToVerify(x){ return x.p.cof_item.openItems.filter(function(t
     why: function(x){ return x.p.cof_item.verdict.reason; },
     facts: ["certificate"]}
 ].forEach(function(r){ r.track = "cof"; r.sources = ["certificates"]; registerIntelRule(r); });
+registerIntelRule(intelIdentityGate("PI-CO-IDENTITY", "cof", "Certificate Of Occupancy", ["certificates"], ["certificate"]));
 // ============================================================================
 // ACTION CENTER (PI4; docs/plans/PERMIT_INTELLIGENCE_ENGINE.md)
 // ============================================================================
@@ -22827,7 +22943,7 @@ function certificateToVerify(x){ return x.p.cof_item.openItems.filter(function(t
 var ACTION_PREFS_KEY = "permit-dash-action-center";
 var ACTION_SCOPES = ["mine", "department", "all"];
 var ACTION_SORTS = ["urgency", "oldest", "newest"];
-var UNASSIGNED_STAFF = "(unassigned)";
+var UNASSIGNED_STAFF = "(unassigned)", UNREPORTED_STAFF = "(not reported)";
 var ACT = {
   f: {scope: "all", me: "", staff: "", view: "", priority: "", sort: "urgency", q: "", group: "", kind: "", since: "ack"},
   limit: 0, snapshot: null, shown: null, returnTo: null, y: 0, typing: null,
@@ -22859,14 +22975,19 @@ function intelSourceKey(id, now){ return intelSourceState(id, {now: now, reports
 function actionDepartments(records, me){
   var out = {};
   if (me) records.forEach(function(r){
-    r.findings.forEach(function(f){ if (f.staff === me && f.dept) out[collapse(f.dept)] = true; });
+    r.findings.forEach(function(f){ if (findingIsOf(f, me) && f.dept) out[collapse(f.dept)] = true; });
   });
   return out;
 }
+// Is the work theirs? Only what is assigned to them. Who approved a finished
+// review keeps the credit under Staff, and has nothing left to do (R1).
+function findingIsOf(f, person){ return !!person && f.staff === person && (f.owner === "assigned" || f.owner === "stale"); }
+// Nobody can say from the reports who has it.
+function findingUnowned(f){ return f.owner === "unknown" || f.owner === "conflict"; }
 function actionFindingPasses(f, x, departments){
-  if (x.scope === "mine" && (!x.me || f.staff !== x.me)) return false;
+  if (x.scope === "mine" && !findingIsOf(f, x.me)) return false;
   if (x.scope === "department" && !(f.dept && departments[collapse(f.dept)])) return false;
-  if (x.scope === "all" && x.staff && (x.staff === UNASSIGNED_STAFF ? !!f.staff : f.staff !== x.staff)) return false;
+  if (x.scope === "all" && x.staff && (x.staff === UNASSIGNED_STAFF ? f.owner !== "unassigned" : x.staff === UNREPORTED_STAFF ? !findingUnowned(f) : f.staff !== x.staff)) return false;
   return !x.view || f.destination === x.view;
 }
 
@@ -22876,7 +22997,7 @@ function actionFindingPasses(f, x, departments){
 // the others are named beside it.
 function actionRows(records, x){
   var words = searchWords(collapse(x.q)), departments = x.scope === "department" ? actionDepartments(records, x.me) : {};
-  var groups = {}, kinds = {}, rows = [], total = 0;
+  var groups = {}, kinds = {}, inGroup = {}, rows = [], total = 0;
   records.forEach(function(r){
     var mine = r.findings.filter(function(f){ return actionFindingPasses(f, x, departments); });
     if (!mine.length) return;
@@ -22888,17 +23009,23 @@ function actionRows(records, x){
     var f = mine[0];
     total++;
     groups[f.group] = (groups[f.group] || 0) + 1;
-    kinds[f.category] = (kinds[f.category] || 0) + 1;
-    // A limit never leads, so its kind lists the work it stands beside.
-    var limit = f.group === "attention" && f.category !== "deadline" && mine.some(function(o){ return o.category === "deadline"; });
-    if (limit) kinds.deadline = (kinds.deadline || 0) + 1;
+    // Under its own card, each kind of finding it has, once (R6): a review
+    // to do that is also past its limit is found under both.
+    // A limit is also found under Waiting: late is late, whoever is next.
+    var has = {}, here = inGroup[f.group] = inGroup[f.group] || {};
+    mine.forEach(function(o){
+      if (has[o.category] || o.group !== f.group && o.category !== "deadline") return;
+      has[o.category] = true;
+      here[o.category] = (here[o.category] || 0) + 1;
+      if (o.group === f.group) kinds[o.category] = (kinds[o.category] || 0) + 1;
+    });
     if (x.group && f.group !== x.group) return;
-    if (x.kind && f.category !== x.kind && !(limit && x.kind === "deadline")) return;
+    if (x.kind && !has[x.kind]) return;
     rows.push({p: r.p, main: f, others: actionOthers(f, mine), priority: priority, days: f.days,
       late: mine.some(function(o){ return o.category === "deadline" && o.priority === 1; })});
   });
   rows.sort(actionOrder(x.sort));
-  return {rows: rows, groups: groups, kinds: kinds, total: total};
+  return {rows: rows, groups: groups, kinds: kinds, inGroup: inGroup, total: total};
 }
 // The further findings to name: one per rule, never the main one again.
 function actionOthers(main, list){
@@ -22924,7 +23051,7 @@ function actionOrder(sort){
 // The lists the rules read: missing ones by name and reason, and the ones
 // whose copy is here but cannot be fully relied on. Text only.
 function actionCoverage(reports, now){
-  var scope = searchAllScope(reports), missing = [], doubtful = [], seen = {}, lists = 0, failed = false, onRequest = false;
+  var scope = searchAllScope(reports), missing = [], doubtful = [], seen = {}, lists = 0, failed = false, onRequest = false, loading = false;
   function name(v){ return searchAllViewName(v); }
   var gone = {};
   scope.missing.forEach(function(m){ if (!m.source) gone[m.view.id] = m.why; });
@@ -22938,11 +23065,37 @@ function actionCoverage(reports, now){
       onRequest: searchAllLoadable(m) && actionOnRequest(m),
       why: m.why === "unverified" ? "cannot be shown until the active workflow report is current" : m.why});
   });
-  var oldest = null;
+  function tell(s, state, text){
+    if (told[s]) return;
+    told[s] = true;
+    if (state === "loading") loading = true;
+    doubtful.push(((REPORT_SOURCES[s] || {}).label || s) + " " + text);
+  }
+  // Loaded, and still no ground for "nothing": a downloaded or daily copy, or
+  // a list's own report without one record.
+  function unreliable(s, own){
+    var meta = reports[s] || {}, state = sourceCoverage(s, meta, now, reports).state;
+    if (state === "loading") return;
+    if (intelSourceState(s, {now: now, reports: reports, states: {}}) !== "current") tell(s, state, state === "file" ? "is a downloaded copy" : "is not current");
+    else if (s === "landuse" && !landSourceCurrent(meta, now) || s === "issuance" && !issuanceDataCurrent({now: now, reports: reports}) || s === "certificates" && !certificateDataCurrent(reports, now)) tell(s, state, "is not live data");
+    else if (own && state === "empty") tell(s, state, "came without any record");
+  }
+  // The person work is assigned to, for the lists of reviews.
+  var staffKnown = !scope.ready.some(staffFromTasks) || intelSourceKey("tasks", now) === "current";
+  var oldest = null, told = {};
   scope.ready.forEach(function(v){
     var id = v.report || "main";
     if (!intelRulesFor(v.track).length) return;
     lists++;
+    // Each other report its advice is read from, or who has the work.
+    visitSources(v).forEach(function(s){
+      if (s === id || told[s]) return;
+      var meta = reports[s];
+      if (meta && meta.loading && meta.ok && meta.at) return;         // its earlier copy is here
+      var state = sourceCoverage(s, meta, now, reports).state;
+      if (INCOMPLETE_TEXT[state]) tell(s, state, INCOMPLETE_TEXT[state](meta || {}, now));
+      else unreliable(s, false);
+    });
     if (seen[id]) return;
     seen[id] = true;
     intelRulesFor(v.track).forEach(function(r){ r.sources.forEach(function(s){
@@ -22950,11 +23103,14 @@ function actionCoverage(reports, now){
       if (at && (!oldest || at < oldest)) oldest = at;
     }); });
     viewCompleteness(v.id, reports, now).forEach(function(c){
-      if (c.id !== id || c.state === "unconfirmed") return;
-      doubtful.push(c.label + " " + c.text);
+      if (c.id === id && c.state !== "unconfirmed") tell(c.id, c.state, c.text);
     });
+    unreliable(id, true);
   });
-  return {missing: missing, doubtful: doubtful, lists: lists, failed: failed, onRequest: onRequest, oldest: oldest, loading: missing.some(function(m){ return m.why === "loading"; })};
+  return {missing: missing, doubtful: doubtful, lists: lists, failed: failed, onRequest: onRequest, oldest: oldest, staffKnown: staffKnown,
+    loading: loading || missing.some(function(m){ return m.why === "loading"; }),
+    // Whether nothing found means nothing there, in the lists that load by themselves.
+    whole: lists > 0 && !doubtful.length && !missing.some(function(m){ return !m.onRequest; })};
 }
 // A list nobody has asked for yet, because its queries are long.
 function actionOnRequest(m){ return m.why === "not loaded" && CONFIG.ACTION_CENTER.ON_REQUEST.indexOf(m.view.report) >= 0; }
@@ -22997,7 +23153,7 @@ function actionSources(){
     if (!intelRulesFor(v.track).length) return;
     var id = v.report || "main", asked = (REPORT_SOURCES[id] || {}).requested;
     if (!asked && CONFIG.ACTION_CENTER.ON_REQUEST.indexOf(id) >= 0) return;
-    [id].concat(reportCompanions(id), queueCountSources(v)).forEach(function(s){
+    [id].concat(reportCompanions(id), queueCountSources(v), visitSources(v)).forEach(function(s){
       if (REPORT_SOURCES[s] && out.indexOf(s) < 0) out.push(s);
     });
   });
@@ -23005,26 +23161,48 @@ function actionSources(){
 }
 
 // --- Drawing ----------------------------------------------------------------
-function actionCountsHtml(result, x, changed){
-  return ACTION_GROUPS.concat(changed ? [{id: "changed", label: "Changed"}] : []).filter(function(g){ return !g.quiet || result.groups[g.id] || x.group === g.id; }).map(function(g){
+// A number is drawn once it is known: a zero of lists that are still coming, or
+// that never came, is none (R3).
+function actionCountHtml(n, coverage){
+  if (n || coverage.lists && !coverage.loading) return fmtCount(n);
+  return coverage.loading ? '<span aria-hidden="true">…</span><span class="visually-hidden">Loading</span>' : '<span aria-hidden="true">–</span><span class="visually-hidden">Not Known</span>';
+}
+function actionCountsHtml(result, x, changed, coverage){
+  return ACTION_GROUPS.concat(changed ? [{id: "changed", label: "Changed", title: x.since === "prev" ? "Since the load before" : "Since my last check"}] : []).filter(function(g){ return !g.quiet || result.groups[g.id] || x.group === g.id; }).map(function(g){
     var on = x.group === g.id;
-    return '<button type="button" class="card act-card" data-act-group="' + g.id + '" aria-pressed="' + on + '">' +
-      '<span class="card-n">' + fmtCount(g.id === "changed" ? changed.total : result.groups[g.id] || 0) + '</span><span class="card-gap"> </span>' +
+    return '<button type="button" class="card act-card" data-act-group="' + g.id + '" aria-pressed="' + on + '"' + (g.title ? ' title="' + g.title + '"' : '') + '>' +
+      '<span class="card-n">' + actionCountHtml(g.id === "changed" ? changed.total : result.groups[g.id] || 0, coverage) + '</span><span class="card-gap"> </span>' +
       '<span class="card-l">' + esc(g.label) + '</span></button>';
   }).join("");
 }
+var ACTION_SHOW = '<span class="fb-lab" title="A record can match more than one of these. Each card counts a record once.">Show</span>';
 // The kinds of the chosen card alone (D-110).
 function actionKindsHtml(result, x){
   if (!x.group) return "";
-  var kinds = ACTION_KINDS.filter(function(k){ return k.group === x.group && (result.kinds[k.id] || x.kind === k.id); });
+  var counts = (result.inGroup || {})[x.group] || {}, kinds = ACTION_KINDS.filter(function(k){ return counts[k.id] || x.kind === k.id; });
   if (kinds.length < 2 && !x.kind) return "";
-  return '<span class="fb-lab">Show</span>' + kinds.map(function(k){
+  return ACTION_SHOW + kinds.map(function(k){
     return '<button type="button" class="subchip act-chip" data-act-kind="' + k.id + '" aria-pressed="' + (x.kind === k.id) + '">' +
-      '<span class="subchip-n">' + fmtCount(result.kinds[k.id] || 0) + '</span> <span class="subchip-l">' + esc(k.label) + '</span></button>';
+      '<span class="subchip-n">' + fmtCount(counts[k.id] || 0) + '</span> <span class="subchip-l">' + esc(k.label) + '</span></button>';
   }).join("");
 }
+// What the number of days counts from: the words of Full Details.
+function actionAgeBasis(r){
+  var f = r.main, clock = f.task.none ? null : drawerClock(r.p, reviewTypeDef(f.destination), f.task);
+  return clock && clock.days !== null && clock.days === r.days ? "Counted from " + drawerClockBasis(r.p, f.task, clock) : "";
+}
 function actionAgeText(days){ return days === null || days === undefined ? "Not reported" : String(days); }
-function actionStaffText(f){ return f.staff || (REVIEW_TRACKS[f.task.track].kind === "record" && f.task.track !== "itk" ? "" : "Unassigned"); }
+// Under the heading Staff (R1): a name only when a report gives it.
+var ACTION_OWNER_TEXT = {unassigned: "Unassigned", unknown: "Not Reported", conflict: "Check In Accela", none: "Not Available"};
+function actionStaffText(f){
+  return f.owner === "stale" ? (f.staff || "Unassigned") + " (Needs Verification)" : f.staff || ACTION_OWNER_TEXT[f.owner] || "";
+}
+function actionStaffHtml(f){
+  var title = f.owner === "unknown" ? "The reports do not say who this is assigned to." + (f.actor ? " Last action by " + f.actor + "." : "") :
+    f.owner === "approval" ? "Approved by " + f.staff + "; nobody is assigned" : f.owner === "stale" ? "The report of assignments is not current" :
+    f.owner === "none" ? "This list does not say who a permit is assigned to" : "";
+  return (title ? '<span title="' + esc(title) + '">' : '<span>') + esc(actionStaffText(f)) + '</span>';
+}
 
 // A further finding on the same review does not name the review again.
 function actionAlsoText(main, also){
@@ -23034,7 +23212,7 @@ function actionAlsoText(main, also){
 function actionRowHtml(r){
   if (!r.main) return actionGoneRowHtml(r);
   var f = r.main, id = r.p.record_id, view = reviewTypeDef(f.destination), name = searchAllViewName(view);
-  var why = issuanceTextHtml(r.p, f.explanation);
+  var why = issuanceTextHtml(r.p, f.explanation), basis = actionAgeBasis(r);
   return '<tr data-record-id="' + esc(id) + '" data-view="' + esc(view.id) + '">' +
     '<td data-label="Priority"><span class="act-pri act-pri-' + r.priority + '">' + ACTION_PRIORITIES[r.priority] + '</span></td>' +
     '<th scope="row">' + permitNumberHtml(id, r.p) + '</th>' +
@@ -23042,8 +23220,8 @@ function actionRowHtml(r){
     '<td data-label="Next Action" class="act-next">' + (r.change ? '<strong>' + esc(changeText(r.change)) + '</strong><span class="act-why">' + esc(f.action) + ". " + why :
       '<strong>' + esc(f.action) + '</strong><span class="act-why">' + why) +
       (r.others.length ? '. Also: ' + r.others.map(function(o){ return issuanceTextHtml(r.p, actionAlsoText(f.explanation, o.explanation)); }).join("; ") : '') + '</span></td>' +
-    '<td data-label="Staff">' + esc(actionStaffText(f)) + '</td>' +
-    '<td data-label="Days" class="act-days">' + esc(actionAgeText(r.days)) + '</td>' +
+    '<td data-label="Staff">' + actionStaffHtml(f) + '</td>' +
+    '<td data-label="Days" class="act-days"' + (basis ? ' title="' + esc(basis) + '"' : '') + '>' + esc(actionAgeText(r.days)) + '</td>' +
     '<td class="act-open"><button type="button" class="details-btn act-details" data-act-key="d:' + esc(id) + '" aria-haspopup="dialog" aria-label="Full Details for ' + esc(id) + '">Full Details</button>' +
       '<button type="button" class="fb-link act-view" data-act-key="v:' + esc(id) + '" aria-label="Open ' + esc(id) + ' in ' + esc(name) + '">' + esc(name) + '</button></td></tr>';
 }
@@ -23056,8 +23234,8 @@ function actionGoneRowHtml(r){
 function actionListHtml(result, x, limit, coverage){
   if (!result.rows.length) return '<p class="act-empty">' + esc(actionEmptyText(result, x, coverage)) + '</p>';
   var rows = result.rows.slice(0, limit), left = result.rows.length - rows.length;
-  return '<table class="act-table"><thead><tr><th scope="col">Priority</th><th scope="col">Permit</th><th scope="col">Address</th>' +
-    '<th scope="col">' + (x.group === "changed" ? "What Changed" : "Next Action") + '</th><th scope="col">Staff</th><th scope="col">Days</th><th scope="col">Open</th></tr></thead><tbody>' +
+  return '<table class="act-table"><thead><tr><th scope="col" title="The card says what a record needs. Priority says how soon to look at it.">Priority</th><th scope="col">Permit</th><th scope="col">Address</th>' +
+    '<th scope="col">' + (x.group === "changed" ? "What Changed" : "Next Action") + '</th><th scope="col">Staff</th><th scope="col" title="Each list counts from its own date. Hover a number, or open Full Details, to see which.">Days</th><th scope="col">Open</th></tr></thead><tbody>' +
     rows.map(actionRowHtml).join("") + '</tbody></table>' +
     (left ? '<button type="button" class="fb-btn act-more" data-act-key="more">Show ' + fmtCount(Math.min(left, CONFIG.ACTION_CENTER.ROWS)) + ' More</button>' +
       '<p class="act-print-left">' + fmtCount(left) + ' more records are not on this page.</p>' : '');
@@ -23067,19 +23245,28 @@ function actionEmptyText(result, x, coverage){
   if (x.scope !== "all" && !x.me) return "Choose your name under Staff to see your work.";
   if (coverage.loading) return "Still loading. Records appear here when they arrive.";
   // Nothing arrived at all: say so, never that nothing needs action.
-  if (!coverage.lists) return "No list could be loaded. Choose Refresh Data, or check Accela.";
+  if (!coverage.lists) return "No list could be loaded, so work cannot be shown. Choose Refresh Data, or check Accela.";
+  if (x.group !== "changed" && x.scope !== "all" && !coverage.staffKnown) return "Who reviews are assigned to is not known now. Choose Refresh Data, or look under All Work.";
   if (x.group === "changed" && (x.kind || x.q || x.view || x.priority || x.staff || x.scope !== "all")) return "No change matches these choices.";
+  if (x.group === "changed" && VISIT.first) return "No comparison is available yet. Changes show from the next refresh on.";
   if (x.group === "changed") return "Nothing changed in the lists that could be compared.";
   var some = x.q || x.group || x.kind || x.view || x.priority || (x.scope === "all" && x.staff);
   var text = result.total ? "No record matches this card." : some ? "No record matches these choices." :
     x.scope === "mine" ? "No loaded list has work assigned to " + x.me + "." :
     x.scope === "department" ? "No loaded list has work for your department." : "No record in the loaded lists needs action.";
-  return text + (coverage.missing.length ? " Some lists are not included; see above." : "");
+  return text + (coverage.whole ? "" : " Some information is missing; see above.") + (coverage.onRequest ? " Issued Permits is not included." : "");
 }
-function actionNoticeHtml(c){
-  var parts = [];
+// x, records: with a person or department chosen, what that choice cannot see.
+function actionNoticeHtml(c, x, records){
+  var parts = [], unowned = 0, noDept = 0;
   if (c.missing.length) parts.push('<strong>Not included:</strong> ' + esc(c.missing.map(function(m){ return m.name + " (" + m.why + ")"; }).join(", ")) + '.');
   if (c.doubtful.length) parts.push('<strong>Incomplete information:</strong> ' + esc(c.doubtful.join("; ")) + '.');
+  if (x && x.scope !== "all") (records || []).forEach(function(r){
+    if (r.findings.some(findingUnowned)) unowned++;
+    if (!r.findings.some(function(f){ return f.dept; })) noDept++;
+  });
+  if (x && x.scope === "department" && noDept) parts.push('Department work includes only records whose department is reported; ' + fmtCount(noDept) + (noDept === 1 ? ' record has' : ' records have') + ' none.');
+  else if (unowned) parts.push('The assignment of ' + fmtCount(unowned) + (unowned === 1 ? ' record' : ' records') + ' is not reported, so this may be incomplete. <button type="button" class="fb-link" id="actUnowned">Show ' + (unowned === 1 ? 'It' : 'Them') + '</button>');
   return parts.join(" ") + (c.failed ? ' <button type="button" class="src-act" id="actLoad" data-act-key="load">Try Again</button>' : '') +
     (c.onRequest ? ' <button type="button" class="src-act" id="actLoadIssued" data-act-key="load-issued">Load Issued Permits</button>' : '');
 }
@@ -23088,7 +23275,8 @@ function actionStaffOptions(records, x){
   var names = {};
   records.forEach(function(r){ r.findings.forEach(function(f){ if (f.staff) names[f.staff] = true; }); });
   if (x.me) names[x.me] = true;
-  if (x.staff && x.staff !== UNASSIGNED_STAFF) names[x.staff] = true;
+  if (x.scope !== "all" && WORK.person) names[WORK.person] = true;
+  if (x.staff && x.staff !== UNASSIGNED_STAFF && x.staff !== UNREPORTED_STAFF) names[x.staff] = true;
   return Object.keys(names).sort(function(a, b){ return a.localeCompare(b); });
 }
 function setOptions(select, options, value){
@@ -23120,28 +23308,32 @@ function renderActions(){
       b.title = none ? "The loaded lists name no department for your work" : "Work of the departments your own work is in";
     }
   });
-  var staff = actionStaffOptions(snap.records, x).map(function(n){ return [n, n]; });
+  var staff = actionStaffOptions(snap.records, x).map(function(n){
+    // Two names can be kept, here and in My Work & Team: say which is that one.
+    return [n, n + (x.scope !== "all" && WORK.person && x.me !== WORK.person && n === WORK.person ? " (as in My Work & Team)" : "")]; });
   document.getElementById("actStaffLabel").textContent = x.scope === "all" ? "Staff" : "My Name";
-  setOptions(document.getElementById("actStaff"), (x.scope === "all" ? [["", "Everyone"], [UNASSIGNED_STAFF, "Unassigned"]] : [["", "Choose Your Name"]]).concat(staff), x.scope === "all" ? x.staff : x.me);
+  setOptions(document.getElementById("actStaff"), (x.scope === "all" ? [["", "Everyone"], [UNASSIGNED_STAFF, "Unassigned"], [UNREPORTED_STAFF, "Assignment Not Reported"]] : [["", "Choose Your Name"]]).concat(staff), x.scope === "all" ? x.staff : x.me);
   setOptions(document.getElementById("actView"), [["", "All Lists"]].concat(REVIEW_TYPES.filter(function(v){ return intelRulesFor(v.track).length; })
     .map(function(v){ return [v.id, searchAllViewName(v)]; })), x.view);
   document.getElementById("actPriority").value = x.priority;
   document.getElementById("actSort").value = x.sort;
   var q = document.getElementById("actSearch");
   if (document.activeElement !== q) q.value = x.q;
-  var noticeHtml = actionNoticeHtml(coverage);
+  var noticeHtml = actionNoticeHtml(coverage, x, snap.records);
   var focus = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-act-key");
   actionFill("actNotice", noticeHtml);
   document.getElementById("actNotice").classList.toggle("hidden", !noticeHtml);
   // Only the long list nobody asked for is left out: said, but no warning.
   document.getElementById("actNotice").classList.toggle("act-quiet", !coverage.doubtful.length && !coverage.missing.some(function(m){ return !m.onRequest; }));
-  actionFill("actCards", actionCountsHtml(all, x, changed));
+  actionFill("actCards", actionCountsHtml(all, x, changed, coverage));
   actionFill("actKinds", x.group === "changed" ? actionChangeKindsHtml(result, x) : actionKindsHtml(result, x));
-  actionFill("actChange", x.group === "changed" && changes ? actionChangeBarHtml(changes, result, x) : "");
+  actionFill("actChange", x.group === "changed" && changes ? actionChangeBarHtml(changes, result, x, staffAlike(snap.records)) : "");
   // Its numbers are those of the lists they open, whatever is chosen below it.
   var plain = {scope: x.scope, me: x.me, staff: x.staff, view: "", priority: "", sort: x.sort, q: "", group: "", kind: "", since: x.since};
-  var prefs = readActionPrefs(), brief = coverage.lists ? briefHtml(briefCounts(actionRows(snap.records, plain), actionChangeRows(changes, plain, snap.records)),
-    x, prefs, visitTime(changes.since), chicagoDateIso(now), changes.apart.length) : "";
+  var plainRows = actionRows(snap.records, plain);
+  if (plainRows.groups.unchecked) coverage = Object.assign({}, coverage, {whole: false});
+  var prefs = readActionPrefs(), brief = coverage.lists ? briefHtml(briefCounts(plainRows, actionChangeRows(changes, plain, snap.records)),
+    x, prefs, visitTime(changes.since), chicagoDateIso(now), changes.apart.length, coverage, VISIT.first) : "";
   actionFill("actBrief", brief);
   document.getElementById("actBrief").classList.toggle("hidden", !brief);
   document.getElementById("actBriefShow").classList.toggle("hidden", !coverage.lists || prefs.briefOff !== chicagoDateIso(now));
@@ -23238,6 +23430,8 @@ function wireActions(){
     clearTimeout(ACT.typing);
     ACT.typing = setTimeout(function(){ actionChoose({q: value}); }, 150);
   });
+  // Another window marked something: the counts here follow it.
+  window.addEventListener("storage", function(ev){ if (!ev.key || ev.key === VISIT_KEY) renderActions(); });
   if (prefs.open) openLayoutSection("act");
 }
 function actionClick(ev){
@@ -23261,10 +23455,12 @@ function actionClick(ev){
   else if (hit("#actBriefShow")) { writeActionPrefs({briefOff: ""}); renderActions(); }
   else if (hit("#actSeen")) {
     var x = ACT.f;
-    visitMark(ACT.shown.rows, x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind, new Date());
-    renderActions(); document.getElementById("actCount").focus({preventScroll: true});
-  } else if (hit("#actUnseen")) { visitUndo(); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
-  else if (hit("#actRestart")) { visitRestart(new Date()); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
+    // The rows, whatever a refresh draws while another window finishes.
+    var rows = ACT.shown.rows, whole = x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind, taken = VISIT.taken;
+    actionVisit(function(){ if (VISIT.taken === taken) visitMark(rows, whole, new Date()); });
+  } else if (hit("#actUnseen")) actionVisit(function(){ visitUndo(); });
+  else if (hit("#actRestart")) actionVisit(function(){ visitRestart(new Date()); });
+  else if (hit("#actUnowned")) { writeActionPrefs({scope: "all"}); actionChoose({scope: "all", staff: UNREPORTED_STAFF, view: "", priority: "", q: "", group: "", kind: ""}); document.getElementById("actCount").focus({preventScroll: true}); }
   else if (hit("#actLoad")) actionLoad(false);
   else if (hit("#actLoadIssued")) actionLoad(true);
   else if (hit("#actReset")) actionChoose({q: "", group: "", kind: "", view: "", priority: "", staff: ""});
@@ -23280,6 +23476,9 @@ function actionClick(ev){
     ACT.y = window.scrollY;
     searchAllOpen(tr.getAttribute("data-view"), tr.getAttribute("data-record-id"));
   }
+}
+function actionVisit(work){
+  visitLocked(work, function(){ renderActions(); document.getElementById("actCount").focus({preventScroll: true}); });
 }
 function actionChange(ev){
   var el = ev.target, v = el.value;
@@ -23327,8 +23526,14 @@ function actionChange(ev){
 
 var VISIT_KEY = "permit-dash-visit";
 var VISIT_VERSION = 1;
-var VISIT_RULES = 1;             // raise when a rule's meaning changes: the lists then start again
-var VISIT = {raw: null, data: null, saved: true, undo: null, taken: null, expired: false};
+// Raise VISIT_RULES when what is kept, or how it is compared, changes: every
+// list then starts again. When only one rule's meaning changes, raise that
+// rule's `version` instead: only the lists that use it start again. A source
+// whose contract changes (columns, window) does so by itself (visitRulesOf).
+var VISIT_RULES = 2;
+// notes: what to say once about the copies themselves (visitNotes). first: this
+// is the first load ever kept, so there is nothing to compare it with.
+var VISIT = {raw: null, data: null, saved: true, undo: null, taken: null, notes: {}, first: false};
 
 // The changes, most useful first: a record is counted under its first.
 var CHANGE_KINDS = [
@@ -23339,6 +23544,7 @@ var CHANGE_KINDS = [
   {id: "agency",   label: "Agency Review Complete"},
   {id: "assigned", label: "Assigned"},
   {id: "left",     label: "Assigned To Others"},
+  {id: "nobody",   label: "No Longer Assigned"},
   {id: "held",     label: "Newly Held"},
   {id: "status",   label: "Status Changed"},
   {id: "new",      label: "New In A List"},
@@ -23364,6 +23570,15 @@ function sameStaff(a, b){
   var x = a.split("."), y = b.split(".");
   return x[0].split("").some(function(c){ return y[0].indexOf(c) >= 0; }) && (x[1] === y[1] || !x[1] || !y[1]);
 }
+// Names on the page that share one code: a change from one to the other cannot
+// be seen, so the Changed card says so (R8). Nothing more of a name is kept.
+function staffAlike(records){
+  var by = {}, out = [];
+  records.forEach(function(r){ r.findings.forEach(function(f){ if (f.owner === "assigned" && f.staff) by[f.staff] = staffCode(f.staff); }); });
+  var names = Object.keys(by).sort();
+  names.forEach(function(a, i){ names.slice(i + 1).forEach(function(b){ if (by[a] && by[b] && sameStaff(by[a], by[b])) out.push(a + " and " + b); }); });
+  return out;
+}
 function hasStaff(codes, code){ return !!code && codes.some(function(c){ return sameStaff(c, code); }); }
 
 // --- What a list says of a record (pure) ------------------------------------
@@ -23376,12 +23591,17 @@ function visitMoney(p, view){
   var n = issuanceNumber(view.track === "itk" ? p.itk_item && p.itk_item.balance : currentIssuanceBalance(p));
   return n === null ? "" : n > 0 && !underOneCent(n) ? "d" : "z";
 }
+var VISIT_DOUBT = "?";           // in the list, and nothing can be said of it
 function visitState(p, view, findings){
   var rules = [], words = [], staff = [], tasks = {};
   findings.filter(visitRule).forEach(function(f){
     var id = f.ruleId.slice(3);
     if (rules.indexOf(id) < 0) rules.push(id);
-    if (staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
+    // "-": the report of assignments has it, and names nobody.
+    // "?": who has it was not reported, so a name later is no assignment.
+    var mark = f.owner === "unassigned" ? "-" : ["unknown", "conflict", "stale"].indexOf(f.owner) >= 0 ? "?" : "";
+    if (mark && staff.indexOf(mark) < 0) staff.push(mark);
+    if (f.owner === "assigned" && staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
     if (!tasks[f.task.id]) { tasks[f.task.id] = true; words.push((f.task.track === "iss" && view.track !== "iss" ? "^" : "") + [f.task.cat || "", f.task.sub || ""].filter(Boolean).join(" / ")); }
   });
   return [rules.join(","), words.sort().join(";"), staff.sort().join(","), view.track === "lu" ? String(landReadinessFor(p).completed) : "", visitMoney(p, view)].join("~");
@@ -23410,6 +23630,8 @@ function visitPaid(a, b){ return a.money === "d" && b.money === "z"; }
 function visitDiff(before, after, findings, view){
   var a = visitParts(before), b = visitParts(after), out = [], from = visitGroup(a), to = visitGroup(b);
   function say(kind, text){ out.push({kind: kind, text: text}); return out[out.length - 1]; }
+  // What could not be judged before, or cannot be now, did not happen since (R5).
+  if (from === "unchecked" || to === "unchecked" || before === VISIT_DOUBT || after === VISIT_DOUBT) return out;
   if (to === "ready" && from !== "ready") say("ready", "Now ready");
   // Only when the City has its own next step: something to check is no way forward.
   else if (from === "waiting" && visitKind(b) === "staff") say("again", "Can move again");
@@ -23417,7 +23639,9 @@ function visitDiff(before, after, findings, view){
   if (visitApproved(b.words) && !visitApproved(a.words) && !visitAtIssuance(a.words) && findings.some(function(f){ return ["plan", "zon", "hist"].indexOf(reviewTypeDef(f.destination).track) >= 0; })) say("approved", searchAllViewName(view) + " review approved");
   if (visitPaid(a, b)) say("paid", view.track === "cof" ? "Certificate fee paid" : "Balance no longer due");
   if (a.done !== null && b.done !== null && b.done > a.done) say("agency", (b.done - a.done) + (b.done - a.done === 1 ? " more agency review" : " more agency reviews") + " complete");
-  var added = b.staff.filter(function(s){ return !hasStaff(a.staff, s); });
+  var added = a.staff.indexOf("?") >= 0 ? [] : b.staff.filter(function(s){ return s !== "-" && s !== "?" && !hasStaff(a.staff, s); });
+  // Confirmed: the task is still reported, and now names nobody.
+  if (b.staff.join() === "-" && a.staff.length && a.staff.indexOf("-") < 0 && a.staff.indexOf("?") < 0) say("nobody", "No longer assigned to anyone");
   if (added.length) {
     var names = [];
     findings.forEach(function(f){ if (f.staff && added.indexOf(staffCode(f.staff)) >= 0 && names.indexOf(f.staff) < 0) names.push(f.staff); });
@@ -23440,12 +23664,13 @@ function visitWords(words){ return words.split(";").map(function(w){ var f = w.r
 function visitViews(){
   return REVIEW_TYPES.filter(function(v){ return intelRulesFor(v.track).length && CONFIG.ACTION_CENTER.ON_REQUEST.indexOf(v.report || "main") < 0; });
 }
+function staffFromTasks(view){ var def = REVIEW_TRACKS[view.track]; return !def.taskList && !!def.tasks; }
 function visitSources(view){
   var out = [view.report || "main"];
   intelRulesFor(view.track).forEach(function(r){ r.sources.forEach(function(s){ if (out.indexOf(s) < 0) out.push(s); }); });
   if (view.issuanceSubs && out.indexOf("issuance") < 0) out.push("issuance");
   // Who a review is assigned to comes from the task list.
-  if (viewSourceIds(view).indexOf("tasks") >= 0 && out.indexOf("tasks") < 0) out.push("tasks");
+  if (staffFromTasks(view) && out.indexOf("tasks") < 0) out.push("tasks");
   return out;
 }
 // This load of every list: {view id: {at, via, rules, n: {record: state}}}, or
@@ -23458,19 +23683,24 @@ function visitNow(records, ctx){
     if (v.track === "lu" && !landSourceCurrent(ctx.reports.landuse, ctx.now)) bad = true;
     out[v.id] = bad ? {why: "its data is not current"} : {
       at: ids.map(function(id){ return new Date(ctx.reports[id].at).toISOString(); }).join(","),
-      via: ids.map(function(id){ return [ctx.reports[id].via || "", ctx.reports[id].source || ""].join("/"); }).join(","),
-      rules: VISIT_RULES + "." + shortCode(intelRulesFor(v.track).map(function(r){ return r.id; }).join()), n: {}};
+      via: ids.map(function(id){ var m = ctx.reports[id]; return [m.via || "", m.source || "", m.freshness || ""].join("/"); }).join(","),
+      rules: visitRulesOf(v, ids), n: {}};
   });
   records.forEach(function(r){
-    if (identityConflict(r.p)) return;           // which record it is, is not known
-    var by = {};
+    var by = {}, doubt = identityConflict(r.p);   // listed, but which record it is, is not known
     r.findings.forEach(function(f){ (by[f.destination] = by[f.destination] || []).push(f); });
-    Object.keys(by).forEach(function(id){ if (out[id] && out[id].n) out[id].n[r.p.record_id] = visitState(r.p, reviewTypeDef(id), by[id]); });
+    Object.keys(by).forEach(function(id){ if (out[id] && out[id].n) out[id].n[r.p.record_id] = doubt ? VISIT_DOUBT : visitState(r.p, reviewTypeDef(id), by[id]); });
   });
   Object.keys(out).forEach(function(id){
     if (out[id].n && Object.keys(out[id].n).length > CONFIG.ACTION_CENTER.CHANGES_MAX_RECORDS) out[id] = {why: "it is too long to compare"};
   });
   return out;
+}
+function visitRulesOf(view, sources){
+  var rules = intelRulesFor(view.track).concat(view.issuanceSubs ? intelRulesFor("iss") : []);
+  return VISIT_RULES + "." + shortCode(rules.map(function(r){ return r.id + ":" + (r.version || 1); }).join() + "|" + sources.map(function(id){
+    var c = REPORT_SOURCES[id].contract || {}, b = c.bounds || {};
+    return [id, c.schema || "", c.scope || "", b.window || "", b.limit || ""].join(":"); }).join());
 }
 function visitOlder(before, now){
   var then = before.at.split(",");
@@ -23482,9 +23712,23 @@ function visitApart(before, now){
   if (!before) return "";
   // Another window of this computer may have taken in, or marked, a later load.
   if (visitOlder(before, now)) return "this window has older data; choose Refresh Data";
+  if (before.rules !== now.rules) return "the dashboard now reads it another way";
   if (before.via !== now.via) return "its data came from another source than before";
-  var was = Object.keys(before.n).length, is = Object.keys(now.n).length;
-  if (was >= 20 && is < was / 2) return "it is much shorter than before";
+  if (before.odd) return "the load before was very different";
+  return visitPopulation(before, now);
+}
+// Every report said it is whole, and still the list is not believable as the
+// same work moved on: nothing left of a list, half of a long one gone or a
+// long one doubled, or most of a long one replaced within days. That may be
+// right, so it is said and the person decides (Count These Lists From Now);
+// it is never read as work that was finished or arrived.
+function visitPopulation(before, now){
+  var ids = Object.keys(before.n), was = ids.length, is = Object.keys(now.n).length;
+  if (!is && was >= CONFIG.ACTION_CENTER.CHANGES_EMPTY) return "it is empty now and had " + was + " records";
+  if (was >= 20 && is * 2 <= was) return "it is much shorter than before";
+  if (is >= 40 && is > was * 2) return "it is much longer than before";
+  if (was >= 20 && Date.parse(now.at.split(",")[0]) - Date.parse(before.seen || "") < CONFIG.ACTION_CENTER.CHANGES_REPLACED_DAYS * 864e5 &&
+      ids.filter(function(id){ return now.n[id] !== undefined; }).length * 2 < was) return "most of its records are others than before";
   return "";
 }
 
@@ -23505,6 +23749,7 @@ function visitClean(value, now){
       var ids = Object.keys(c.n);
       if (ids.length > CONFIG.ACTION_CENTER.CHANGES_MAX_RECORDS || ids.some(function(id){ return typeof c.n[id] !== "string" || c.n[id].length > 600; })) return;
       out[part][v.id] = {at: c.at, via: c.via, rules: c.rules, seen: c.seen, n: Object.assign(Object.create(null), c.n)};
+      if (c.odd === true) out[part][v.id].odd = true;
     });
   });
   return out;
@@ -23512,39 +23757,96 @@ function visitClean(value, now){
 function visitRead(now){
   var raw = null;
   try { raw = localStorage.getItem(VISIT_KEY); } catch (e) { return VISIT.data || visitEmpty(); }
-  if (!VISIT.saved && VISIT.data) return VISIT.data;          // this page's own, which could not be kept
+  // This page's own, which could not be kept, until another window keeps some:
+  // those are the ones to go on from, and what was marked here shows again.
+  if (!VISIT.saved && VISIT.data) {
+    if (raw === VISIT.raw) return VISIT.data;
+    VISIT.saved = true;
+    if (VISIT.unkept) VISIT.notes.refused = "Another window saved its marks. The ones made here could not be saved, so those records show again.";
+  }
   if (VISIT.data && raw === VISIT.raw) return VISIT.data;     // another tab may have marked it since
   var value = null;
   try { value = JSON.parse(raw || "null"); } catch (e) {}
   VISIT.raw = raw;
   VISIT.data = visitClean(value, now);
-  // Said on the page: the changes before that are gone.
-  if (value && value.ack && typeof value.ack === "object" && Object.keys(value.ack).some(function(id){
-    return value.ack[id] && now.getTime() - Date.parse(value.ack[id].seen) > CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS * 864e5; })) VISIT.expired = true;
+  // Said on the page: the changes before that are gone, and why.
+  if (raw) visitLost(value, VISIT.data, now);
   return VISIT.data;
 }
+function visitLost(value, clean, now){
+  var ack = value && typeof value === "object" && value.v === VISIT_VERSION && value.ack && typeof value.ack === "object" ? value.ack : null;
+  if (!ack) { VISIT.notes.damaged = "The last check could not be read, so every list starts again."; return; }
+  Object.keys(ack).forEach(function(id){
+    if (clean.ack[id] || !visitViews().some(function(v){ return v.id === id; })) return;
+    if (now.getTime() - Date.parse((ack[id] || {}).seen) > CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS * 864e5)
+      VISIT.notes.expired = "The last check was more than " + CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS + " days ago, so it starts again.";
+    else VISIT.notes.damaged = "Part of the last check could not be read, so those lists start again.";
+  });
+}
+// Without room for all three copies, the load before this one is given up first.
 function visitWrite(data){
   VISIT.data = data;
-  try {
-    var raw = JSON.stringify(data);
-    localStorage.setItem(VISIT_KEY, raw);
-    VISIT.raw = raw; VISIT.saved = true;
-  } catch (e) { VISIT.saved = false; }
+  VISIT.saved = [data, Object.assign({}, data, {prev: {}})].some(function(d){
+    try {
+      var raw = JSON.stringify(d);
+      localStorage.setItem(VISIT_KEY, raw);
+      VISIT.raw = raw; VISIT.data = d;
+      return true;
+    } catch (e) { return false; }
+  });
+  if (VISIT.saved) VISIT.unkept = false;           // whatever was marked is in the copy just kept
+}
+// Reads, changes and writes the copies with no other window of this computer
+// in between (Web Locks). Every change starts from what is kept at that
+// moment, never from what this window read earlier. Without the lock (an old
+// browser) it runs at once; the checks in visitMark and visitUndo still hold.
+function visitLocked(work, done){
+  var locks = typeof navigator !== "undefined" && navigator.locks;
+  if (!locks || !locks.request) { work(); if (done) done(); return; }
+  var ran = false;
+  function run(){ if (!ran) { ran = true; work(); } }
+  locks.request(VISIT_KEY, function(){ run(); }).catch(function(){ run(); }).then(function(){ if (done) done(); });
+}
+function visitLearned(was, is){
+  if (is === undefined || is === VISIT_DOUBT || was === is) return was;
+  if (was === VISIT_DOUBT) return is;
+  var a = was.split("~"), b = is.split("~");
+  if (a[2].split(",").indexOf("?") < 0 || b[2].split(",").indexOf("?") >= 0) return was;
+  a[2] = b[2];
+  return a.join("~");
 }
 // Takes this load in. Pure: returns new copies, and whether anything moved.
 function visitTake(data, now, when){
-  var out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: Object.assign({}, data.prev), cur: Object.assign({}, data.cur)}, moved = false;
+  var out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: Object.assign({}, data.prev), cur: Object.assign({}, data.cur)}, moved = false, again = [];
   Object.keys(now).forEach(function(id){
     var c = now[id];
     if (!c.n) return;
     var copy = visitCopy(c, when);
     // Other rules: nothing before can be compared, so the list starts again.
-    ["ack", "prev", "cur"].forEach(function(part){ if (out[part][id] && out[part][id].rules !== c.rules) { delete out[part][id]; moved = true; } });
+    // An older window (before an update) never clears what a newer one keeps.
+    ["ack", "prev", "cur"].forEach(function(part){
+      if (!out[part][id] || out[part][id].rules === c.rules || visitOlder(out[part][id], c)) return;
+      if (part === "ack") again.push(id);
+      delete out[part][id]; moved = true;
+    });
     if (!out.ack[id]) { out.ack[id] = copy; moved = true; }
-    if (!out.cur[id]) { out.cur[id] = copy; moved = true; }
-    else if (out.cur[id].at !== c.at && !visitApart(out.cur[id], c)) { out.prev[id] = out.cur[id]; out.cur[id] = copy; moved = true; }
+    // What was not known then (which record, who has it) counts from the first
+    // load that says it.
+    var known = visitOlder(out.ack[id], c) ? [] : Object.keys(out.ack[id].n).filter(function(r){ return visitLearned(out.ack[id].n[r], c.n[r]) !== out.ack[id].n[r]; });
+    if (known.length) {
+      out.ack[id] = Object.assign({}, out.ack[id], {n: Object.assign(Object.create(null), out.ack[id].n)});
+      known.forEach(function(r){ out.ack[id].n[r] = visitLearned(out.ack[id].n[r], c.n[r]); });
+      moved = true;
+    }
+    // A sudden change of the list is withheld when it is compared; the load
+    // before moves on all the same, or it would stay behind for good. Such a
+    // load is `odd`: the next one is not compared with it either.
+    var last = out.cur[id], sudden = last ? visitPopulation(last, c) : "", why = last ? visitApart(Object.assign({}, last, {odd: false}), c) : "";
+    if (sudden) copy = Object.assign({}, copy, {odd: true});
+    if (!last) { out.cur[id] = copy; moved = true; }
+    else if (last.at !== c.at && (!why || why === sudden)) { out.prev[id] = out.cur[id]; out.cur[id] = copy; moved = true; }
   });
-  return {data: out, moved: moved};
+  return {data: out, moved: moved, again: again};
 }
 
 // --- The changes (pure) -----------------------------------------------------
@@ -23599,8 +23901,19 @@ function visitListed(id, viewId){
 function actionChangesNow(snap){
   var now = new Date(), taken = VISIT.taken;
   if (!taken || taken.snap !== snap) {
-    var is = visitNow(snap.records, snap.ctx), step = visitTake(visitRead(now), is, now);
-    if (step.moved) { visitWrite(step.data); VISIT.undo = null; }
+    if (taken) VISIT.notes = {};                       // said while that load was on the page
+    var is = visitNow(snap.records, snap.ctx), before = visitRead(now), step = visitTake(before, is, now);
+    if (step.again.length) VISIT.notes.again = "Started again after an update of the dashboard: " + step.again.map(function(id){ return searchAllViewName(reviewTypeDef(id)); }).join(", ") + ".";
+    if (step.moved) {
+      // The lists of a first load arrive one by one, and none has a load before it.
+      VISIT.first = (VISIT.first || !Object.keys(before.ack).length) && !Object.keys(step.data.prev).length;
+      VISIT.undo = null;
+      VISIT.data = step.data;                          // drawn now; kept when no other window writes
+      visitLocked(function(){
+        var again = visitTake(visitRead(new Date()), is, now);
+        if (again.moved || VISIT.data === step.data) visitWrite(again.data);
+      });
+    }
     taken = VISIT.taken = {snap: snap, now: is, result: {}};
   }
   var data = visitRead(now), part = ACT.f.since === "prev" ? "prev" : "ack", was = taken.result[part];
@@ -23613,7 +23926,7 @@ function actionChangesNow(snap){
 // left my name shows as assigned to others.
 function actionChangeRows(changes, x, records){
   var words = searchWords(collapse(x.q)), departments = x.scope === "department" ? actionDepartments(records, x.me) : {};
-  var who = x.scope === "mine" ? x.me : x.scope === "all" && x.staff !== UNASSIGNED_STAFF ? x.staff : "";
+  var who = x.scope === "mine" ? x.me : x.scope === "all" && x.staff !== UNASSIGNED_STAFF && x.staff !== UNREPORTED_STAFF ? x.staff : "";
   var kinds = {}, rows = [], total = 0;
   changes.rows.forEach(function(c){
     if (x.scope === "mine" && !x.me) return;
@@ -23633,8 +23946,10 @@ function actionChangeRows(changes, x, records){
     if (x.priority && (!mine.length || String(priority) !== String(x.priority))) return;
     if (words.length && !textHasWords(collapse(c.id + " " + (p && p.address || "")), words)) return;
     total++;
-    kinds[c.kind] = (kinds[c.kind] || 0) + 1;
-    if (x.kind && c.kind !== x.kind) return;
+    // Under each kind of change it had, once (R6); the row stays one.
+    var had = {};
+    c.changes.forEach(function(o){ if (!had[o.kind]) { had[o.kind] = true; kinds[o.kind] = (kinds[o.kind] || 0) + 1; } });
+    if (x.kind && !had[x.kind]) return;
     var main = mine.filter(function(f){ return f.destination === c.view.id; })[0] || mine[0] || null;
     rows.push({p: p, id: c.id, main: main, others: [], priority: priority, days: main ? main.days : null, late: false, change: c});
   });
@@ -23643,22 +23958,35 @@ function actionChangeRows(changes, x, records){
 }
 
 // Marks what is shown as seen; every compared list, when no choice narrows it,
-// so those lists then count from now. A list that could not be compared keeps
-// its copy: its changes are not on the page. `Undo` puts the copy of before back.
+// so those lists then count from now. It starts from the copies kept at this
+// moment. A list that cannot be compared keeps its copy, and one another
+// window has read or marked later is refused, record by record or whole (R4).
+var VISIT_REFUSED = "This list has changed in another window. Choose Refresh Data before marking these records as seen.";
 function visitMark(rows, whole, when){
-  var data = visitRead(when), out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: data.prev, cur: data.cur}, now = VISIT.taken.now;
-  VISIT.undo = data.ack;
-  if (whole) Object.keys(now).forEach(function(id){
-    if (now[id].n && !visitApart(out.ack[id], now[id])) out.ack[id] = visitCopy(now[id], when);
-  });
-  else rows.forEach(function(r){
-    r.change.views.forEach(function(id){
-      if (!out.ack[id] || !now[id] || !now[id].n) return;
-      if (out.ack[id] === data.ack[id]) out.ack[id] = Object.assign({}, data.ack[id], {at: now[id].at, n: Object.assign(Object.create(null), data.ack[id].n)});
-      if (now[id].n[r.id] === undefined) delete out.ack[id].n[r.id]; else out.ack[id].n[r.id] = now[id].n[r.id];
+  var data = visitRead(when), out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: data.prev, cur: data.cur}, now = VISIT.taken.now, undo = {}, refused = false;
+  function open(id){
+    if (!out.ack[id] || !now[id] || !now[id].n) return false;
+    if (visitOlder(out.ack[id], now[id])) { refused = true; return false; }
+    return out.ack[id].rules === now[id].rules;
+  }
+  function mark(id, ids, seen){
+    var was = data.ack[id], n = Object.assign(Object.create(null), out.ack[id].n), u = undo[id] = undo[id] || {seen: [was.seen, seen || was.seen], n: Object.create(null)};
+    ids.forEach(function(r){
+      if (n[r] === now[id].n[r] || now[id].n[r] === VISIT_DOUBT && n[r] !== undefined) return;
+      u.n[r] = [n[r], now[id].n[r]];
+      if (now[id].n[r] === undefined) delete n[r]; else n[r] = now[id].n[r];
     });
+    out.ack[id] = {at: now[id].at, via: was.via, rules: was.rules, seen: seen || was.seen, n: n};
+  }
+  if (whole) Object.keys(now).forEach(function(id){
+    if (open(id) && !visitApart(out.ack[id], now[id])) mark(id, Object.keys(Object.assign({}, out.ack[id].n, now[id].n)), when.toISOString());
   });
+  else rows.forEach(function(r){ r.change.views.forEach(function(id){ if (open(id)) mark(id, [r.id]); }); });
+  VISIT.notes.refused = refused ? VISIT_REFUSED : "";
+  if (!Object.keys(undo).length) return;
+  VISIT.undo = undo;
   visitWrite(out);
+  VISIT.unkept = !VISIT.saved;                     // marks only this page has
 }
 function visitCopy(c, when){ return {at: c.at, via: c.via, rules: c.rules, seen: when.toISOString(), n: c.n}; }
 // The lists that have current data and still cannot be compared (another source,
@@ -23672,11 +24000,25 @@ function visitRestart(when){
   VISIT.undo = null;
   visitWrite(out);
 }
-function visitUndo(){
-  if (!VISIT.undo) return;
-  var data = visitRead(new Date());
-  visitWrite({v: VISIT_VERSION, ack: VISIT.undo, prev: data.prev, cur: data.cur});
+// Takes back this window's own last marking, and only the records it marked
+// that nobody has marked again since: another window's marks stay (R4).
+function visitUndo(when){
+  var undo = VISIT.undo, data = visitRead(when || new Date()), kept = 0;
   VISIT.undo = null;
+  if (!undo) return;
+  var out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: data.prev, cur: data.cur};
+  Object.keys(undo).forEach(function(id){
+    var u = undo[id], c = out.ack[id];
+    if (!c) return;
+    var n = Object.assign(Object.create(null), c.n);
+    Object.keys(u.n).forEach(function(r){
+      if (n[r] !== u.n[r][1]) { kept++; return; }
+      if (u.n[r][0] === undefined) delete n[r]; else n[r] = u.n[r][0];
+    });
+    out.ack[id] = Object.assign({}, c, {seen: c.seen === u.seen[1] ? u.seen[0] : c.seen, n: n});
+  });
+  VISIT.notes.refused = kept ? fmtCount(kept) + (kept === 1 ? " record was" : " records were") + " marked again in another window and stay as seen." : "";
+  visitWrite(out);
 }
 
 // --- Drawing ----------------------------------------------------------------
@@ -23688,34 +24030,37 @@ function changeSince(data, part){
   var all = Object.keys(data[part]).map(function(id){ return data[part][id].seen; }).sort();
   return all.length ? visitTime(all[0]) : "";
 }
-function actionChangeBarHtml(changes, result, x){
+function visitNotes(){ return Object.keys(VISIT.notes).map(function(k){ return VISIT.notes[k]; }).filter(Boolean); }
+function actionChangeBarHtml(changes, result, x, alike){
   var data = visitRead(new Date()), ack = changeSince(data, "ack"), prev = changeSince(data, "prev");
   var apart = changes.apart.map(function(a){ return searchAllViewName(a.view) + " (" + a.why + ")"; });
   return '<label class="fb-field">Compared With <select id="actSince">' +
       '<option value="ack"' + (x.since !== "prev" ? " selected" : "") + '>My Last Check' + (ack ? ", " + esc(ack) : "") + '</option>' +
       '<option value="prev"' + (x.since === "prev" ? " selected" : "") + (prev ? "" : " disabled") + '>The Load Before' + (prev ? ", " + esc(prev) : "") + '</option></select></label>' +
-    (x.since === "prev" ? '' : result.rows.length ? '<button type="button" class="fb-btn" id="actSeen">Mark ' + (result.rows.length === 1 ? "1 Record" : fmtCount(result.rows.length) + " Records") + ' As Seen</button>' : '') +
+    (x.since === "prev" ? '' : result.rows.length ? '<button type="button" class="fb-btn" id="actSeen">Mark ' + (result.rows.length === 1 ? "1 Record" : "All " + fmtCount(result.rows.length) + " Matching Records") + ' As Seen</button>' : '') +
     (VISIT.undo && x.since !== "prev" ? '<button type="button" class="fb-link" id="actUnseen">Undo</button>' : '') +
     '<span class="act-asof">' + (apart.length ? 'Not compared: ' + esc(apart.join(", ")) + '. ' : '') + 'Issued Permits is not compared.' +
-      (VISIT.expired ? ' The last check was more than ' + CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS + ' days ago, so it starts again.' : '') +
-      (VISIT.saved ? '' : ' This browser could not keep the comparison: it lasts until the page closes.') + '</span>' +
+      (alike && alike.length ? ' Not told apart: ' + esc(alike.join("; ")) + '.' : '') +
+      (VISIT.saved ? '' : ' Changes can be reviewed now, but this browser could not save the comparison: it lasts until the page closes.') + '</span>' +
+    visitNotes().map(function(t){ return '<strong class="act-visit-note" role="status">' + esc(t) + '</strong>'; }).join("") +
     (VISIT.taken && visitRestarts(data, VISIT.taken.now).length ? '<button type="button" class="fb-link" id="actRestart">Count These Lists From Now</button>' : '');
 }
 function actionChangeKindsHtml(result, x){
   var kinds = CHANGE_KINDS.filter(function(k){ return result.kinds[k.id] || x.kind === k.id; });
   if (kinds.length < 2 && !x.kind) return "";
-  return '<span class="fb-lab">Show</span>' + kinds.map(function(k){
+  return ACTION_SHOW + kinds.map(function(k){
     return '<button type="button" class="subchip act-chip" data-act-kind="' + k.id + '" aria-pressed="' + (x.kind === k.id) + '">' +
       '<span class="subchip-n">' + fmtCount(result.kinds[k.id] || 0) + '</span> <span class="subchip-l">' + esc(k.label) + '</span></button>';
   }).join("");
 }
 // --- The daily briefing (PI10) ----------------------------------------------
 // One line on top of the section: the few numbers worth a look now, for the
-// work chosen above it (My Work, or everyone's). Each number is counted by
+// work chosen above it (Assigned To Me, or everyone's). Each number is counted by
 // the list it opens. What is zero is not said. Hidden for a day, or a number
 // at a time, on this computer.
 var BRIEF_ITEMS = [
   {id: "late",     label: "near or past a limit",        choose: {group: "attention", kind: "deadline"}},
+  {id: "waitlate", label: "waiting, near or past a limit", choose: {group: "waiting", kind: "deadline"}},
   {id: "ready",    label: "ready to advance",            choose: {group: "ready", kind: ""}},
   {id: "verify",   label: "to check in Accela",          choose: {group: "attention", kind: "verify"}},
   {id: "nowready", label: "became ready",                choose: {group: "changed", kind: "ready"}},
@@ -23727,12 +24072,14 @@ var BRIEF_ITEMS = [
 ];
 function briefCounts(result, changed){
   return BRIEF_ITEMS.map(function(b){
-    var n = b.choose.group === "changed" ? (b.choose.kind ? changed.kinds[b.choose.kind] : changed.total) : b.choose.kind ? result.kinds[b.choose.kind] : result.groups[b.choose.group];
+    var n = b.choose.group === "changed" ? (b.choose.kind ? changed.kinds[b.choose.kind] : changed.total) : b.choose.kind ? (result.inGroup[b.choose.group] || {})[b.choose.kind] : result.groups[b.choose.group];
     return {item: b, n: n || 0};
   });
 }
 // apart: how many lists could not be compared; "no change" never covers those.
-function briefHtml(counts, x, prefs, since, today, apart){
+// "Nothing is late" is said only when every list was here to look at (R3).
+// first: nothing was kept before this load, so nothing is compared yet.
+function briefHtml(counts, x, prefs, since, today, apart, coverage, first){
   if (prefs.briefOff === today) return "";
   if (x.scope !== "all" && !x.me) return "";                   // the list asks for the name
   var shown = counts.filter(function(c){ return c.n && prefs.briefSkip.indexOf(c.item.id) < 0; });
@@ -23743,9 +24090,9 @@ function briefHtml(counts, x, prefs, since, today, apart){
   }
   // "Nothing" and "no change" only when that is so, not when a number is not chosen.
   function none(changed){ return counts.every(function(c){ return !c.n || (c.item.choose.group === "changed") !== changed; }); }
-  var now = part(false) || (none(false) ? '<span>Nothing is late, ready or to check.</span>' : ''), later = part(true) || (none(true) ? '<span>no change' + (apart ? ' in the lists compared' : '') + '</span>' : '');
-  return '<h3 class="act-brief-t">Daily Briefing</h3>' + now +
-    (since && later ? '<span class="act-brief-s">Since ' + esc(since) + ':</span>' + later : '') +
+  var now = part(false) || (none(false) ? '<span>' + (coverage.loading ? 'Still loading.' : !coverage.whole || x.scope !== "all" && !coverage.staffKnown ? 'Nothing found in the lists available now.' : 'Nothing is late, ready or to check' + (coverage.onRequest ? ' in the lists loaded.' : '.')) + '</span>' : ''), later = part(true) || (none(true) ? '<span>no change' + (apart ? ' in the lists compared' : '') + '</span>' : '');
+  return '<h3 class="act-brief-t">Daily Briefing' + {mine: ", Assigned To Me", department: ", My Department", all: x.staff ? "" : ", All Work"}[x.scope] + '</h3>' + now +
+    (first ? '<span>No comparison is available yet.</span>' : since && later ? '<span class="act-brief-s">' + (x.since === "prev" ? 'Since the load before:' : 'Since my last check:') + '</span>' + later : '') +
     (apart ? '<button type="button" class="fb-link act-brief-n act-brief-apart" data-act-brief="changes">' + (apart === 1 ? "1 list" : fmtCount(apart) + " lists") + ' not compared</button>' : '') +
     '<details class="act-brief-c"><summary>Choose</summary><div class="act-brief-m">' + BRIEF_ITEMS.map(function(b){
       return '<label class="arr-check"><input type="checkbox" data-act-brief-item="' + b.id + '"' + (prefs.briefSkip.indexOf(b.id) < 0 ? " checked" : "") + '> ' + esc(b.label.charAt(0).toUpperCase() + b.label.slice(1)) + '</label>';
@@ -23803,7 +24150,7 @@ function collectMetrics(activeTrack){
     var owner = stageOwner(primary.cat, primary.sub, activeTrack);
     m[owner === "other" ? "other" : owner]++;
     var ours = tasks.filter(function(t){ return stageOwner(t.cat, t.sub, activeTrack) === "ours"; });
-    if (ours.some(function(t){ return !t.rev; })) m.unassigned++;
+    if (ours.some(function(t){ return taskOwner(t).state === "unassigned"; })) m.unassigned++;
     if (ours.some(function(t){ return taskColour(t) === "red"; })) m.oursRed++;
     else if (ours.some(function(t){ return taskColour(t) === "yellow"; })) m.oursYellow++;
     if (owner === "done") {
@@ -23814,7 +24161,7 @@ function collectMetrics(activeTrack){
     tasks.forEach(function(t){
       // A task with no current reviewer is counted under UNASSIGNED_KEY
       // (6.31): the pile a supervisor hands out, listed like anyone's work.
-      var who = t.rev || UNASSIGNED_KEY;
+      var who = taskOwner(t).name || UNASSIGNED_KEY;
       if (!m.byReviewer[who]) m.byReviewer[who] = {
         ours: 0, applicant: 0, pickup: 0, done: 0, red: 0,
         items: {ours: [], applicant: [], pickup: [], done: [], red: []} };

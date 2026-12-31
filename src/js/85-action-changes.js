@@ -18,8 +18,14 @@
 
 var VISIT_KEY = "permit-dash-visit";
 var VISIT_VERSION = 1;
-var VISIT_RULES = 1;             // raise when a rule's meaning changes: the lists then start again
-var VISIT = {raw: null, data: null, saved: true, undo: null, taken: null, expired: false};
+// Raise VISIT_RULES when what is kept, or how it is compared, changes: every
+// list then starts again. When only one rule's meaning changes, raise that
+// rule's `version` instead: only the lists that use it start again. A source
+// whose contract changes (columns, window) does so by itself (visitRulesOf).
+var VISIT_RULES = 2;
+// notes: what to say once about the copies themselves (visitNotes). first: this
+// is the first load ever kept, so there is nothing to compare it with.
+var VISIT = {raw: null, data: null, saved: true, undo: null, taken: null, notes: {}, first: false};
 
 // The changes, most useful first: a record is counted under its first.
 var CHANGE_KINDS = [
@@ -30,6 +36,7 @@ var CHANGE_KINDS = [
   {id: "agency",   label: "Agency Review Complete"},
   {id: "assigned", label: "Assigned"},
   {id: "left",     label: "Assigned To Others"},
+  {id: "nobody",   label: "No Longer Assigned"},
   {id: "held",     label: "Newly Held"},
   {id: "status",   label: "Status Changed"},
   {id: "new",      label: "New In A List"},
@@ -55,6 +62,15 @@ function sameStaff(a, b){
   var x = a.split("."), y = b.split(".");
   return x[0].split("").some(function(c){ return y[0].indexOf(c) >= 0; }) && (x[1] === y[1] || !x[1] || !y[1]);
 }
+// Names on the page that share one code: a change from one to the other cannot
+// be seen, so the Changed card says so (R8). Nothing more of a name is kept.
+function staffAlike(records){
+  var by = {}, out = [];
+  records.forEach(function(r){ r.findings.forEach(function(f){ if (f.owner === "assigned" && f.staff) by[f.staff] = staffCode(f.staff); }); });
+  var names = Object.keys(by).sort();
+  names.forEach(function(a, i){ names.slice(i + 1).forEach(function(b){ if (by[a] && by[b] && sameStaff(by[a], by[b])) out.push(a + " and " + b); }); });
+  return out;
+}
 function hasStaff(codes, code){ return !!code && codes.some(function(c){ return sameStaff(c, code); }); }
 
 // --- What a list says of a record (pure) ------------------------------------
@@ -67,12 +83,17 @@ function visitMoney(p, view){
   var n = issuanceNumber(view.track === "itk" ? p.itk_item && p.itk_item.balance : currentIssuanceBalance(p));
   return n === null ? "" : n > 0 && !underOneCent(n) ? "d" : "z";
 }
+var VISIT_DOUBT = "?";           // in the list, and nothing can be said of it
 function visitState(p, view, findings){
   var rules = [], words = [], staff = [], tasks = {};
   findings.filter(visitRule).forEach(function(f){
     var id = f.ruleId.slice(3);
     if (rules.indexOf(id) < 0) rules.push(id);
-    if (staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
+    // "-": the report of assignments has it, and names nobody.
+    // "?": who has it was not reported, so a name later is no assignment.
+    var mark = f.owner === "unassigned" ? "-" : ["unknown", "conflict", "stale"].indexOf(f.owner) >= 0 ? "?" : "";
+    if (mark && staff.indexOf(mark) < 0) staff.push(mark);
+    if (f.owner === "assigned" && staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
     if (!tasks[f.task.id]) { tasks[f.task.id] = true; words.push((f.task.track === "iss" && view.track !== "iss" ? "^" : "") + [f.task.cat || "", f.task.sub || ""].filter(Boolean).join(" / ")); }
   });
   return [rules.join(","), words.sort().join(";"), staff.sort().join(","), view.track === "lu" ? String(landReadinessFor(p).completed) : "", visitMoney(p, view)].join("~");
@@ -101,6 +122,8 @@ function visitPaid(a, b){ return a.money === "d" && b.money === "z"; }
 function visitDiff(before, after, findings, view){
   var a = visitParts(before), b = visitParts(after), out = [], from = visitGroup(a), to = visitGroup(b);
   function say(kind, text){ out.push({kind: kind, text: text}); return out[out.length - 1]; }
+  // What could not be judged before, or cannot be now, did not happen since (R5).
+  if (from === "unchecked" || to === "unchecked" || before === VISIT_DOUBT || after === VISIT_DOUBT) return out;
   if (to === "ready" && from !== "ready") say("ready", "Now ready");
   // Only when the City has its own next step: something to check is no way forward.
   else if (from === "waiting" && visitKind(b) === "staff") say("again", "Can move again");
@@ -108,7 +131,9 @@ function visitDiff(before, after, findings, view){
   if (visitApproved(b.words) && !visitApproved(a.words) && !visitAtIssuance(a.words) && findings.some(function(f){ return ["plan", "zon", "hist"].indexOf(reviewTypeDef(f.destination).track) >= 0; })) say("approved", searchAllViewName(view) + " review approved");
   if (visitPaid(a, b)) say("paid", view.track === "cof" ? "Certificate fee paid" : "Balance no longer due");
   if (a.done !== null && b.done !== null && b.done > a.done) say("agency", (b.done - a.done) + (b.done - a.done === 1 ? " more agency review" : " more agency reviews") + " complete");
-  var added = b.staff.filter(function(s){ return !hasStaff(a.staff, s); });
+  var added = a.staff.indexOf("?") >= 0 ? [] : b.staff.filter(function(s){ return s !== "-" && s !== "?" && !hasStaff(a.staff, s); });
+  // Confirmed: the task is still reported, and now names nobody.
+  if (b.staff.join() === "-" && a.staff.length && a.staff.indexOf("-") < 0 && a.staff.indexOf("?") < 0) say("nobody", "No longer assigned to anyone");
   if (added.length) {
     var names = [];
     findings.forEach(function(f){ if (f.staff && added.indexOf(staffCode(f.staff)) >= 0 && names.indexOf(f.staff) < 0) names.push(f.staff); });
@@ -131,12 +156,13 @@ function visitWords(words){ return words.split(";").map(function(w){ var f = w.r
 function visitViews(){
   return REVIEW_TYPES.filter(function(v){ return intelRulesFor(v.track).length && CONFIG.ACTION_CENTER.ON_REQUEST.indexOf(v.report || "main") < 0; });
 }
+function staffFromTasks(view){ var def = REVIEW_TRACKS[view.track]; return !def.taskList && !!def.tasks; }
 function visitSources(view){
   var out = [view.report || "main"];
   intelRulesFor(view.track).forEach(function(r){ r.sources.forEach(function(s){ if (out.indexOf(s) < 0) out.push(s); }); });
   if (view.issuanceSubs && out.indexOf("issuance") < 0) out.push("issuance");
   // Who a review is assigned to comes from the task list.
-  if (viewSourceIds(view).indexOf("tasks") >= 0 && out.indexOf("tasks") < 0) out.push("tasks");
+  if (staffFromTasks(view) && out.indexOf("tasks") < 0) out.push("tasks");
   return out;
 }
 // This load of every list: {view id: {at, via, rules, n: {record: state}}}, or
@@ -149,19 +175,24 @@ function visitNow(records, ctx){
     if (v.track === "lu" && !landSourceCurrent(ctx.reports.landuse, ctx.now)) bad = true;
     out[v.id] = bad ? {why: "its data is not current"} : {
       at: ids.map(function(id){ return new Date(ctx.reports[id].at).toISOString(); }).join(","),
-      via: ids.map(function(id){ return [ctx.reports[id].via || "", ctx.reports[id].source || ""].join("/"); }).join(","),
-      rules: VISIT_RULES + "." + shortCode(intelRulesFor(v.track).map(function(r){ return r.id; }).join()), n: {}};
+      via: ids.map(function(id){ var m = ctx.reports[id]; return [m.via || "", m.source || "", m.freshness || ""].join("/"); }).join(","),
+      rules: visitRulesOf(v, ids), n: {}};
   });
   records.forEach(function(r){
-    if (identityConflict(r.p)) return;           // which record it is, is not known
-    var by = {};
+    var by = {}, doubt = identityConflict(r.p);   // listed, but which record it is, is not known
     r.findings.forEach(function(f){ (by[f.destination] = by[f.destination] || []).push(f); });
-    Object.keys(by).forEach(function(id){ if (out[id] && out[id].n) out[id].n[r.p.record_id] = visitState(r.p, reviewTypeDef(id), by[id]); });
+    Object.keys(by).forEach(function(id){ if (out[id] && out[id].n) out[id].n[r.p.record_id] = doubt ? VISIT_DOUBT : visitState(r.p, reviewTypeDef(id), by[id]); });
   });
   Object.keys(out).forEach(function(id){
     if (out[id].n && Object.keys(out[id].n).length > CONFIG.ACTION_CENTER.CHANGES_MAX_RECORDS) out[id] = {why: "it is too long to compare"};
   });
   return out;
+}
+function visitRulesOf(view, sources){
+  var rules = intelRulesFor(view.track).concat(view.issuanceSubs ? intelRulesFor("iss") : []);
+  return VISIT_RULES + "." + shortCode(rules.map(function(r){ return r.id + ":" + (r.version || 1); }).join() + "|" + sources.map(function(id){
+    var c = REPORT_SOURCES[id].contract || {}, b = c.bounds || {};
+    return [id, c.schema || "", c.scope || "", b.window || "", b.limit || ""].join(":"); }).join());
 }
 function visitOlder(before, now){
   var then = before.at.split(",");
@@ -173,9 +204,23 @@ function visitApart(before, now){
   if (!before) return "";
   // Another window of this computer may have taken in, or marked, a later load.
   if (visitOlder(before, now)) return "this window has older data; choose Refresh Data";
+  if (before.rules !== now.rules) return "the dashboard now reads it another way";
   if (before.via !== now.via) return "its data came from another source than before";
-  var was = Object.keys(before.n).length, is = Object.keys(now.n).length;
-  if (was >= 20 && is < was / 2) return "it is much shorter than before";
+  if (before.odd) return "the load before was very different";
+  return visitPopulation(before, now);
+}
+// Every report said it is whole, and still the list is not believable as the
+// same work moved on: nothing left of a list, half of a long one gone or a
+// long one doubled, or most of a long one replaced within days. That may be
+// right, so it is said and the person decides (Count These Lists From Now);
+// it is never read as work that was finished or arrived.
+function visitPopulation(before, now){
+  var ids = Object.keys(before.n), was = ids.length, is = Object.keys(now.n).length;
+  if (!is && was >= CONFIG.ACTION_CENTER.CHANGES_EMPTY) return "it is empty now and had " + was + " records";
+  if (was >= 20 && is * 2 <= was) return "it is much shorter than before";
+  if (is >= 40 && is > was * 2) return "it is much longer than before";
+  if (was >= 20 && Date.parse(now.at.split(",")[0]) - Date.parse(before.seen || "") < CONFIG.ACTION_CENTER.CHANGES_REPLACED_DAYS * 864e5 &&
+      ids.filter(function(id){ return now.n[id] !== undefined; }).length * 2 < was) return "most of its records are others than before";
   return "";
 }
 
@@ -196,6 +241,7 @@ function visitClean(value, now){
       var ids = Object.keys(c.n);
       if (ids.length > CONFIG.ACTION_CENTER.CHANGES_MAX_RECORDS || ids.some(function(id){ return typeof c.n[id] !== "string" || c.n[id].length > 600; })) return;
       out[part][v.id] = {at: c.at, via: c.via, rules: c.rules, seen: c.seen, n: Object.assign(Object.create(null), c.n)};
+      if (c.odd === true) out[part][v.id].odd = true;
     });
   });
   return out;
@@ -203,39 +249,96 @@ function visitClean(value, now){
 function visitRead(now){
   var raw = null;
   try { raw = localStorage.getItem(VISIT_KEY); } catch (e) { return VISIT.data || visitEmpty(); }
-  if (!VISIT.saved && VISIT.data) return VISIT.data;          // this page's own, which could not be kept
+  // This page's own, which could not be kept, until another window keeps some:
+  // those are the ones to go on from, and what was marked here shows again.
+  if (!VISIT.saved && VISIT.data) {
+    if (raw === VISIT.raw) return VISIT.data;
+    VISIT.saved = true;
+    if (VISIT.unkept) VISIT.notes.refused = "Another window saved its marks. The ones made here could not be saved, so those records show again.";
+  }
   if (VISIT.data && raw === VISIT.raw) return VISIT.data;     // another tab may have marked it since
   var value = null;
   try { value = JSON.parse(raw || "null"); } catch (e) {}
   VISIT.raw = raw;
   VISIT.data = visitClean(value, now);
-  // Said on the page: the changes before that are gone.
-  if (value && value.ack && typeof value.ack === "object" && Object.keys(value.ack).some(function(id){
-    return value.ack[id] && now.getTime() - Date.parse(value.ack[id].seen) > CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS * 864e5; })) VISIT.expired = true;
+  // Said on the page: the changes before that are gone, and why.
+  if (raw) visitLost(value, VISIT.data, now);
   return VISIT.data;
 }
+function visitLost(value, clean, now){
+  var ack = value && typeof value === "object" && value.v === VISIT_VERSION && value.ack && typeof value.ack === "object" ? value.ack : null;
+  if (!ack) { VISIT.notes.damaged = "The last check could not be read, so every list starts again."; return; }
+  Object.keys(ack).forEach(function(id){
+    if (clean.ack[id] || !visitViews().some(function(v){ return v.id === id; })) return;
+    if (now.getTime() - Date.parse((ack[id] || {}).seen) > CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS * 864e5)
+      VISIT.notes.expired = "The last check was more than " + CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS + " days ago, so it starts again.";
+    else VISIT.notes.damaged = "Part of the last check could not be read, so those lists start again.";
+  });
+}
+// Without room for all three copies, the load before this one is given up first.
 function visitWrite(data){
   VISIT.data = data;
-  try {
-    var raw = JSON.stringify(data);
-    localStorage.setItem(VISIT_KEY, raw);
-    VISIT.raw = raw; VISIT.saved = true;
-  } catch (e) { VISIT.saved = false; }
+  VISIT.saved = [data, Object.assign({}, data, {prev: {}})].some(function(d){
+    try {
+      var raw = JSON.stringify(d);
+      localStorage.setItem(VISIT_KEY, raw);
+      VISIT.raw = raw; VISIT.data = d;
+      return true;
+    } catch (e) { return false; }
+  });
+  if (VISIT.saved) VISIT.unkept = false;           // whatever was marked is in the copy just kept
+}
+// Reads, changes and writes the copies with no other window of this computer
+// in between (Web Locks). Every change starts from what is kept at that
+// moment, never from what this window read earlier. Without the lock (an old
+// browser) it runs at once; the checks in visitMark and visitUndo still hold.
+function visitLocked(work, done){
+  var locks = typeof navigator !== "undefined" && navigator.locks;
+  if (!locks || !locks.request) { work(); if (done) done(); return; }
+  var ran = false;
+  function run(){ if (!ran) { ran = true; work(); } }
+  locks.request(VISIT_KEY, function(){ run(); }).catch(function(){ run(); }).then(function(){ if (done) done(); });
+}
+function visitLearned(was, is){
+  if (is === undefined || is === VISIT_DOUBT || was === is) return was;
+  if (was === VISIT_DOUBT) return is;
+  var a = was.split("~"), b = is.split("~");
+  if (a[2].split(",").indexOf("?") < 0 || b[2].split(",").indexOf("?") >= 0) return was;
+  a[2] = b[2];
+  return a.join("~");
 }
 // Takes this load in. Pure: returns new copies, and whether anything moved.
 function visitTake(data, now, when){
-  var out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: Object.assign({}, data.prev), cur: Object.assign({}, data.cur)}, moved = false;
+  var out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: Object.assign({}, data.prev), cur: Object.assign({}, data.cur)}, moved = false, again = [];
   Object.keys(now).forEach(function(id){
     var c = now[id];
     if (!c.n) return;
     var copy = visitCopy(c, when);
     // Other rules: nothing before can be compared, so the list starts again.
-    ["ack", "prev", "cur"].forEach(function(part){ if (out[part][id] && out[part][id].rules !== c.rules) { delete out[part][id]; moved = true; } });
+    // An older window (before an update) never clears what a newer one keeps.
+    ["ack", "prev", "cur"].forEach(function(part){
+      if (!out[part][id] || out[part][id].rules === c.rules || visitOlder(out[part][id], c)) return;
+      if (part === "ack") again.push(id);
+      delete out[part][id]; moved = true;
+    });
     if (!out.ack[id]) { out.ack[id] = copy; moved = true; }
-    if (!out.cur[id]) { out.cur[id] = copy; moved = true; }
-    else if (out.cur[id].at !== c.at && !visitApart(out.cur[id], c)) { out.prev[id] = out.cur[id]; out.cur[id] = copy; moved = true; }
+    // What was not known then (which record, who has it) counts from the first
+    // load that says it.
+    var known = visitOlder(out.ack[id], c) ? [] : Object.keys(out.ack[id].n).filter(function(r){ return visitLearned(out.ack[id].n[r], c.n[r]) !== out.ack[id].n[r]; });
+    if (known.length) {
+      out.ack[id] = Object.assign({}, out.ack[id], {n: Object.assign(Object.create(null), out.ack[id].n)});
+      known.forEach(function(r){ out.ack[id].n[r] = visitLearned(out.ack[id].n[r], c.n[r]); });
+      moved = true;
+    }
+    // A sudden change of the list is withheld when it is compared; the load
+    // before moves on all the same, or it would stay behind for good. Such a
+    // load is `odd`: the next one is not compared with it either.
+    var last = out.cur[id], sudden = last ? visitPopulation(last, c) : "", why = last ? visitApart(Object.assign({}, last, {odd: false}), c) : "";
+    if (sudden) copy = Object.assign({}, copy, {odd: true});
+    if (!last) { out.cur[id] = copy; moved = true; }
+    else if (last.at !== c.at && (!why || why === sudden)) { out.prev[id] = out.cur[id]; out.cur[id] = copy; moved = true; }
   });
-  return {data: out, moved: moved};
+  return {data: out, moved: moved, again: again};
 }
 
 // --- The changes (pure) -----------------------------------------------------
@@ -290,8 +393,19 @@ function visitListed(id, viewId){
 function actionChangesNow(snap){
   var now = new Date(), taken = VISIT.taken;
   if (!taken || taken.snap !== snap) {
-    var is = visitNow(snap.records, snap.ctx), step = visitTake(visitRead(now), is, now);
-    if (step.moved) { visitWrite(step.data); VISIT.undo = null; }
+    if (taken) VISIT.notes = {};                       // said while that load was on the page
+    var is = visitNow(snap.records, snap.ctx), before = visitRead(now), step = visitTake(before, is, now);
+    if (step.again.length) VISIT.notes.again = "Started again after an update of the dashboard: " + step.again.map(function(id){ return searchAllViewName(reviewTypeDef(id)); }).join(", ") + ".";
+    if (step.moved) {
+      // The lists of a first load arrive one by one, and none has a load before it.
+      VISIT.first = (VISIT.first || !Object.keys(before.ack).length) && !Object.keys(step.data.prev).length;
+      VISIT.undo = null;
+      VISIT.data = step.data;                          // drawn now; kept when no other window writes
+      visitLocked(function(){
+        var again = visitTake(visitRead(new Date()), is, now);
+        if (again.moved || VISIT.data === step.data) visitWrite(again.data);
+      });
+    }
     taken = VISIT.taken = {snap: snap, now: is, result: {}};
   }
   var data = visitRead(now), part = ACT.f.since === "prev" ? "prev" : "ack", was = taken.result[part];
@@ -304,7 +418,7 @@ function actionChangesNow(snap){
 // left my name shows as assigned to others.
 function actionChangeRows(changes, x, records){
   var words = searchWords(collapse(x.q)), departments = x.scope === "department" ? actionDepartments(records, x.me) : {};
-  var who = x.scope === "mine" ? x.me : x.scope === "all" && x.staff !== UNASSIGNED_STAFF ? x.staff : "";
+  var who = x.scope === "mine" ? x.me : x.scope === "all" && x.staff !== UNASSIGNED_STAFF && x.staff !== UNREPORTED_STAFF ? x.staff : "";
   var kinds = {}, rows = [], total = 0;
   changes.rows.forEach(function(c){
     if (x.scope === "mine" && !x.me) return;
@@ -324,8 +438,10 @@ function actionChangeRows(changes, x, records){
     if (x.priority && (!mine.length || String(priority) !== String(x.priority))) return;
     if (words.length && !textHasWords(collapse(c.id + " " + (p && p.address || "")), words)) return;
     total++;
-    kinds[c.kind] = (kinds[c.kind] || 0) + 1;
-    if (x.kind && c.kind !== x.kind) return;
+    // Under each kind of change it had, once (R6); the row stays one.
+    var had = {};
+    c.changes.forEach(function(o){ if (!had[o.kind]) { had[o.kind] = true; kinds[o.kind] = (kinds[o.kind] || 0) + 1; } });
+    if (x.kind && !had[x.kind]) return;
     var main = mine.filter(function(f){ return f.destination === c.view.id; })[0] || mine[0] || null;
     rows.push({p: p, id: c.id, main: main, others: [], priority: priority, days: main ? main.days : null, late: false, change: c});
   });
@@ -334,22 +450,35 @@ function actionChangeRows(changes, x, records){
 }
 
 // Marks what is shown as seen; every compared list, when no choice narrows it,
-// so those lists then count from now. A list that could not be compared keeps
-// its copy: its changes are not on the page. `Undo` puts the copy of before back.
+// so those lists then count from now. It starts from the copies kept at this
+// moment. A list that cannot be compared keeps its copy, and one another
+// window has read or marked later is refused, record by record or whole (R4).
+var VISIT_REFUSED = "This list has changed in another window. Choose Refresh Data before marking these records as seen.";
 function visitMark(rows, whole, when){
-  var data = visitRead(when), out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: data.prev, cur: data.cur}, now = VISIT.taken.now;
-  VISIT.undo = data.ack;
-  if (whole) Object.keys(now).forEach(function(id){
-    if (now[id].n && !visitApart(out.ack[id], now[id])) out.ack[id] = visitCopy(now[id], when);
-  });
-  else rows.forEach(function(r){
-    r.change.views.forEach(function(id){
-      if (!out.ack[id] || !now[id] || !now[id].n) return;
-      if (out.ack[id] === data.ack[id]) out.ack[id] = Object.assign({}, data.ack[id], {at: now[id].at, n: Object.assign(Object.create(null), data.ack[id].n)});
-      if (now[id].n[r.id] === undefined) delete out.ack[id].n[r.id]; else out.ack[id].n[r.id] = now[id].n[r.id];
+  var data = visitRead(when), out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: data.prev, cur: data.cur}, now = VISIT.taken.now, undo = {}, refused = false;
+  function open(id){
+    if (!out.ack[id] || !now[id] || !now[id].n) return false;
+    if (visitOlder(out.ack[id], now[id])) { refused = true; return false; }
+    return out.ack[id].rules === now[id].rules;
+  }
+  function mark(id, ids, seen){
+    var was = data.ack[id], n = Object.assign(Object.create(null), out.ack[id].n), u = undo[id] = undo[id] || {seen: [was.seen, seen || was.seen], n: Object.create(null)};
+    ids.forEach(function(r){
+      if (n[r] === now[id].n[r] || now[id].n[r] === VISIT_DOUBT && n[r] !== undefined) return;
+      u.n[r] = [n[r], now[id].n[r]];
+      if (now[id].n[r] === undefined) delete n[r]; else n[r] = now[id].n[r];
     });
+    out.ack[id] = {at: now[id].at, via: was.via, rules: was.rules, seen: seen || was.seen, n: n};
+  }
+  if (whole) Object.keys(now).forEach(function(id){
+    if (open(id) && !visitApart(out.ack[id], now[id])) mark(id, Object.keys(Object.assign({}, out.ack[id].n, now[id].n)), when.toISOString());
   });
+  else rows.forEach(function(r){ r.change.views.forEach(function(id){ if (open(id)) mark(id, [r.id]); }); });
+  VISIT.notes.refused = refused ? VISIT_REFUSED : "";
+  if (!Object.keys(undo).length) return;
+  VISIT.undo = undo;
   visitWrite(out);
+  VISIT.unkept = !VISIT.saved;                     // marks only this page has
 }
 function visitCopy(c, when){ return {at: c.at, via: c.via, rules: c.rules, seen: when.toISOString(), n: c.n}; }
 // The lists that have current data and still cannot be compared (another source,
@@ -363,11 +492,25 @@ function visitRestart(when){
   VISIT.undo = null;
   visitWrite(out);
 }
-function visitUndo(){
-  if (!VISIT.undo) return;
-  var data = visitRead(new Date());
-  visitWrite({v: VISIT_VERSION, ack: VISIT.undo, prev: data.prev, cur: data.cur});
+// Takes back this window's own last marking, and only the records it marked
+// that nobody has marked again since: another window's marks stay (R4).
+function visitUndo(when){
+  var undo = VISIT.undo, data = visitRead(when || new Date()), kept = 0;
   VISIT.undo = null;
+  if (!undo) return;
+  var out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: data.prev, cur: data.cur};
+  Object.keys(undo).forEach(function(id){
+    var u = undo[id], c = out.ack[id];
+    if (!c) return;
+    var n = Object.assign(Object.create(null), c.n);
+    Object.keys(u.n).forEach(function(r){
+      if (n[r] !== u.n[r][1]) { kept++; return; }
+      if (u.n[r][0] === undefined) delete n[r]; else n[r] = u.n[r][0];
+    });
+    out.ack[id] = Object.assign({}, c, {seen: c.seen === u.seen[1] ? u.seen[0] : c.seen, n: n});
+  });
+  VISIT.notes.refused = kept ? fmtCount(kept) + (kept === 1 ? " record was" : " records were") + " marked again in another window and stay as seen." : "";
+  visitWrite(out);
 }
 
 // --- Drawing ----------------------------------------------------------------
@@ -379,34 +522,37 @@ function changeSince(data, part){
   var all = Object.keys(data[part]).map(function(id){ return data[part][id].seen; }).sort();
   return all.length ? visitTime(all[0]) : "";
 }
-function actionChangeBarHtml(changes, result, x){
+function visitNotes(){ return Object.keys(VISIT.notes).map(function(k){ return VISIT.notes[k]; }).filter(Boolean); }
+function actionChangeBarHtml(changes, result, x, alike){
   var data = visitRead(new Date()), ack = changeSince(data, "ack"), prev = changeSince(data, "prev");
   var apart = changes.apart.map(function(a){ return searchAllViewName(a.view) + " (" + a.why + ")"; });
   return '<label class="fb-field">Compared With <select id="actSince">' +
       '<option value="ack"' + (x.since !== "prev" ? " selected" : "") + '>My Last Check' + (ack ? ", " + esc(ack) : "") + '</option>' +
       '<option value="prev"' + (x.since === "prev" ? " selected" : "") + (prev ? "" : " disabled") + '>The Load Before' + (prev ? ", " + esc(prev) : "") + '</option></select></label>' +
-    (x.since === "prev" ? '' : result.rows.length ? '<button type="button" class="fb-btn" id="actSeen">Mark ' + (result.rows.length === 1 ? "1 Record" : fmtCount(result.rows.length) + " Records") + ' As Seen</button>' : '') +
+    (x.since === "prev" ? '' : result.rows.length ? '<button type="button" class="fb-btn" id="actSeen">Mark ' + (result.rows.length === 1 ? "1 Record" : "All " + fmtCount(result.rows.length) + " Matching Records") + ' As Seen</button>' : '') +
     (VISIT.undo && x.since !== "prev" ? '<button type="button" class="fb-link" id="actUnseen">Undo</button>' : '') +
     '<span class="act-asof">' + (apart.length ? 'Not compared: ' + esc(apart.join(", ")) + '. ' : '') + 'Issued Permits is not compared.' +
-      (VISIT.expired ? ' The last check was more than ' + CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS + ' days ago, so it starts again.' : '') +
-      (VISIT.saved ? '' : ' This browser could not keep the comparison: it lasts until the page closes.') + '</span>' +
+      (alike && alike.length ? ' Not told apart: ' + esc(alike.join("; ")) + '.' : '') +
+      (VISIT.saved ? '' : ' Changes can be reviewed now, but this browser could not save the comparison: it lasts until the page closes.') + '</span>' +
+    visitNotes().map(function(t){ return '<strong class="act-visit-note" role="status">' + esc(t) + '</strong>'; }).join("") +
     (VISIT.taken && visitRestarts(data, VISIT.taken.now).length ? '<button type="button" class="fb-link" id="actRestart">Count These Lists From Now</button>' : '');
 }
 function actionChangeKindsHtml(result, x){
   var kinds = CHANGE_KINDS.filter(function(k){ return result.kinds[k.id] || x.kind === k.id; });
   if (kinds.length < 2 && !x.kind) return "";
-  return '<span class="fb-lab">Show</span>' + kinds.map(function(k){
+  return ACTION_SHOW + kinds.map(function(k){
     return '<button type="button" class="subchip act-chip" data-act-kind="' + k.id + '" aria-pressed="' + (x.kind === k.id) + '">' +
       '<span class="subchip-n">' + fmtCount(result.kinds[k.id] || 0) + '</span> <span class="subchip-l">' + esc(k.label) + '</span></button>';
   }).join("");
 }
 // --- The daily briefing (PI10) ----------------------------------------------
 // One line on top of the section: the few numbers worth a look now, for the
-// work chosen above it (My Work, or everyone's). Each number is counted by
+// work chosen above it (Assigned To Me, or everyone's). Each number is counted by
 // the list it opens. What is zero is not said. Hidden for a day, or a number
 // at a time, on this computer.
 var BRIEF_ITEMS = [
   {id: "late",     label: "near or past a limit",        choose: {group: "attention", kind: "deadline"}},
+  {id: "waitlate", label: "waiting, near or past a limit", choose: {group: "waiting", kind: "deadline"}},
   {id: "ready",    label: "ready to advance",            choose: {group: "ready", kind: ""}},
   {id: "verify",   label: "to check in Accela",          choose: {group: "attention", kind: "verify"}},
   {id: "nowready", label: "became ready",                choose: {group: "changed", kind: "ready"}},
@@ -418,12 +564,14 @@ var BRIEF_ITEMS = [
 ];
 function briefCounts(result, changed){
   return BRIEF_ITEMS.map(function(b){
-    var n = b.choose.group === "changed" ? (b.choose.kind ? changed.kinds[b.choose.kind] : changed.total) : b.choose.kind ? result.kinds[b.choose.kind] : result.groups[b.choose.group];
+    var n = b.choose.group === "changed" ? (b.choose.kind ? changed.kinds[b.choose.kind] : changed.total) : b.choose.kind ? (result.inGroup[b.choose.group] || {})[b.choose.kind] : result.groups[b.choose.group];
     return {item: b, n: n || 0};
   });
 }
 // apart: how many lists could not be compared; "no change" never covers those.
-function briefHtml(counts, x, prefs, since, today, apart){
+// "Nothing is late" is said only when every list was here to look at (R3).
+// first: nothing was kept before this load, so nothing is compared yet.
+function briefHtml(counts, x, prefs, since, today, apart, coverage, first){
   if (prefs.briefOff === today) return "";
   if (x.scope !== "all" && !x.me) return "";                   // the list asks for the name
   var shown = counts.filter(function(c){ return c.n && prefs.briefSkip.indexOf(c.item.id) < 0; });
@@ -434,9 +582,9 @@ function briefHtml(counts, x, prefs, since, today, apart){
   }
   // "Nothing" and "no change" only when that is so, not when a number is not chosen.
   function none(changed){ return counts.every(function(c){ return !c.n || (c.item.choose.group === "changed") !== changed; }); }
-  var now = part(false) || (none(false) ? '<span>Nothing is late, ready or to check.</span>' : ''), later = part(true) || (none(true) ? '<span>no change' + (apart ? ' in the lists compared' : '') + '</span>' : '');
-  return '<h3 class="act-brief-t">Daily Briefing</h3>' + now +
-    (since && later ? '<span class="act-brief-s">Since ' + esc(since) + ':</span>' + later : '') +
+  var now = part(false) || (none(false) ? '<span>' + (coverage.loading ? 'Still loading.' : !coverage.whole || x.scope !== "all" && !coverage.staffKnown ? 'Nothing found in the lists available now.' : 'Nothing is late, ready or to check' + (coverage.onRequest ? ' in the lists loaded.' : '.')) + '</span>' : ''), later = part(true) || (none(true) ? '<span>no change' + (apart ? ' in the lists compared' : '') + '</span>' : '');
+  return '<h3 class="act-brief-t">Daily Briefing' + {mine: ", Assigned To Me", department: ", My Department", all: x.staff ? "" : ", All Work"}[x.scope] + '</h3>' + now +
+    (first ? '<span>No comparison is available yet.</span>' : since && later ? '<span class="act-brief-s">' + (x.since === "prev" ? 'Since the load before:' : 'Since my last check:') + '</span>' + later : '') +
     (apart ? '<button type="button" class="fb-link act-brief-n act-brief-apart" data-act-brief="changes">' + (apart === 1 ? "1 list" : fmtCount(apart) + " lists") + ' not compared</button>' : '') +
     '<details class="act-brief-c"><summary>Choose</summary><div class="act-brief-m">' + BRIEF_ITEMS.map(function(b){
       return '<label class="arr-check"><input type="checkbox" data-act-brief-item="' + b.id + '"' + (prefs.briefSkip.indexOf(b.id) < 0 ? " checked" : "") + '> ' + esc(b.label.charAt(0).toUpperCase() + b.label.slice(1)) + '</label>';

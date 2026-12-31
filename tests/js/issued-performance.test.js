@@ -156,7 +156,7 @@ test("A list track's task copy has exactly the task's own fields and values, for
   }
   // The literal itself, read from the source: no field there is missing from the copy.
   const src = fs.readFileSync(path.join(__dirname, "..", "..", "src", "js", "35-review-tasks.js"), "utf8");
-  const literal = /return \{ assignment: owner[\s\S]*?\};\n/.exec(src)[0];
+  const literal = /return \{ assignment: basis[\s\S]*?\};\n/.exec(src)[0];
   const fields = Array.from(literal.matchAll(/(?:\{|,)\s*([a-zA-Z]+):/g), m => m[1]);
   assert.ok(fields.length > 20);
   const fake = Object.fromEntries(fields.map(f => [f, "x"]));

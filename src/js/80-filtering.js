@@ -174,7 +174,7 @@ function applyFilters(opts){
   if (blocked && wait !== "loading") document.getElementById("countbar").textContent = "Queue unverified";
   else document.getElementById("countbar").innerHTML = countbarHtml(result.shown, result.inType, f.view.noun || "permits", wait);
   renderEmptyState(f, result.shown, result.inType, wait);
-  renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
+  renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType, assignmentsMissing(f));
   if (_appliedView !== f.rt)
     _rowLimit = opts && typeof opts.restoreLimit === "number" ? opts.restoreLimit : CONFIG.LIST_PAGE_ROWS || 0;
   if (!reused) capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
@@ -605,6 +605,18 @@ function certificateReadyUnavailable(f){
   return f.track === "cof" && f.cats.length === 1 && f.cats[0] === CAT_READY &&
     !STATE.certificateCurrent && STATE.reports.certificates && STATE.reports.certificates.at;
 }
+// 7.92: how many permits of the open view have a review whose assignment nobody
+// reported (Assignments failed or does not have it) or is in doubt. My Review Queue and
+// Unassigned leave them out, so an empty one must not read as "no work".
+function assignmentsMissing(f){
+  if (f.preset !== "mine" && f.preset !== "unassigned") return 0;
+  return STATE.permits.filter(function(p){
+    return inReviewType(permitMembershipRow(p), f.rt) && tasksFor(p, f.track).some(function(t){
+      var state = taskOwner(t).state;
+      return (state === "unknown" || state === "conflict") && stageOwner(t.cat, t.sub, t.track) === "ours";
+    });
+  }).length;
+}
 function emptyStateText(f, inType){
   if (certificateReadyUnavailable(f)) return "Certificate data could not be refreshed. No permits can be confirmed ready. Press Refresh Data to try again.";
   if (onlineUnavailable(f.view)) return "Online Permits needs current Active Workflow data to exclude Building Code, Zoning and Sign/Letter records. Refresh Active Workflow to verify this queue.";
@@ -619,6 +631,9 @@ function emptyStateText(f, inType){
   var missing = inType !== 0 ? null : viewListSources(f.rt).filter(function(id){ return sourceWait((STATE.reports || {})[id]); })[0];
   if (missing) return "The " + REPORT_SOURCES[missing].label + " report is missing, incomplete or out of date, so permits may be missing here. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
+  var unsaid = assignmentsMissing(f);
+  if (unsaid) return "The person assigned is not reported or not certain for " + (unsaid === 1 ? "1 permit" : unsaid + " permits") + " in this view, so work may be missing here. Choose All Permits under Queue to see " +
+    (unsaid === 1 ? "it" : "them") + ", or press Refresh Data to try again.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
   if (f.view.readyQueue && f.preset === "bpapproved" && (STATE.reports || {}).siteApprovals && STATE.reports.siteApprovals.uncheckedSites)
@@ -1056,7 +1071,7 @@ function updateHeaderDates(rt, rows){
 // Active filters: one removable chip per filter in force, so nothing hides
 // the list without saying so, even when the "Filters" area is collapsed.
 // ---------------------------------------------------------------------------
-function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType){
+function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType, unsaid){
   var out = [];
   if (term) out.push({ kind: "search", value: "",
     label: "Search: \u201c" + document.getElementById("q").value.trim() + "\u201d" });
@@ -1064,7 +1079,9 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
     var opt = document.querySelector('#queuePreset option[value="' + preset + '"]');
     var name = opt ? opt.textContent : preset;
     out.push({ kind: "queue", value: preset,
-      label: "Queue: " + name + (preset === "mine" && myReviewer ? " (" + myReviewer + ")" : "") });
+      label: "Queue: " + name + (preset === "mine" && myReviewer ? " (" + myReviewer + ")" : "") +
+        // The list can be short of these: whose they are is not known (7.92).
+        (unsaid ? ", " + unsaid + " Not Reported" : "") });
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
   needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: categoryLabel(subChipCard(s), reviewType()) + ": " + subChipLabel(s) }); });
@@ -1077,8 +1094,8 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
 
 var FILTER_INPUT_CLASS = { cat: "f-cat", needsub: "f-needsub", rev: "f-rev", hgrp: "f-hgrp" };
 
-function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups, taskType){
-  var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType);
+function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups, taskType, unsaid){
+  var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType, unsaid);
   var box = document.getElementById("activeFilters");
   box.classList.toggle("hidden", !list.length);
   document.getElementById("activeFilterChips").innerHTML = list.filter(function(f){ return f.kind !== "cat" && f.kind !== "needsub"; }).map(function(f){

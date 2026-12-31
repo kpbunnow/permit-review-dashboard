@@ -154,7 +154,8 @@ test('PI1, PI8: old, failed, downloaded or missing evidence recommends nothing b
     const D = domain({issuance: meta}), s = issuance(D);
     assert.ok(s.records.length > 50);
     for (const r of s.records) {
-      if (r.findings.some(f => f.destination === 'issue')) assert.equal(r.findings[0].ruleId, 'PI-ISS-SOURCE', JSON.stringify(meta) + r.p.record_id);
+      // No second reason beside it either: it would read as current (R2).
+      if (r.findings.some(f => f.destination === 'issue')) assert.deepEqual(plain(r.findings.filter(f => f.destination === 'issue').map(f => f.ruleId)), ['PI-ISS-SOURCE'], JSON.stringify(meta) + r.p.record_id);
       assert.ok(!r.findings.some(f => f.category === 'ready'));
     }
     const counts = D.actionRows(s.records, ALL);
@@ -232,7 +233,7 @@ test('PI4: an empty list never reads as finished while something is missing', ()
   const none = D.actionRows([], ALL);
   assert.match(D.actionListHtml(none, ALL, 10, c), /Still loading/);
   const failed = domain({intake: {at: null, ok: false, message: 'x'}});
-  assert.match(failed.actionListHtml(none, ALL, 10, failed.actionCoverage(failed.STATE.reports, NOW)), /Some lists are not included/);
+  assert.match(failed.actionListHtml(none, ALL, 10, failed.actionCoverage(failed.STATE.reports, NOW)), /Some information is missing/);
   assert.match(D.actionEmptyText(none, Object.assign({}, ALL, {scope: 'mine'}), c), /Choose your name/);
   // Nothing arrived at all.
   const down = domain();
@@ -288,7 +289,9 @@ test('PI8: each deliberate mistake is caught by the cases', () => {
     assert.notEqual(issuanceProblem(D, issuance(D)), null, name);
   }
   const old = domain({issuance: {ok: false, stale: true}}, null, 'issuanceDataCurrent = function(){ return true; };');
-  const s = issuance(old), ready = s.records.filter(r => r.findings[0].category === 'ready');
-  assert.ok(ready.length > 0 && ready.every(r => old.findingEvidence(r.findings[0], s.ctx).some(f => f.state === 'stale')),
+  assert.ok(!issuance(old).records.some(r => r.findings.some(f => f.category === 'ready')), 'the rule still asks whether its report is current');
+  const both = domain({issuance: {ok: false, stale: true}}, null, 'issuanceDataCurrent = function(){ return true; }; INTEL_RULES.forEach(function(r){ r.needs = ["issuance"]; }); intelRulesNow = function(rules, x){ return rules.filter(function(r){ return r.applies(x); }); };');
+  const s = issuance(both), ready = s.records.filter(r => r.findings[0].category === 'ready');
+  assert.ok(ready.length > 0 && ready.every(r => both.findingEvidence(r.findings[0], s.ctx).some(f => f.state === 'stale')),
     'stale data treated as current still shows in the evidence');
 });

@@ -65,6 +65,7 @@ function reviews(meta, inject) {
 }
 const CODE = {plan: 'BLD', zon: 'ZON', land: 'HIS', hld: 'HIS'};
 // The rule of a hand-written category and person, in words of its own.
+const TASK = {plan: 'Plan Review', zon: 'Zoning Review', land: 'Landmark Review', hld: 'Local Historic Review'};
 function reviewRule(e, which, waits) {
   const [cat, sub] = e[which], code = 'PI-' + CODE[which] + '-', person = (e[which + '_rev'] || [])[0];
   if (cat === 'Permit Ready To Issue') return code + 'ISSUANCE';
@@ -72,7 +73,8 @@ function reviewRule(e, which, waits) {
   if (cat === 'Other') return code + 'STATUS';
   if (cat.startsWith('Approved')) return CODE[which] === 'HIS' ? '' : waits && waits.length ? code + 'OTHER' : waits ? code + 'NEXT' : null;
   assert.ok(/^(In Line|Needs Review)/.test(cat), cat + sub);
-  return person === undefined ? null : person ? code + 'REVIEW' : code + 'UNASSIGNED';
+  // Unassigned only when the live list has the task and names nobody (R1).
+  return person === undefined ? null : !person && e.tasks.includes(TASK[which] + '/') ? code + 'UNASSIGNED' : code + 'REVIEW';
 }
 function reviewProblem(s) {
   for (const c of cases('review')) {
@@ -114,7 +116,7 @@ test('PI3: "not at Permit Issuance" is said only while current issuance data say
 function sitePlan(meta, inject) {
   return page(SPRING, {landuse: meta || {}}, (D, m) => D.mergeLandUseRows(m, D.parseLandUseXml(fixture('site_plan_cases_answer.xml'))), inject);
 }
-function sitePlanProblem(s, isLive) {
+function sitePlanProblem(s, isLive, old) {
   const seen = new Set();
   for (const c of cases('site_plan')) {
     const e = c.expect, got = ids(s.found.get(c.record));
@@ -122,6 +124,8 @@ function sitePlanProblem(s, isLive) {
     seen.add(c.record);
     const has = n => got.includes('PI-SPR-' + n);
     if (has('ADVANCE') !== (e.lm === 'ready' && isLive)) return c.id + ': ready is ' + has('ADVANCE') + ', LM is ' + e.lm;
+    if (old && got.some(r => !/-(OLD|SOURCE|IDENTITY)$/.test(r))) return c.id + ': ' + got + ' from an old copy';
+    if (old) { if (!got.length && (e.lm === 'one' || e.lm === 'check')) return c.id + ': silent'; continue; }
     if (has('SOURCE') !== (e.lm === 'ready' && !isLive)) return c.id + ': not live';
     if (has('CHECK') !== (e.lm === 'check')) return c.id + ': check is ' + has('CHECK') + ', LM is ' + e.lm;
     if (has('AGENCIES') !== (e.lm === 'one' || e.lm === 'progress')) return c.id + ': waiting for agencies, LM is ' + e.lm;
@@ -134,7 +138,7 @@ test('PI3: LM Agency Verification is ready, waiting or to check exactly as in th
   assert.equal(unsound(s), null);
 });
 test('PI8: a Site Plan copy that is not live never says ready', () => {
-  for (const meta of [{freshness: 'daily'}, {via: 'report'}, {ok: false, stale: true}, {at: new Date(NOW - 86400000)}]) assert.equal(sitePlanProblem(sitePlan(meta), false), null, JSON.stringify(meta));
+  for (const meta of [{freshness: 'daily'}, {via: 'report'}, {ok: false, stale: true}, {at: new Date(NOW - 86400000)}]) assert.equal(sitePlanProblem(sitePlan(meta), false, !meta.freshness && !meta.via), null, JSON.stringify(meta));
 });
 test('PI3, PI7: a building plan approved at the location is a thing to compare, never a completed requirement', () => {
   const row = {RecordId: 'LNDSPR-2099-00001'};
@@ -217,6 +221,169 @@ test('PI8: old or failed certificate data recommends nothing but a refresh', () 
     assert.ok(all.length > 50);
     assert.ok(all.every(f => f.ruleId === 'PI-CO-SOURCE'), JSON.stringify(meta));
   }
+});
+
+// --- R1: whose work it is ---------------------------------------------------
+const REV = {scope: 'all', me: '', staff: '', view: '', priority: '', sort: 'urgency', q: '', group: '', kind: ''};
+const asRecords = s => Array.from(s.found, ([, findings]) => ({p: findings[0].p, findings}));
+test('R1: the owner of a review is the live assignment, never the last person who acted', () => {
+  const s = reviews(), D = s.D;
+  const owner = (id, code) => { const f = s.found.get(cases('review').find(c => c.id === id).record).find(x => x.ruleId.startsWith('PI-' + code)); return [f.owner, f.staff, D.actionStaffText(f)]; };
+  assert.deepEqual(owner('A01', 'BLD'), ['assigned', 'Sam Test', 'Sam Test']);
+  assert.deepEqual(owner('A03', 'BLD'), ['unassigned', '', 'Unassigned']);
+  assert.deepEqual(owner('S03', 'BLD'), ['unknown', '', 'Not Reported']);     // Pat Example acted last
+  assert.deepEqual(owner('A12', 'BLD'), ['approval', 'Pat Example', 'Pat Example']);
+  // My Work, Unassigned and My Review Queue read the same answer, for every open review and person.
+  const all = asRecords(s), people = ['Pat Example', 'Sam Test'];
+  for (const r of all) for (const f of r.findings.filter(x => x.leads && /-(REVIEW|UNASSIGNED)$/.test(x.ruleId))) {
+    for (const me of people) assert.equal(D.actionFindingPasses(f, Object.assign({}, REV, {scope: 'mine', me}), {}), D.taskMatchesQueue(f.task, 'mine', me), f.recordId + me);
+    assert.equal(D.actionFindingPasses(f, Object.assign({}, REV, {staff: D.UNASSIGNED_STAFF}), {}), D.taskMatchesQueue(f.task, 'unassigned', ''), f.recordId);
+  }
+  // Credit for an approval is kept under the name, and is no work of theirs.
+  const done = all.flatMap(r => r.findings).filter(f => f.owner === 'approval');
+  assert.ok(done.length && done.every(f => D.actionFindingPasses(f, Object.assign({}, REV, {staff: f.staff}), {}) && !D.actionFindingPasses(f, Object.assign({}, REV, {scope: 'mine', me: f.staff}), {})));
+});
+test('R1: without the report of assignments nobody owns a review, none is unassigned, and the review stays', () => {
+  const s = page(SPRING, {main: {}, historic: {}, issuance: {}, tasks: {at: null, ok: false, message: 'x'}}, (D, m) => {
+    D.mergeMainSnapshot(m, D.parseReportXml(fixture('review_cases_main.xml')));
+    D.mergeHistoricRows(m, D.parseHistoricXml(fixture('review_cases_historic.xml')));
+  }), D = s.D, all = asRecords(s), found = all.flatMap(r => r.findings), open = found.filter(f => /-REVIEW$/.test(f.ruleId));
+  assert.ok(open.length > 10 && open.some(f => f.actor === 'Pat Example'));
+  assert.ok(!found.some(f => f.owner === 'assigned' || f.owner === 'unassigned' || /-UNASSIGNED$/.test(f.ruleId)));
+  for (const pick of [{scope: 'mine', me: 'Pat Example'}, {staff: D.UNASSIGNED_STAFF}]) assert.equal(D.actionRows(all, Object.assign({}, REV, pick)).total, 0);
+  assert.ok(D.actionRows(all, Object.assign({}, REV, {staff: D.UNREPORTED_STAFF})).total > 10);
+  // It is said, with the way to them, and no empty list says there is no work.
+  const c = D.actionCoverage(D.STATE.reports, NOW), mine = Object.assign({}, REV, {scope: 'mine', me: 'Pat Example'});
+  assert.equal(c.staffKnown, false);
+  assert.match(D.actionNoticeHtml(c, mine, all), /Assignments? .*could not be loaded.*The assignment of [0-9]+ records is not reported/);
+  assert.match(D.actionEmptyText({rows: [], total: 0}, mine, c), /assigned to is not known now/);
+});
+test('R1: an old report of assignments keeps the name and asks to verify it', () => {
+  const s = reviews({tasks: {ok: false, stale: true}}), found = Array.from(s.found.values()).flat();
+  const f = found.find(x => x.owner === 'stale' && x.staff);
+  assert.match(s.D.actionStaffText(f), / \(Needs Verification\)$/);
+  assert.ok(!found.some(x => x.owner === 'assigned' && ['plan', 'zon', 'hist'].includes(x.task.track)));
+  assert.ok(!found.some(x => /-UNASSIGNED$/.test(x.ruleId)));
+});
+
+// --- R2: which record it is, and how old its report ---------------------------
+test('R2: while the reports disagree on the record, every list says only that', () => {
+  const doubt = s => {
+    const list = Array.from(s.permits.values());
+    for (const p of list) p.identity_conflicts = [{source: 'main', keptFrom: 'tasks'}];
+    for (const p of list) s.D.STATE.tasks.set(p.record_id, Object.fromEntries(Object.keys(s.D.REVIEW_TRACKS).map(t => [t, s.D.reviewTasks(p, t)])));
+    return s.D.snapshotFindings(list, s.ctx);
+  };
+  for (const [name, make] of [['reviews', reviews], ['Site Plan', sitePlan], ['Issued Permits', issued], ['certificates', certificates]]) {
+    const s = make(), got = doubt(s);
+    assert.equal(got.length > 0 && got.length >= s.found.size, true, name + ': none is dropped');
+    for (const r of got) for (const f of r.findings) {
+      assert.match(f.ruleId, /-(IDENTITY|CONFLICT)$/, name + ' ' + r.p.record_id);
+      assert.equal(f.action, 'Check record identity');
+      if (f.owner !== 'none') assert.deepEqual([f.owner, f.staff], ['conflict', '']);
+      assert.equal(s.D.accelaLinkFor(r.p).url || '', '', 'no link is built from a doubted key');
+    }
+  }
+});
+test('R2: what an old report says is not advised, and what another report says stays', () => {
+  for (const meta of [{ok: false, stale: true}, {source: 'file'}, {at: new Date(NOW - 864e5)}]) {
+    const main = Array.from(reviews({main: meta}).found.values()).flat(), of = t => main.filter(f => f.task.track === t);
+    assert.ok(of('plan').length && of('plan').every(f => f.category === 'source'), JSON.stringify(meta));
+    assert.ok(of('hist').some(f => f.category === 'staff'), 'Historic has its own report');
+    // Old issuance data takes nothing from a review that waits for the City.
+    const iss = Array.from(reviews({issuance: meta}).found.values()).flat();
+    assert.ok(iss.some(f => f.ruleId === 'PI-BLD-REVIEW') && iss.some(f => f.ruleId === 'PI-BLD-LIMIT'));
+  }
+  const issuedOnly = issued({issuedInspections: {ok: false, stale: true}}), found = Array.from(issuedOnly.found.values()).flat();
+  assert.ok(found.some(f => f.ruleId === 'PI-ISD-EXPIRED') && !found.some(f => /INSP$/.test(f.ruleId)));
+});
+test('R2: a row without a number makes no record, and one number written two ways is one', () => {
+  const s = page(SPRING, REVIEWS, (D, m) => {
+    const row = (id, status) => '<Details RECORD_ID="' + id + '" PlanReview_STATUS="' + status + '" />';
+    D.mergeMainSnapshot(m, D.parseReportXml('<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><T><Details_Collection>' +
+      ['', ' ', 'BLDRES-2099-70001', 'bldres-2099-70001 '].map(id => row(id, 'Assigned for Review')).join('') + '</Details_Collection></T></Report>'));
+  });
+  assert.deepEqual([...s.permits.keys()], ['BLDRES-2099-70001']);
+  assert.ok(!s.D.sameRecord(s.D.makePermit(''), s.D.makePermit('')), 'two blanks are never one record');
+});
+
+test('R3: what the lists could not be read from is named, once, and only a whole answer is an all-clear', () => {
+  const cover = meta => { const D = reviews(meta).D; for (const id of Object.keys(D.REPORT_SOURCES)) if (!D.STATE.reports[id]) D.STATE.reports[id] = Object.assign({at: new Date(NOW)}, live); return [D, D.actionCoverage(D.STATE.reports, NOW)]; };
+  const [, good] = cover(); assert.deepEqual([good.whole, good.doubtful.length], [true, 0]);
+  for (const [id, meta] of [['tasks', {at: null, ok: false, message: 'x'}], ['issuance', {ok: false, stale: true}], ['tasks', {at: null, loading: true, ok: false}]]) {
+    const [D, c] = cover({[id]: meta}), html = D.actionNoticeHtml(c);
+    assert.equal(c.whole, false);
+    assert.equal(html.split(D.REPORT_SOURCES[id].label).length, 2, id + ' is named once: ' + html);
+    assert.equal(c.loading, !!meta.loading);
+    // No count is drawn as zero while it is not known.
+    if (meta.loading) assert.match(D.actionCountsHtml({groups: {}}, REV, null, c), /Loading/);
+  }
+});
+
+test('R3: a downloaded, daily or empty report is no ground for "nothing"', () => {
+  const all = extra => { const D = reviews().D; for (const id of Object.keys(D.REPORT_SOURCES)) if (!D.STATE.reports[id]) D.STATE.reports[id] = Object.assign({at: new Date(NOW), rows: 5}, live); for (const id of Object.keys(extra)) Object.assign(D.STATE.reports[id], extra[id]); return D.actionCoverage(D.STATE.reports, NOW); };
+  assert.equal(all({}).whole, true);
+  for (const extra of [{main: {source: 'file'}}, {main: {rows: 0}}, {landuse: {freshness: 'daily copy'}}, {issuance: {freshness: 'daily copy'}}, {certificates: {freshness: 'daily copy'}}, {tasks: {source: 'file'}}]) {
+    const c = all(extra);
+    assert.equal(c.whole, false, JSON.stringify(extra)); assert.equal(c.doubtful.length, 1, JSON.stringify(c.doubtful));
+  }
+  assert.equal(all({siteApprovals: {rows: 0}}).whole, true, 'no building plan at any location is an answer');
+});
+test('R3, R6: work that waits and is late is counted under Waiting, and in the briefing', () => {
+  const s = reviews(), D = s.D, all = asRecords(s), got = D.actionRows(all, REV), counts = D.briefCounts(got, {kinds: {}, total: 0});
+  const n = counts.find(c => c.item.id === 'waitlate').n;
+  assert.ok(n > 0);
+  assert.equal(D.actionRows(all, Object.assign({}, REV, {group: 'waiting', kind: 'deadline'})).rows.length, n);
+  for (const group of Object.keys(got.inGroup)) for (const kind of Object.keys(got.inGroup[group])) assert.equal(D.actionRows(all, Object.assign({}, REV, {group, kind})).rows.length, got.inGroup[group][kind], group + ' ' + kind);
+  const late = all.filter(r => r.findings.some(f => f.category === 'deadline') && r.findings[0].category !== 'source').length;
+  assert.equal(counts.find(c => c.item.id === 'late').n + n, late, 'every late record is in one of the two');
+});
+test('R1: credit for an approval puts nothing into My Review Queue', () => {
+  const D = load(), t = {track: 'iss', id: 'x', cat: 'Issuance', sub: '', rev: 'Sam Test', assignment: 'approval', none: false};
+  assert.equal(D.taskMatchesQueue(t, 'online-mine', 'Sam Test'), false);
+  assert.equal(D.taskMatchesQueue(Object.assign({}, t, {assignment: 'owner'}), 'online-mine', 'Sam Test'), true);
+});
+
+// --- R10: who is in neither, and mistakes that must be noticed -------------------
+// Read from the answers themselves, not from what a list or the engine kept:
+// two that leave out the same permit would agree with each other.
+const NOT_LISTED = {T03: 'Historic review approved', T18: 'Historic review approved', T20: 'Historic review approved', T21: 'its report has no review of it', T32: 'Historic review approved'};
+test('R10: every permit the reports name is in the Action Center, or is left out for a known reason', () => {
+  const s = reviews(), named = new Set();
+  for (const n of ['main', 'tasks', 'historic']) for (const m of fixture('review_cases_' + n + '.xml').matchAll(/(?:RECORD_ID|RecordID|cell0)="([A-Z]+-[0-9-]+)"/g)) named.add(m[1]);
+  assert.ok(named.size > 80);
+  const by = new Map(cases('review').map(c => [c.record, c.id])), out = [...named].filter(id => !s.found.has(id));
+  const unknown = out.filter(id => s.permits.has(id) && !NOT_LISTED[by.get(id)]);
+  assert.deepEqual(unknown, []);
+  // Named by the task list alone: a permit no report of reviews has, and no zoning letter with a Zoning Review (Z03 has none).
+  for (const id of out.filter(x => !s.permits.has(x))) assert.ok((!/^ZONZL/.test(id) || by.get(id) === 'Z03') && !fixture('review_cases_main.xml').includes('"' + id + '"') && !fixture('review_cases_historic.xml').includes('"' + id + '"'), id);
+});
+test('R10: a zoning-only permit at issuance is in Zoning, and is not called ready to issue', () => {
+  const row = (id, a) => '<Details RECORD_ID="' + id + '" ACTIVE_WORKFLOW="Permit Issuance" ZoningReview_STATUS="Approved" ' + a + '/>';
+  const s = page(SPRING, REVIEWS, (D, m) => D.mergeMainSnapshot(m, D.parseReportXml('<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><T><Details_Collection>' + row('BLDRES-2099-70002', '') + '</Details_Collection></T></Report>')));
+  const got = s.found.get('BLDRES-2099-70002');
+  assert.ok(got && got.length);
+  assert.deepEqual([...new Set(got.map(f => f.destination))], ['zon']);
+  assert.ok(!got.some(f => f.category === 'ready'));
+});
+test('R10: each of these mistakes shows', () => {
+  const owned = s => Array.from(s.found.values()).flat().filter(f => f.owner === 'assigned');
+  const right = inject => {
+    const s = reviews({}, inject), noTasks = page(SPRING, {main: {}, historic: {}, issuance: {}, tasks: {at: null, ok: false}}, (D, m) => D.mergeMainSnapshot(m, D.parseReportXml(fixture('review_cases_main.xml'))), inject);
+    const doubted = page(SPRING, REVIEWS, (D, m) => { D.mergeMainSnapshot(m, D.parseReportXml(fixture('review_cases_main.xml'))); for (const p of m.values()) p.identity_conflicts = [{source: 'main', keptFrom: 'tasks'}]; }, inject);
+    const old = reviews({main: {ok: false, stale: true}}, inject);
+    const acted = s.found.get(cases('review').find(c => c.id === 'S03').record);
+    return owned(s).length > 5 && !acted.some(f => f.owner === 'assigned') && !owned(noTasks).length && Array.from(doubted.found.values()).flat().every(f => /IDENTITY$/.test(f.ruleId)) &&
+      Array.from(old.found.values()).flat().filter(f => f.task.track === 'plan').every(f => f.category === 'source') &&
+      !Array.from(s.found.values()).flat().some(f => f.owner === 'approval' && s.D.actionFindingPasses(f, Object.assign({}, REV, {scope: 'mine', me: f.staff}), {}));
+  };
+  assert.equal(right(), true);
+  for (const [name, code] of Object.entries({
+    'the last person who acted taken as the owner': 'var _to = taskOwner; taskOwner = function(t){ var o = _to(t); return o.state === "unknown" && o.actor ? {state: "assigned", name: o.actor, actor: ""} : o; };',
+    'a doubted record advised on': 'identityConflict = function(){ return null; };',
+    'old data taken as current': 'intelSourceState = function(){ return "current"; };',
+    'an approval counted as open work': 'findingIsOf = function(f, me){ return f.staff === me; };'
+  })) assert.equal(right(code), false, name);
 });
 
 test('PI4: a review past its limit comes before what is ready, and every record keeps one row', () => {

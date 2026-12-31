@@ -47,7 +47,7 @@ function collectMetrics(activeTrack){
     var owner = stageOwner(primary.cat, primary.sub, activeTrack);
     m[owner === "other" ? "other" : owner]++;
     var ours = tasks.filter(function(t){ return stageOwner(t.cat, t.sub, activeTrack) === "ours"; });
-    if (ours.some(function(t){ return !t.rev; })) m.unassigned++;
+    if (ours.some(function(t){ return taskOwner(t).state === "unassigned"; })) m.unassigned++;
     if (ours.some(function(t){ return taskColour(t) === "red"; })) m.oursRed++;
     else if (ours.some(function(t){ return taskColour(t) === "yellow"; })) m.oursYellow++;
     if (owner === "done") {
@@ -58,7 +58,7 @@ function collectMetrics(activeTrack){
     tasks.forEach(function(t){
       // A task with no current reviewer is counted under UNASSIGNED_KEY
       // (6.31): the pile a supervisor hands out, listed like anyone's work.
-      var who = t.rev || UNASSIGNED_KEY;
+      var who = taskOwner(t).name || UNASSIGNED_KEY;
       if (!m.byReviewer[who]) m.byReviewer[who] = {
         ours: 0, applicant: 0, pickup: 0, done: 0, red: 0,
         items: {ours: [], applicant: [], pickup: [], done: [], red: []} };

@@ -37,6 +37,7 @@ async function startSqlFoundationDemo() {
 const taskRow = (id, step, task, who) => '<Details RecordID="' + id + '" ProcessId="9' + step + '" StepId="' + step +
   '" Task="' + task + '" Active="Y" Complete="N" AssignedTo="' + who + '" AssignedDate="2026-03-04T00:00:00" AssignedDept="Example Section" ActionBy="' + who + '" />';
 const tasksXml = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>' +
+  taskRow("TEST-2026-0001", 5, "Plan Review", "") + taskRow("TEST-2026-0001", 6, "Zoning Review", "") + // unassigned, as Accela says it
   taskRow("TEST-2026-0002", 1, "Plan Review", "Pat Reviewer") + taskRow("TEST-2026-0003", 2, "Plan Review", "Sam Checker") +
   taskRow("TEST-2026-0004", 3, "Zoning Review", "Alex Zoner") + taskRow("ZON-TEST-0005", 4, "Zoning Review", "Sign Reviewer") +
   '</Details_Collection></Tasks></Report>';

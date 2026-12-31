@@ -2099,6 +2099,7 @@ html:not([data-layout="actions"]) .act-panel { display: none; }
 .act-bar .fb-row { margin-bottom: 10px; }
 .act-bar .cards { margin: 0; flex-wrap: wrap; }
 .act-bar .search { min-width: 0; }
+.act-bar #actStaff, .act-bar #actView { width: 150px; }   /* the search stays beside them at 1366 */
 .act-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .act-kinds:empty { display: none; }
 .act-kinds .fb-lab { font-size: 13px; font-weight: 600; color: var(--muted); }

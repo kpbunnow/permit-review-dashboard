@@ -135,9 +135,16 @@ load, so it is added when you select **Load Issued Permits**.
 
 ![The Action Center](images/action-center.png "The cards count records. Each row gives the next action and the reason.")
 
-- **My Work** shows records assigned to the name you choose. **All Work** shows
+- **Assigned To Me** shows records assigned to the name you choose. That name
+  belongs to the Action Center; the one of [My Work & Team](#my-work-and-team) is
+  marked in the list of names and is not changed. **All Work** shows
   everyone's, or one person's under **Staff**. **My Department** can be used only
-  when Accela names a department for your work.
+  when Accela names a department for your work. When the assignment is not
+  known, **Staff** says **Not Reported**, with the last person who acted in its
+  hover text. **Check In Accela** means that the reports disagree. **Not
+  Available** means that the list does not name anyone, as in Certificate Of
+  Occupancy. Confirm the responsible person in Accela. To see these records,
+  choose **Assignment Not Reported** under **Staff**.
 - The cards count records: **Needs Attention**, **Ready** and **Waiting**. Select a
   card for its records and, beside it, for the kinds of action in it. A card
   **Cannot Be Checked** appears when the data is too old to rely on.
@@ -145,17 +152,29 @@ load, so it is added when you select **Load Issued Permits**.
   the other things that are open on the same record.
 - **Priority** is High when the record can move or is past a limit the dashboard
   already uses. Normal is work staff can do now. Low waits for somebody else.
-- **Full Details** opens the record here. The link beside it opens the list the
+  The card says what a record needs; the priority says how soon to look at it.
+- **Days** counts from the date its own list uses, such as intake, the last status
+  or the issue date. Hover the number, or open **Full Details**, to see which.
+- **Full Details** opens the record here. **Record Progress** shows what is met (✓),
+  still needed (!) or cannot be confirmed (?), and when its reports were loaded. The link beside it opens the list the
   record is in. When you come back, your choices are still there.
-- A yellow line names each list that is **not included** and says why. Do not
-  read a short list as "nothing to do" while that line is there.
+- A yellow line names each list that is **not included**, or whose data is
+  missing or old, and says why. Check it before you rely on a zero.
+- A record can match more than one filter under a card, for example **Now Ready**
+  and **Balance No Longer Due**. Each card counts a record once.
+- **Check record identity** means that two reports disagree on which Accela
+  record a number is. Nothing else is advised for it, and no message can be sent.
 - **Changed** lists what is different since your last check: now ready, can move
   again, review approved, balance no longer due, assigned, newly held, new in a
-  list, or no longer listed. Select **Mark As Seen** when you have read them; a
-  refresh or a restart does not do that for you. After 90 days it starts again. **Undo** brings them back.
+  list, no longer assigned, or no longer listed. When you have read them, select
+  **Mark All … Matching Records As Seen**. It marks the records your choices
+  show, on this computer. A refresh or a restart does not do that for you. After
+  90 days it starts again. **Undo** takes back your last marking in this window
+  only. If another window has newer data, choose **Refresh Data** first.
   **Compared With** can also show what changed since the load before.
 - A list is compared only when its data is current. The page names the lists it
-  did not compare. If a list is much shorter than before, or came another way,
+  did not compare. If a list is empty, much shorter or much longer than before,
+  has mostly other records, or came another way, check it. Then
   **Count These Lists From Now** starts it again. [Issued Permits](#issued-permits) is never compared. "No longer
   listed" means only that: Accela has the reason.
 - The **Daily Briefing** line gives the few numbers worth a look now. Select a
@@ -165,7 +184,7 @@ load, so it is added when you select **Load Issued Permits**.
   statuses and a short code for each staff member, but no names, addresses,
   contacts, comments or amounts. Two people with the same last name and first
   initial have the same code: a change from one to the other is not shown as
-  assigned.
+  assigned. The page names such pairs under **Changed**.
 - **Copy List** copies every record shown, and **Print** prints them.
 - Tick **Open The Dashboard Here** to start here each time, on this computer.
 
@@ -824,7 +843,7 @@ one card; adding the card counts may not equal the record total.
 | Queue | Use it to find |
 |---|---|
 | All Permits | All records in the current view. Other filters still apply. Called **All Records** in Site Plan and **All At Permit Issuance** in Online Permits. |
-| My Review Queue | In review views, the open work assigned to the name you choose that waits for the City. In Online Permits, everything in the open queue assigned to that name. |
+| My Review Queue | In review views, the open work assigned to the name you choose that waits for the City. In Online Permits, everything in the open queue assigned to that name. A number **Not Reported** beside the filter counts permits whose assignment is missing or in doubt; choose **All Permits** to see them. |
 | Unassigned | Open work with no assignee reported. Not offered in Issued Permits or Certificate Of Occupancy. |
 | Overdue | Work with a red age warning. Not offered in Online Permits, Issued Permits, Certificate of Occupancy or Site Plan Review. |
 | Waiting On Applicant | Work waiting for the applicant's response. Not offered in Issued Permits or Certificate Of Occupancy. In Online Permits, open **Needs Information**. |

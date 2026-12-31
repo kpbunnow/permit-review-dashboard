@@ -47,27 +47,29 @@ function reviewOwner(x){ return stageOwner(x.t.cat, x.t.sub, x.t.track); }
 function reviewStatus(x){ return x.t.label + ": " + taskStatusText(x.t.track, x.t.status, x.t.sub, x.t.recordStatus); }
 function atIssuance(x){ return x.t.cat === CAT_READY; }
 [
-  {code: "BLD", track: "plan", what: "Building Code Review", sources: ["main"], fact: "planReviews", pair: true, limits: true},
-  {code: "ZON", track: "zon", what: "Zoning Review", sources: ["main"], fact: "zonReviews", pair: true, limits: true},
-  {code: "HIS", track: "hist", what: "Historic review", sources: ["historic"], fact: "histReviews", limits: true},
-  {code: "SPR", track: "lu", what: "Site Plan task", sources: ["landuse"], fact: "luReviews"}
+  {code: "BLD", track: "plan", list: "Building Code", what: "Building Code Review", sources: ["main"], fact: "planReviews", pair: true, limits: true},
+  {code: "ZON", track: "zon", list: "Zoning", what: "Zoning Review", sources: ["main"], fact: "zonReviews", pair: true, limits: true},
+  {code: "HIS", track: "hist", list: "Historic", what: "Historic review", sources: ["historic"], fact: "histReviews", limits: true},
+  {code: "SPR", track: "lu", list: "Site Plan", what: "Site Plan task", sources: ["landuse"], fact: "luReviews"}
 ].forEach(function(area){
   function rule(name, def){
     registerIntelRule(Object.assign({id: "PI-" + area.code + "-" + name, exception: "", track: area.track, sources: area.sources,
       facts: [area.fact], leads: yes}, def));
   }
+  registerIntelRule(intelIdentityGate("PI-" + area.code + "-IDENTITY", area.track, area.list, area.sources, [area.fact]));
+  registerIntelRule(intelSourceGate("PI-" + area.code + (area.track === "lu" ? "-OLD" : "-SOURCE"), area.track, area.list, area.sources, [area.fact]));
   // LM Agency Verification waits for its agencies; its own rules follow below.
   function own(x){ return !x.none && !(area.track === "lu" && x.t.id === landReadinessFor(x.p).parentId); }
   rule("REVIEW", {name: area.what + " to do", kind: "staff", priority: 2,
-    when: "An open " + area.what + " that waits for the City and names a person",
-    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && !!x.t.rev; },
+    when: "An open " + area.what + " that waits for the City, assigned or with no reported assignment",
+    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && x.owner.state !== "unassigned"; },
     action: function(x){ return x.t.sub === SUB_REV_RECEIVED ? "Review the revision" : x.t.cat === CAT_IN_LINE ? "Start the review" : "Continue the review"; },
     why: reviewStatus});
   rule("UNASSIGNED", {name: area.what + " without a reviewer", exception: "EX03", kind: "staff", priority: 2,
-    when: "An open " + area.what + " that waits for the City and names nobody",
-    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && !x.t.rev; },
+    when: "An open " + area.what + " that waits for the City and is reported as assigned to nobody",
+    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && x.owner.state === "unassigned"; },
     action: function(){ return "Assign a reviewer"; },
-    why: function(x){ return reviewStatus(x) + ", nobody named"; }});
+    why: function(x){ return reviewStatus(x) + ", nobody assigned"; }});
   if (area.limits) rule("LIMIT", {name: area.what + " near or past its limit", exception: "EX04", kind: "deadline", priority: 1,
     when: "A " + area.what + " as old as, or older than, its existing Due Soon or Overdue limit",
     applies: function(x){ return intelUrgent(x.t); }, leads: function(){ return false; },
@@ -169,6 +171,9 @@ REVIEW_TYPES.forEach(function(view){
     facts: ["issuedOn", "inspections"]});
 });
 
+registerIntelRule(intelIdentityGate("PI-ISD-IDENTITY", "isd", "Issued Permits", ["issued"], ["issuedOn"]));
+registerIntelRule(intelSourceGate("PI-ISD-SOURCE", "isd", "Issued Permits", ["issued"], ["issuedOn"]));
+
 // --- Certificate Of Occupancy -----------------------------------------------
 // certificateVerdict decides; the manual checks (such as a commercial permit
 // without a Fire Inspection task) stay in sight beside a ready permit.
@@ -184,7 +189,7 @@ function certificateToVerify(x){ return x.p.cof_item.openItems.filter(function(t
     action: function(){ return "Confirm in Accela before issuing"; },
     why: function(x){ return "Fee paid and nothing else open" + (x.p.cof_item.manualChecks.length ? ". Check by hand: " + x.p.cof_item.manualChecks.join("; ") : ""); },
     facts: ["certificate", "certificateManual"]},
-  {id: "PI-CO-SOURCE", exception: "", name: "Certificate data is not current", kind: "source", priority: 3,
+  {id: "PI-CO-SOURCE", exception: "", name: "Certificate data is not current", kind: "source", priority: 3, gate: "source",
     when: "A certificate permit while the certificate data is old or could not be refreshed",
     applies: function(x){ return !certificateLive(x); }, leads: yes,
     action: function(){ return "Refresh Data, or check Accela"; },
@@ -218,3 +223,4 @@ function certificateToVerify(x){ return x.p.cof_item.openItems.filter(function(t
     why: function(x){ return x.p.cof_item.verdict.reason; },
     facts: ["certificate"]}
 ].forEach(function(r){ r.track = "cof"; r.sources = ["certificates"]; registerIntelRule(r); });
+registerIntelRule(intelIdentityGate("PI-CO-IDENTITY", "cof", "Certificate Of Occupancy", ["certificates"], ["certificate"]));

@@ -8,7 +8,7 @@ module.exports = async function (scenario, origin) {
   // The manual's synthetic City on its own day; `answers` replaces or fails a report.
   const start = async (p, answers) => {
     const main = D.mainReport(), iss = D.issued();
-    p.answers = Object.assign({"ssrs": [main.xml], "historic": [D.fixture("historic_report.xml")], "landuse": [D.fixture("land_use_report.xml")],
+    p.answers = Object.assign({"ssrs": [main.xml], "historic": [D.fixture("historic_report.xml")], "landuse": [D.fixture("land_use_report.xml").replace("<Report ", '<Report DashboardSource="database" ')],
       "site_approvals": [D.fixture("site_approvals.xml"), 1], "db/tasks": [main.tasksXml, 2], "db/issuance": [D.issuance(), 7],
       "db/issued": [iss.issued, 3], "db/issued_contacts": [iss.contacts, 1], "db/issued_inspections": [iss.inspections, 1],
       "db/intake": [D.intake(), 2], "db/certificates": [D.fixture("co_cases_answer.xml"), 3]}, answers);
@@ -228,12 +228,12 @@ module.exports = async function (scenario, origin) {
     assert.equal(await cardCount(p, "changed"), 1, "after a restart");
     // Marked, taken back, marked again.
     await card(p, "changed").click();
-    await p.locator("#actSeen").click();
+    const press = async (w, id) => { await w.locator(id).click(); await w.waitForFunction(() => document.activeElement.id === "actCount"); };
+    await press(p, "#actSeen");
     assert.equal(await cardCount(p, "changed"), 0);
-    assert.equal(await p.evaluate(() => document.activeElement.id), "actCount");
-    await p.locator("#actUnseen").click();
+    await press(p, "#actUnseen");
     assert.equal(await cardCount(p, "changed"), 1);
-    await p.locator("#actSeen").click();
+    await press(p, "#actSeen");
     await p.reload(); await quiet(p); await open(p);
     assert.equal(await cardCount(p, "changed"), 0);
     // Far fewer records than before: not compared, until the person counts from now.
@@ -242,16 +242,51 @@ module.exports = async function (scenario, origin) {
     p.answers["db/certificates"] = [all[0].replace(/<Details [^>]*>/g, r => nth++ % 6 ? "" : r), all[1]]; await refresh();
     await card(p, "changed").click();
     assert.match(await p.locator("#actChange").innerText(), /much shorter than before/);
-    await p.locator("#actRestart").click();
+    await press(p, "#actRestart");
     assert.doesNotMatch(await p.locator("#actChange").innerText(), /much shorter/);
     assert.equal(await p.evaluate(() => document.activeElement.id), "actCount");
     p.answers["db/certificates"] = all; await refresh();
-    assert.ok(await cardCount(p, "changed") > 0, "counted from the short list");
-    await p.locator("#actSeen").click();
+    assert.match(await p.locator("#actChange").innerText(), /much longer than before/);   // nor is it all new when the rest comes back
+    await press(p, "#actRestart");
+    assert.equal(await cardCount(p, "changed"), 0);
     // A record that left: its number only.
     p.answers["db/issuance"] = [good[0].replace(/<Details [^>]*RecordID="BLD[^>]*>/, ""), 7]; await refresh();
     assert.match(await p.locator("#actBody").innerText(), /No longer in/);
     assert.equal(await p.locator("#actBody .act-details").count(), 0);
+  });
+
+  await scenario("Action Center: two windows of one computer never undo each other's marks", async p => {
+    await start(p); await open(p);
+    // Some permits are held now; both windows load that.
+    let n = 0;
+    const paid = D.issuance().replace(/<Details [^>]*RecordID="BLD[^>]* Holds="0"[^>]*>/g, r => n++ < 6 ? r.replace(/ Holds="0"/, ' Holds="1"') : r);
+    const at = m => new Date(D.TODAY.getTime() + m * 6e4), focused = w => w.waitForFunction(() => document.activeElement.id === "actCount");
+    p.answers["db/issuance"] = [paid, 7];
+    const load = async (w, m) => { await w.clock.setFixedTime(at(m)); await w.locator("#refreshBtn").evaluate(e => e.click()); await quiet(w); await settled(w); };
+    await load(p, 1);
+    const q = await p.context().newPage();
+    await start(q, p.answers); await q.clock.setFixedTime(at(1)); await open(q); await load(q, 1);
+    const all = await cardCount(p, "changed"); assert.ok(all > 1 && all < 7);
+    for (const w of [p, q]) { assert.equal(await cardCount(w, "changed"), all); await card(w, "changed").click(); }
+    // One record marked here is no longer counted in the other window, by itself.
+    const id = await p.locator("#actBody tbody tr").first().getAttribute("data-record-id");
+    await p.locator("#actSearch").fill(id);
+    await p.waitForFunction(() => document.querySelectorAll("#actBody tbody tr").length === 1);
+    await p.locator("#actSeen").click(); await focused(p);
+    await q.waitForFunction(n => document.querySelectorAll("#actBody tbody tr").length === n, all - 1);
+    await q.locator("#actSeen").click(); await focused(q);
+    await p.locator("#actSearch").fill("");
+    await p.waitForFunction(() => /Undo/.test(document.getElementById("actChange").textContent) && !document.querySelector("#actBody tbody tr"));
+    await p.locator("#actUnseen").click(); await focused(p);
+    assert.equal(await cardCount(p, "changed"), 1, "only its own mark");
+    // The first window loads again; the second, now older, is refused and says so.
+    await p.locator("#actSeen").click(); await focused(p);
+    p.answers["db/issuance"] = [D.issuance(), 7]; await load(p, 9);
+    assert.equal(await cardCount(p, "changed"), all);
+    await p.locator("#actSeen").click(); await focused(p);
+    assert.equal(await cardCount(q, "changed"), 0);
+    assert.match(await q.locator("#actChange").innerText(), /older data; choose Refresh Data/);
+    await q.close();
   });
 
   await scenario("Action Center: the briefing's numbers open exactly their records, and its choices are kept", async p => {
@@ -332,7 +367,8 @@ module.exports = async function (scenario, origin) {
       await p.setViewportSize({width: w, height: h});
       for (const theme of ["light", "dark"]) for (const density of w > 1000 ? ["comfortable", "compact"] : ["comfortable"]) {
         await p.evaluate(([t, d]) => { document.documentElement.dataset.theme = t; document.documentElement.dataset.density = d; }, [theme, density]);
-        await p.waitForTimeout(220);
+        // The colours of this theme, not of a change of colour still under way.
+        await p.evaluate(() => { document.body.offsetWidth; document.getAnimations().forEach(a => { if (a.effect.getComputedTiming().endTime < Infinity) a.finish(); }); });
         const at = w + " " + theme + " " + density, r = await p.evaluate(wcagProblems);
         r.bad.forEach(b => problems.push(at + ": " + b));
         const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

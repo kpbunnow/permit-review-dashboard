@@ -34,7 +34,9 @@ catalog and the coverage of the exceptions. **Status** of PI1 to PI10 is in the
    made for a single record. Issued Permits, whose queries are long, loads only when somebody asks.
 8. **Missing data is named.** The section says which lists are not included and why, and an empty list
    never reads as "nothing to do" while one is missing.
-9. Kept on the computer: whose work, and whether the dashboard opens here. No permit data.
+9. Kept on the computer: the name chosen for My Work, the choices of the section, and what the
+   comparison needs: record numbers, status and rule names, whether a balance is due, a count of agency
+   reviews and a short code for each person. No name of an applicant, address, contact, comment or amount.
 10. Department: Accela names one only for some tasks, so **My Department** is off when the person's
     own work has none.
 
@@ -64,8 +66,11 @@ Made from the registry; a test fails when a rule is missing here.
 | `PI-INT-OPEN` | Intake task still open | Verification Required, Low | The Intake task is open and the record is no longer an online submittal | intake, main | EX10 |
 | `PI-INT-PAYMENT` | Balance due at Intake | Waiting For Payment, Low | At Intake with a balance above $0 | intake, main |  |
 | `PI-INT-IDENTITY` | Conflicting record identity at Intake | Verification Required, Normal | The reports disagree on the Accela key of a record at Intake | intake, main | EX10 |
-| `PI-BLD-REVIEW` | Building Code Review to do | Staff Action, Normal | An open Building Code Review that waits for the City and names a person | main |  |
-| `PI-BLD-UNASSIGNED` | Building Code Review without a reviewer | Staff Action, Normal | An open Building Code Review that waits for the City and names nobody | main | EX03 |
+| `PI-INT-SOURCE` | Intake: data is not current | Source Unavailable, Low | Something can be said of a record in Intake only from a report that is missing, old, downloaded or could not be refreshed | intake |  |
+| `PI-BLD-IDENTITY` | Building Code: conflicting record identity | Verification Required, Normal | The reports disagree on the Accela key of a record in Building Code | main | EX10 |
+| `PI-BLD-SOURCE` | Building Code: data is not current | Source Unavailable, Low | Something can be said of a record in Building Code only from a report that is missing, old, downloaded or could not be refreshed | main |  |
+| `PI-BLD-REVIEW` | Building Code Review to do | Staff Action, Normal | An open Building Code Review that waits for the City, assigned or with no reported assignment | main |  |
+| `PI-BLD-UNASSIGNED` | Building Code Review without a reviewer | Staff Action, Normal | An open Building Code Review that waits for the City and is reported as assigned to nobody | main | EX03 |
 | `PI-BLD-LIMIT` | Building Code Review near or past its limit | Near Or Past Its Limit, High | A Building Code Review as old as, or older than, its existing Due Soon or Overdue limit | main | EX04 |
 | `PI-BLD-APPLICANT` | Building Code Review waits for the applicant | Applicant Action, Low | A Building Code Review with revisions or information asked of the applicant | main |  |
 | `PI-BLD-OTHER` | Building Code Review done, another review open | Waiting For Another Review, Low | The Building Code Review is approved and another reported review is not | main |  |
@@ -73,8 +78,10 @@ Made from the registry; a test fails when a rule is missing here.
 | `PI-BLD-WAIT` | Reviews done, next step not known | Source Unavailable, Low | Every reported Building Code and Zoning review is approved, and the issuance data is missing or not current | main, issuance |  |
 | `PI-BLD-ISSUANCE` | At Permit Issuance, not checked | Verification Required, Low | The active workflow report has the permit at Permit Issuance and the issuance data does not list it | main, issuance |  |
 | `PI-BLD-STATUS` | Building Code Review with an unknown status | Verification Required, Low | A Building Code Review with a status the dashboard does not know | main | EX10 |
-| `PI-ZON-REVIEW` | Zoning Review to do | Staff Action, Normal | An open Zoning Review that waits for the City and names a person | main |  |
-| `PI-ZON-UNASSIGNED` | Zoning Review without a reviewer | Staff Action, Normal | An open Zoning Review that waits for the City and names nobody | main | EX03 |
+| `PI-ZON-IDENTITY` | Zoning: conflicting record identity | Verification Required, Normal | The reports disagree on the Accela key of a record in Zoning | main | EX10 |
+| `PI-ZON-SOURCE` | Zoning: data is not current | Source Unavailable, Low | Something can be said of a record in Zoning only from a report that is missing, old, downloaded or could not be refreshed | main |  |
+| `PI-ZON-REVIEW` | Zoning Review to do | Staff Action, Normal | An open Zoning Review that waits for the City, assigned or with no reported assignment | main |  |
+| `PI-ZON-UNASSIGNED` | Zoning Review without a reviewer | Staff Action, Normal | An open Zoning Review that waits for the City and is reported as assigned to nobody | main | EX03 |
 | `PI-ZON-LIMIT` | Zoning Review near or past its limit | Near Or Past Its Limit, High | A Zoning Review as old as, or older than, its existing Due Soon or Overdue limit | main | EX04 |
 | `PI-ZON-APPLICANT` | Zoning Review waits for the applicant | Applicant Action, Low | A Zoning Review with revisions or information asked of the applicant | main |  |
 | `PI-ZON-OTHER` | Zoning Review done, another review open | Waiting For Another Review, Low | The Zoning Review is approved and another reported review is not | main |  |
@@ -82,13 +89,17 @@ Made from the registry; a test fails when a rule is missing here.
 | `PI-ZON-WAIT` | Reviews done, next step not known | Source Unavailable, Low | Every reported Building Code and Zoning review is approved, and the issuance data is missing or not current | main, issuance |  |
 | `PI-ZON-ISSUANCE` | At Permit Issuance, not checked | Verification Required, Low | The active workflow report has the permit at Permit Issuance and the issuance data does not list it | main, issuance |  |
 | `PI-ZON-STATUS` | Zoning Review with an unknown status | Verification Required, Low | A Zoning Review with a status the dashboard does not know | main | EX10 |
-| `PI-HIS-REVIEW` | Historic review to do | Staff Action, Normal | An open Historic review that waits for the City and names a person | historic |  |
-| `PI-HIS-UNASSIGNED` | Historic review without a reviewer | Staff Action, Normal | An open Historic review that waits for the City and names nobody | historic | EX03 |
+| `PI-HIS-IDENTITY` | Historic: conflicting record identity | Verification Required, Normal | The reports disagree on the Accela key of a record in Historic | historic | EX10 |
+| `PI-HIS-SOURCE` | Historic: data is not current | Source Unavailable, Low | Something can be said of a record in Historic only from a report that is missing, old, downloaded or could not be refreshed | historic |  |
+| `PI-HIS-REVIEW` | Historic review to do | Staff Action, Normal | An open Historic review that waits for the City, assigned or with no reported assignment | historic |  |
+| `PI-HIS-UNASSIGNED` | Historic review without a reviewer | Staff Action, Normal | An open Historic review that waits for the City and is reported as assigned to nobody | historic | EX03 |
 | `PI-HIS-LIMIT` | Historic review near or past its limit | Near Or Past Its Limit, High | A Historic review as old as, or older than, its existing Due Soon or Overdue limit | historic | EX04 |
 | `PI-HIS-APPLICANT` | Historic review waits for the applicant | Applicant Action, Low | A Historic review with revisions or information asked of the applicant | historic |  |
 | `PI-HIS-STATUS` | Historic review with an unknown status | Verification Required, Low | A Historic review with a status the dashboard does not know | historic | EX10 |
-| `PI-SPR-REVIEW` | Site Plan task to do | Staff Action, Normal | An open Site Plan task that waits for the City and names a person | landuse |  |
-| `PI-SPR-UNASSIGNED` | Site Plan task without a reviewer | Staff Action, Normal | An open Site Plan task that waits for the City and names nobody | landuse | EX03 |
+| `PI-SPR-IDENTITY` | Site Plan: conflicting record identity | Verification Required, Normal | The reports disagree on the Accela key of a record in Site Plan | landuse | EX10 |
+| `PI-SPR-OLD` | Site Plan: data is not current | Source Unavailable, Low | Something can be said of a record in Site Plan only from a report that is missing, old, downloaded or could not be refreshed | landuse |  |
+| `PI-SPR-REVIEW` | Site Plan task to do | Staff Action, Normal | An open Site Plan task that waits for the City, assigned or with no reported assignment | landuse |  |
+| `PI-SPR-UNASSIGNED` | Site Plan task without a reviewer | Staff Action, Normal | An open Site Plan task that waits for the City and is reported as assigned to nobody | landuse | EX03 |
 | `PI-SPR-APPLICANT` | Site Plan task waits for the applicant | Applicant Action, Low | A Site Plan task with revisions or information asked of the applicant | landuse |  |
 | `PI-SPR-STATUS` | Site Plan task with an unknown status | Verification Required, Low | A Site Plan task with a status the dashboard does not know | landuse | EX10 |
 | `PI-SPR-ADVANCE` | LM Agency Verification ready to advance | Ready To Advance, High | The LM Agency Verification task is active and every reported agency review under it is explicitly complete, in live data | landuse | EX05 |
@@ -102,12 +113,15 @@ Made from the registry; a test fails when a rule is missing here.
 | `PI-ISD-EXPIRING` | About To Expire | Near Or Past Its Limit, Normal | Issued 21 to 24 months ago | issued |  |
 | `PI-ISD-RENEWAL` | Need Renewal Or Final Inspection | Near Or Past Its Limit, Normal | Issued more than 24 and up to 28 months ago | issued |  |
 | `PI-ISD-EXPIRED` | Expired Close Permit | Staff Action, Low | Issued more than 28 months ago and still on the list | issued |  |
+| `PI-ISD-IDENTITY` | Issued Permits: conflicting record identity | Verification Required, Normal | The reports disagree on the Accela key of a record in Issued Permits | issued | EX10 |
+| `PI-ISD-SOURCE` | Issued Permits: data is not current | Source Unavailable, Low | Something can be said of a record in Issued Permits only from a report that is missing, old, downloaded or could not be refreshed | issued |  |
 | `PI-CO-READY` | Certificate ready to issue | Ready To Advance, High | The certificate fee is paid, the building Final and every linked trade Final are approved, and Fire is approved where the permit has it, in current data | certificates | EX12 |
 | `PI-CO-SOURCE` | Certificate data is not current | Source Unavailable, Low | A certificate permit while the certificate data is old or could not be refreshed | certificates |  |
 | `PI-CO-VERIFY` | Certificate information to verify | Verification Required, Normal | A certificate permit with missing or conflicting information that somebody must check | certificates | EX10 |
 | `PI-CO-FEE` | Certificate waits only for its fee | Waiting For Payment, Low | Only the certificate fee is still open | certificates |  |
 | `PI-CO-WAITING` | Certificate waits for other work | Waiting For Another Review, Low | An inspection, Fire or a linked trade permit is still open | certificates |  |
 | `PI-CO-CLEANUP` | Certificate task to clean up | Verification Required, Low | The certificate task is open with no invoiced fee, or with a status that says nothing is left to issue | certificates |  |
+| `PI-CO-IDENTITY` | Certificate Of Occupancy: conflicting record identity | Verification Required, Normal | The reports disagree on the Accela key of a record in Certificate Of Occupancy | certificates | EX10 |
 
 ## Exceptions: what the data supports
 
@@ -124,12 +138,33 @@ Made from the registry; a test fails when a rule is missing here.
 | EX07 licensed professional missing | supported | `PI-ISS-PROFESSIONAL` |
 | EX08 linked building permit now issued | supported | `PI-INT-CONTINUE`; at issuance the permit becomes ready |
 | EX09 blocked before, actionable now | supported | the Changed card: "Now ready" and "Can move again", against the last check. Only while its reports are current |
-| EX10 conflicting workflow information | supported | `PI-ISS-CONFLICT`, `PI-ISS-VERIFY`, `PI-INT-OPEN`, `PI-INT-IDENTITY`, `PI-SPR-CHECK`, `PI-CO-VERIFY`, and the `-STATUS` rules |
+| EX10 conflicting workflow information | supported | the `-IDENTITY` rule of every list, `PI-ISS-CONFLICT`, `PI-ISS-VERIFY`, `PI-INT-OPEN`, `PI-INT-IDENTITY`, `PI-SPR-CHECK`, `PI-CO-VERIFY`, and the `-STATUS` rules |
 | EX11 required contact missing | maintainer decision | No rule says which contact a permit must have, and an absent contact is not proof that nobody is on file |
 | EX12 certificate prerequisites satisfied | supported | `PI-CO-READY`, from `certificateVerdict`; the checks by hand are said in the reason |
 | EX13 active work disappears unexpectedly | maintainer decision | A record leaves a report for many ordinary reasons (issued, closed, outside the days). PI6 shows "no longer listed", never "lost" |
 | EX14 several active tasks, unclear next step | supported in part | At issuance other open tasks make `PI-ISS-VERIFY`; several possible LM parents make `PI-SPR-CHECK`. Two open reviews are normal work: each has its own recommendation |
 | EX15 unchanged beyond a limit | supported where a limit exists | the same limits as EX04; any other limit is the maintainer's decision |
+
+## Whose work, which record, how old (7.92)
+
+One answer for each, used by every list and the Action Center:
+
+| Question | Answer | Where |
+|---|---|---|
+| Who has it | assigned, unassigned, unknown, conflicting, approved by, no such field; old data keeps the name and asks to verify it. The last person who acted is never the owner | `taskOwner`, `intelOwner` |
+| Which record | while the reports disagree: only "Check record identity", in every list; the record stays | `intelIdentityGate` |
+| How old | advice whose own report (`needs`) is not current is not given; one notice to refresh in its place; other advice stays | `intelSourceGate`, `intelRulesNow` |
+| What is missing | every report a list's advice or assignment is read from | `actionCoverage` |
+
+### When to raise a comparison version
+
+`VISIT_RULES` when what is kept, or how it is compared, changes: every list starts again. A rule's own
+`version` when only that rule means something else: only the lists that use it. A changed source contract
+does it by itself. Staff are told once that it started again.
+
+A list whose reports are all current is still not compared when it emptied (10 records or more), halved
+(20 or more), doubled (to 40 or more), or has mostly other records within 14 days (20 or more). These
+are questions to the person, never events: Count These Lists From Now answers them.
 
 ## Rounds and acceptance
 
