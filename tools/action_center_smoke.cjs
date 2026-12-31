@@ -299,7 +299,7 @@ module.exports = async function (scenario, origin) {
       if (r.request().method() === "GET") return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev, id: file.rev && "f", lists: file.lists})});
       const b = r.request().postDataJSON();
       assert.deepEqual(Object.keys(b).sort(), ["lists", "rev"]);
-      for (const l of b.lists) assert.deepEqual(Object.keys(l).sort(), ["at", "from", "n", "rules", "seen", "via", "view"]);
+      for (const l of b.lists) assert.deepEqual(Object.keys(l).sort(), ["at", "last", "n", "rules", "seen", "via", "view"]);
       if (b.rev !== file.rev) return r.fulfill({status: 409, contentType: "application/json", body: '{"state":"changed"}'});
       file.rev = String(++file.saves).padStart(64, "0"); file.lists = b.lists;
       return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev, id: "f"})});
@@ -332,9 +332,8 @@ module.exports = async function (scenario, origin) {
       await share(other);
       const q = await other.newPage();
       await start(q, p.answers); await open(q);
-      // Data from before that check is not compared with it, and says so.
-      await until("older data", async () => /older data; choose Refresh Data/.test(await q.locator("#actChange").innerText()) || (await card(q, "changed").getAttribute("aria-pressed") !== "true" && (await card(q, "changed").click(), false)));
-      await load(q, 2); await shows(q, all - 1);
+      // The first load here is no check: with data newer than the file's, all but the marked one show.
+      await load(q, 13); await shows(q, all - 1);
       assert.ok(!/No comparison is available/.test(await q.locator("#actBody").innerText()));
       // Marked there while the folder is away: kept there, and said.
       file.away = true; s = file.saves;
@@ -342,17 +341,17 @@ module.exports = async function (scenario, origin) {
       await until("says that it is away", async () => /cannot be reached now/.test(await q.locator("#actChange").innerText()));
       // Meanwhile one here. Back again, both have both.
       file.away = false; await markOne(p); await saved(s + 1);
-      await load(q, 3); await shows(q, all - 3);
+      await load(q, 14); await shows(q, all - 3);
       await until("no longer says so", async () => !/cannot be reached now/.test(await q.locator("#actChange").innerText()));
-      await load(p, 3); await shows(p, all - 3);
+      await load(p, 14); await shows(p, all - 3);
       // An undo travels, too.
       await q.locator("#actSearch").fill("");
       s = file.saves; await markOne(q); await saved(s + 1); await q.locator("#actUnseen").click(); await idle(q); await saved(s + 2);
-      await load(p, 4); await shows(p, all - 3);
+      await load(p, 15); await shows(p, all - 3);
       // A computer whose own copy is gone takes the file's, and never clears it.
       await q.evaluate(() => localStorage.removeItem("permit-dash-visit"));
-      await q.reload(); await quiet(q); await open(q); await shows(q, all - 3);
-      await load(p, 5); await shows(p, all - 3);
+      await q.clock.setFixedTime(at(30)); await q.reload(); await quiet(q); await open(q); await shows(q, all - 3);
+      await load(p, 31); await shows(p, all - 3);
     } finally { await other.close(); }
     // Nothing but numbers and codes: no address, contact or name of anybody.
     assert.ok(!/Example|@|555-01/.test(JSON.stringify(file.lists)));

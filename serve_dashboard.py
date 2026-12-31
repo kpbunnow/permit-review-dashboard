@@ -441,12 +441,12 @@ _SUPPORT_ENV_PROBLEM = not set_support_email(os.environ.get("PERMIT_DASH_SUPPORT
 # its copy came from this one. A folder that cannot be reached is not asked again for
 # a minute, and a request waits only seconds for another one's answer.
 LAST_CHECK_FILE_VERSION = 1
-LAST_CHECK_MAX_BYTES = 6 * 1024 * 1024
+LAST_CHECK_MAX_BYTES = 12 * 1024 * 1024   # ten lists of 8,000 records
 LAST_CHECK_WAIT_SECONDS = 60
 LAST_CHECK_LOCK_SECONDS = 30          # a computer that stopped while saving
 LAST_CHECK_FIELDS = {"view": re.compile(r"[a-z]{1,20}"), "at": re.compile(r"[0-9TZ:.,-]{1,600}"),
                      "via": re.compile(r"[A-Za-z0-9 _./,-]{0,600}"), "rules": re.compile(r"[A-Za-z0-9.]{1,60}"),
-                     "seen": re.compile(r"[0-9TZ:.-]{1,40}"), "from": re.compile(r"[0-9TZ:.-]{1,40}")}
+                     "seen": re.compile(r"[0-9TZ:.-]{1,40}"), "last": re.compile(r"[0-9TZ:.-]{1,40}")}
 LAST_CHECK_RECORD = re.compile(r"[^\x00-\x1f\x7f@]{1,60}")
 LAST_CHECK_STATE = re.compile(r"[^\x00-\x1f\x7f@]{0,600}")
 LAST_CHECK_FOLDER = ""
@@ -538,6 +538,19 @@ def _last_check_read(path):
         return rev, "", []
 
 
+def _last_check_clear(path, mine):
+    """Remove what a computer that stopped while saving left an hour ago."""
+    folder, start = os.path.split(path)
+    for name in os.listdir(folder):
+        full = os.path.join(folder, name)
+        if name.startswith(start + ".") and name.endswith(".tmp") and full != mine:
+            try:
+                if os.stat(mine).st_mtime - os.stat(full).st_mtime > 3600:
+                    os.remove(full)
+            except OSError:
+                pass                  # gone already, or still in use
+
+
 def _last_check_write(path, rev, lists):
     """Save `lists` if the file is still the copy `rev`. (new copy, file id), or
     None when it is not, or when another computer is saving."""
@@ -553,6 +566,7 @@ def _last_check_write(path, rev, lists):
             fh.write(body)
             fh.flush()
             os.fsync(fh.fileno())
+        _last_check_clear(path, mine)
         try:
             os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
         except (FileExistsError, PermissionError):    # Windows refuses one that is just being removed

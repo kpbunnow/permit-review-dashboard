@@ -20,7 +20,7 @@ import serve_dashboard as sd  # noqa: E402
 
 def one(state="BLD-REVIEW~Needs Review~a1~~", **change):
     return dict({"view": "plan", "at": "2099-01-05T15:00:00.000Z,2099-01-05T15:00:01.000Z", "via": "database/live/live,//",
-                 "rules": "2.1a2b3c", "seen": "2099-01-05T15:00:00.000Z", "from": "2099-01-05T15:00:00.000Z", "n": {"BLDNRC-2099-00001": state}}, **change)
+                 "rules": "2.1a2b3c", "seen": "2099-01-05T15:00:00.000Z", "last": "2099-01-05T15:00:00.000Z", "n": {"BLDNRC-2099-00001": state}}, **change)
 
 
 class LastCheck(unittest.TestCase):
@@ -121,7 +121,13 @@ class LastCheck(unittest.TestCase):
         old = os.stat(lock).st_mtime - 2 * sd.LAST_CHECK_LOCK_SECONDS
         os.utime(lock, (old, old))
         self.assertEqual(self.save("", one())[0], 409)
+        left, new = sd.last_check_file() + ".A.tmp", sd.last_check_file() + ".B.tmp"
+        for name in (left, new, os.path.join(self.folder, "other.tmp")):
+            open(name, "w").close()
+        for name in (left, os.path.join(self.folder, "other.tmp")):
+            os.utime(name, (old - 7200, old - 7200))
         self.assertEqual(self.save("", one())[0], 200)
+        self.assertEqual([os.path.exists(left), os.path.exists(new), len(os.listdir(self.folder))], [False, True, 3])
 
     def test_only_record_numbers_and_codes_are_kept(self):
         bad = [one(note="x"), one(view="../x"), one(view="Plan1"), one(at="yesterday"), one(rules="a b"), one(n=[]),

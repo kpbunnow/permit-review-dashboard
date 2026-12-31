@@ -119,8 +119,9 @@ sign-in, but Windows shows who made a file. It holds record numbers, status word
 and short codes for assigned staff. It holds no names, addresses, contacts,
 comments or amounts. If the folder cannot be reached, each computer uses its own
 copy, says so, and joins the two later. When it is turned on, or a file was
-deleted, the older check counts, so some records may show again. If the only
-computers a person used are gone too, the check starts new.
+deleted, what still shows on one computer shows on all, so some records may show
+again. A new computer may need one **Refresh Data** before it shows them. If
+the only computers a person used are gone too, the check starts new.
 
 ### Where problem reports go (6.57)
 
