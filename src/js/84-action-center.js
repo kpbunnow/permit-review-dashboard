@@ -255,7 +255,8 @@ function actionEmptyText(result, x, coverage){
   if (coverage.loading) return "Still loading. Records appear here when they arrive.";
   // Nothing arrived at all: say so, never that nothing needs action.
   if (!coverage.lists) return "No list could be loaded. Choose Refresh Data, or check Accela.";
-  if (x.group === "changed" && !x.kind) return "Nothing changed in the lists that could be compared.";
+  if (x.group === "changed" && (x.kind || x.q || x.view || x.priority || x.staff || x.scope !== "all")) return "No change matches these choices.";
+  if (x.group === "changed") return "Nothing changed in the lists that could be compared.";
   var some = x.q || x.group || x.kind || x.view || x.priority || (x.scope === "all" && x.staff);
   var text = result.total ? "No record matches this card." : some ? "No record matches these choices." :
     x.scope === "mine" ? "No loaded list has work assigned to " + x.me + "." :
@@ -450,6 +451,7 @@ function actionClick(ev){
     visitMark(ACT.shown.rows, x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind, new Date());
     renderActions(); document.getElementById("actCount").focus({preventScroll: true});
   } else if (hit("#actUnseen")) { visitUndo(); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
+  else if (hit("#actRestart")) { visitRestart(new Date()); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
   else if (hit("#actLoad")) actionLoad(false);
   else if (hit("#actLoadIssued")) actionLoad(true);
   else if (hit("#actReset")) actionChoose({q: "", group: "", kind: "", view: "", priority: "", staff: ""});

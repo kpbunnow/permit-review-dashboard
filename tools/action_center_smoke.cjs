@@ -209,6 +209,10 @@ module.exports = async function (scenario, origin) {
     await p.locator("#actSince").selectOption("prev");
     assert.equal(await row.count(), 0, "nothing since the load before");
     await p.locator("#actSince").selectOption("ack");
+    await p.locator("#actSearch").fill("no such place");
+    await p.waitForFunction(() => /No change matches these choices/.test(document.getElementById("actBody").textContent));
+    await p.locator("#actSearch").fill("");
+    await p.waitForFunction(() => document.querySelectorAll("#actBody tbody tr").length === 1);
     // Another section and back, then a failed report: nothing is lost, nothing is made up.
     await p.locator("input[name=section][value=bcr]").locator("..").click(); await quiet(p); await open(p);
     assert.equal(await cardCount(p, "changed"), 1);
@@ -231,9 +235,20 @@ module.exports = async function (scenario, origin) {
     await p.locator("#actSeen").click();
     await p.reload(); await quiet(p); await open(p);
     assert.equal(await cardCount(p, "changed"), 0);
+    // Far fewer records than before: not compared, until the person counts from now.
+    let nth = 0;
+    const all = p.answers["db/certificates"];
+    p.answers["db/certificates"] = [all[0].replace(/<Details [^>]*>/g, r => nth++ % 6 ? "" : r), all[1]]; await refresh();
+    await card(p, "changed").click();
+    assert.match(await p.locator("#actChange").innerText(), /much shorter than before/);
+    await p.locator("#actRestart").click();
+    assert.doesNotMatch(await p.locator("#actChange").innerText(), /much shorter/);
+    assert.equal(await p.evaluate(() => document.activeElement.id), "actCount");
+    p.answers["db/certificates"] = all; await refresh();
+    assert.ok(await cardCount(p, "changed") > 0, "counted from the short list");
+    await p.locator("#actSeen").click();
     // A record that left: its number only.
     p.answers["db/issuance"] = [good[0].replace(/<Details [^>]*RecordID="BLD[^>]*>/, ""), 7]; await refresh();
-    await card(p, "changed").click();
     assert.match(await p.locator("#actBody").innerText(), /No longer in/);
     assert.equal(await p.locator("#actBody .act-details").count(), 0);
   });

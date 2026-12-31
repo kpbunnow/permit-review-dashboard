@@ -72,16 +72,17 @@ test('PI6: one change gives one finding, in its own words', () => {
   one({issuance: row('BLDRES-2099-00001', set('Holds', '1'))}, 'BLDRES-2099-00001', /^Now held: 1 hold or lock applied$/, 'held');
   one({issuance: row('BLDRES-2099-00220', set('ProfCount', '1'))}, 'BLDRES-2099-00220', /^Now ready$/, 'ready');
   one({issuance: row('BLDRES-2099-00226', set('Balance', '0'))}, 'BLDRES-2099-00226', /^Balance no longer due$/, 'paid');
-  one({issuance: row('BLDNRH-2099-00140', r => set('Holds', '1')(set('BuildingCount', '0')(set('BuildingNotIssued', '')(r))))}, 'BLDNRH-2099-00140', /^Can move again\. Now held: 1 hold or lock applied$/, 'again');
-  one({main: row('BLDNRC-2099-00002', set('PlanReview_STATUS', 'Approved'))}, 'BLDNRC-2099-00002', /Review approved/, 'approved');
+  one({issuance: row('BLDNRH-2099-00140', r => set('Holds', '1')(set('BuildingCount', '0')(set('BuildingNotIssued', '')(r))))}, 'BLDNRH-2099-00140', /^Now held: 1 hold or lock applied$/, 'held');
+  one({main: row('BLDNRC-2099-00002', set('PlanReview_STATUS', 'Approved'))}, 'BLDNRC-2099-00002', /Building Code review approved/, 'approved');
   one({issuance: row('ZONSGN-2099-00181', set('Balance', '0'))}, 'ZONSGN-2099-00181', /^Now ready\. Balance no longer due$/, 'ready');   // its review was over before
   one({issuance: row('BLDRES-2099-00001', drop)}, 'BLDRES-2099-00001', /^No longer in /, 'gone');
 });
 
 test('PI6: a payment is never read from a missing balance', () => {
   const s = between({issuance: row('BLDRES-2099-00002', set('Balance', ''))});
-  assert.doesNotMatch(s.said['BLDRES-2099-00002'] || '', /ready/i);
   assert.equal(s.out.rows.length, 1);
+  assert.match(s.said['BLDRES-2099-00002'], /^Now held: Balance not reported/);
+  assert.doesNotMatch(s.said['BLDRES-2099-00002'], /ready|no longer due|move again/i);
 });
 
 test('PI6: a load that failed, is old, or came another way changes nothing and moves nothing', () => {
@@ -117,8 +118,9 @@ test('PI6: a refresh moves the load before, never the last check', () => {
 
 test('PI6: another spelling of one name is no assignment; another person is', () => {
   const D = load();
-  assert.equal(D.staffCode('Katie Mooney'), D.staffCode('Katherine J Mooney'));
-  assert.notEqual(D.staffCode('Pat Example'), D.staffCode('Sam Test'));
+  const same = (a, b) => D.sameStaff(D.staffCode(a), D.staffCode(b));
+  for (const [a, b] of [['Katie Mooney', 'Katherine J Mooney'], ['Bob Example', 'Robert Example'], ['Robert Example', 'Bob Example'], ['Bill Example', 'William Example'], ['Jordan', 'Jordan Example']]) assert.ok(same(a, b), a + ', ' + b);
+  for (const [a, b] of [['Pat Example', 'Sam Test'], ['Pat Example', 'Sam Example'], ['Bob Example', 'Bob Test']]) assert.ok(!same(a, b), a + ', ' + b);
   const s = between({issuance: row('BLDRES-2099-00001', set('AssignedTo', 'Alex Sample'))});
   assert.deepEqual(s.said, {'BLDRES-2099-00001': 'Assigned to Alex Sample'});
 });
@@ -150,6 +152,9 @@ test('PI6: work that left my name is still mine to see, and every card number is
   const ids = o => plain(s.D.actionChangeRows(s.out, x(o), s.records).rows.map(r => r.id));
   assert.ok(ids({scope: 'mine', me: 'Pat Example'}).includes('BLDRES-2099-00001'));
   assert.ok(ids({scope: 'mine', me: 'Alex Sample'}).includes('BLDRES-2099-00001'));
+  const kind = me => s.D.actionChangeRows(s.out, x({scope: 'mine', me}), s.records).rows.find(r => r.id === 'BLDRES-2099-00001').change.kind;
+  assert.equal(kind('Alex Sample'), 'assigned');
+  assert.equal(kind('Pat Example'), 'left', 'given to another is not newly assigned to me');
   assert.deepEqual(ids({scope: 'mine', me: ''}), []);
   assert.deepEqual(ids({q: '00002'}), ['BLDRES-2099-00002']);
   const all = s.D.actionChangeRows(s.out, x({}), s.records);
@@ -163,19 +168,88 @@ test('PI8: the comparison notices each of these mistakes', () => {
   const right = inject => {
     const one = between(paid, null, inject), bad = between(zero, {issuance: {ok: false, stale: true}}, inject), way = between(zero, {issuance: {via: 'report server'}}, inject);
     const cut = between({issuance: x => x.replace(/<Details [^>]*BLDRES[^>]*>/g, '')}, null, inject), gone = between({issuance: row('BLDRES-2099-00001', drop)}, null, inject);
+    const blank = between({issuance: row('BLDRES-2099-00002', set('Balance', ''))}, null, inject);
     const sign = between({issuance: row('ZONSGN-2099-00181', set('Balance', '0'))}, null, inject);
     return JSON.stringify(one.said) === '{"BLDRES-2099-00002":"Now ready. Balance no longer due"}' && !Object.keys(bad.said).length && !Object.keys(way.said).length &&
       !cut.out.rows.some(r => r.kind === 'gone' && r.view.id === 'issue') && gone.out.rows.length === 1 && gone.out.rows[0].kind === 'gone' &&
-      sign.said['ZONSGN-2099-00181'] === 'Now ready. Balance no longer due';
+      !/no longer due/.test(blank.said['BLDRES-2099-00002']) && sign.said['ZONSGN-2099-00181'] === 'Now ready. Balance no longer due';
   };
   assert.equal(right(), true);
   for (const [name, code] of Object.entries({
     'every list compared': 'visitApart = function(b, n){ return n && n.n ? "" : "x"; };',
     'a source that is not current taken in': 'intelSourceState = function(){ return "current"; };',
-    'a payment not noticed': 'visitOwes = function(){ return false; };',
+    'a payment not noticed': 'visitPaid = function(){ return false; };',
+    'a missing balance read as paid': 'visitPaid = function(a, b){ return a.money === "d" && b.money !== "d"; };',
     'gone records forgotten': 'visitListed = function(){ return true; };',
     'at issuance read as approved': 'visitAtIssuance = function(){ return false; }; visitApproved = function(w){ return w.indexOf(CAT_REV_DONE) === 0 || w.indexOf("^") === 0 && w.indexOf(CAT_READY) >= 0; };'
   })) assert.equal(right(code), false, name);
+});
+
+test('PI6: a review approved by another is no change of my own open review, and is named', () => {
+  const s = between({main: row('BLDNRC-2099-00002', set('PlanReview_STATUS', 'Approved'))}), r = s.out.rows[0];
+  const part = {view: s.D.reviewTypeDef('zon'), changes: [{kind: 'status', text: 'Zoning status changed to Under Review'}], staffBefore: []};
+  assert.deepEqual(plain(r.views), ['plan']);
+  // The same record has an open Zoning review of Sam Test.
+  const f = Object.assign({}, r.record.findings[0], {destination: 'zon', staff: 'Sam Test'});
+  const both = {rows: [Object.assign({}, r, {record: {p: r.record.p, findings: r.record.findings.concat(f)}, parts: r.parts.concat(part)})]};
+  const x = {scope: 'mine', me: 'Sam Test', staff: '', view: '', priority: '', q: '', group: 'changed', kind: ''};
+  const mine = s.D.actionChangeRows(both, x, s.records).rows;
+  assert.deepEqual(plain(mine.map(m => m.change.changes.map(c => c.text))), [['Zoning status changed to Under Review']]);
+});
+
+test('PI6: Mark As Seen leaves a list that could not be compared as it was', () => {
+  let n = 0;
+  for (const [why, edit, meta] of [['cut short', {issuance: x => x.replace(/<Details [^>]*>/g, r => n++ % 5 ? '' : r)}, {}], ['another source', {}, {issuance: {via: 'report server'}}], ['failed', {}, {issuance: {ok: false, stale: true}}]]) {
+    const s = between(edit, meta), D = s.D;
+    D.VISIT.data = D.visitClean(s.kept, new Date()); D.VISIT.saved = false; D.VISIT.taken = {now: s.now};
+    D.visitMark([], true, new Date());
+    assert.deepEqual(plain(D.VISIT.data.ack.issue), s.kept.ack.issue, why);
+    // Only on request does it count from now, and only with current data.
+    D.visitRestart(new Date());
+    const again = D.visitChanges(s.records, s.now, D.VISIT.data.ack, D.visitListed);
+    assert.equal(again.apart.some(a => a.view.id === 'issue'), why === 'failed', why);
+    assert.equal(again.rows.length, 0, why);
+  }
+});
+
+test('PI6: a window with an older load compares nothing and moves nothing', () => {
+  const old = visit(), late = visit({issuance: row('BLDRES-2099-00002', set('Balance', '0'))});
+  const kept = plain(late.D.visitTake(late.D.visitEmpty(), late.now, late.at).data);
+  const out = old.D.visitChanges(old.records, old.now, kept.ack, old.D.visitListed);
+  assert.equal(out.rows.length, 0);
+  assert.match(out.apart.filter(a => a.view.id === 'issue')[0].why, /older data/);
+  assert.equal(old.D.visitTake(kept, old.now, new Date()).moved, false);
+  assert.equal(old.D.visitRestarts(kept, old.now).length, 0);
+});
+
+test('PI6: each report a list reads can stop its comparison, and a doubted record has no change', () => {
+  for (const [source, view] of [['issuance', 'plan'], ['tasks', 'plan'], ['main', 'plan'], ['issuance', 'sign'], ['historic', 'hist'], ['main', 'issue']])
+    assert.ok(between(null, {[source]: {ok: false, stale: true}}).out.apart.some(a => a.view.id === view), source + ' for ' + view);
+  const s = between({issuance: row('BLDRES-2099-00002', set('Balance', '0'))});
+  const p = s.D.STATE.byId.get('BLDRES-2099-00002');
+  assert.ok(s.now.issue.n['BLDRES-2099-00002']);
+  p.identity_conflicts = [{source: 'main', keptFrom: 'issuance'}];
+  assert.equal(s.D.visitNow(s.records, s.D.intelContext(new Date(), s.D.STATE.reports)).issue.n['BLDRES-2099-00002'], undefined);
+});
+
+test('PI6: an agency review completed and a certificate fee are said only from the reports\' own words', () => {
+  const D = load(), lu = D.reviewTypeDef('lu'), co = D.reviewTypeDef('co');
+  const text = (a, b, v) => plain(D.visitDiff(a, b, [], v).map(c => c.text));
+  assert.deepEqual(text('SPR-AGENCIES~A / B~~2~', 'SPR-AGENCIES~A / B~~3~', lu), ['1 more agency review complete']);
+  assert.deepEqual(text('SPR-AGENCIES~A / B~~3~', 'SPR-AGENCIES~A / B~~2~', lu), []);
+  assert.deepEqual(text('CO-FEE~A / B~~~d', 'CO-FEE~A / B~~~z', co), ['Certificate fee paid']);
+  assert.deepEqual(text('CO-FEE~A / B~~~d', 'CO-WAITING~A / B~~~d', co), []);
+  assert.deepEqual(text('CO-FEE~A / B~~~d', 'CO-FEE~A / B~~~', co), []);
+});
+
+test('PI10: "nothing" and "no change" are said only when that is so', () => {
+  const D = load(), x = {scope: 'all', me: ''}, count = o => plain(D.BRIEF_ITEMS).map(item => ({item, n: o[item.id] || 0}));
+  const html = (o, skip) => D.briefHtml(count(o), x, {briefOff: '', briefSkip: skip || []}, '9:20 AM', '2026-12-31');
+  assert.match(html({}), /Nothing is late, ready or to check.*no change/);
+  assert.doesNotMatch(html({ready: 72}, ['late', 'ready', 'verify']), /Nothing is late/);
+  assert.doesNotMatch(html({changes: 1}), /no change</);
+  assert.match(html({changes: 1}), /<strong>1<\/strong> change in all/);
+  assert.doesNotMatch(html({changes: 1}, ['changes']), /no change|Since/);
 });
 
 test('PI10: every number of the briefing is the number of records its list shows', () => {

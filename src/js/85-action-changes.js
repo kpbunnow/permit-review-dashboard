@@ -11,14 +11,15 @@
 // Issued Permits is not compared: its list is long and loaded on request.
 //
 // What is kept for a record: its number, the names of the rules that apply,
-// the dashboard's own status words, how many agency reviews are complete, and
-// a short code for each person assigned. No name, address, contact, comment,
+// the dashboard's own status words, how many agency reviews are complete,
+// whether a balance is due (never how much), and a short code for each person
+// assigned. No name, address, contact, comment,
 // amount or description.
 
 var VISIT_KEY = "permit-dash-visit";
 var VISIT_VERSION = 1;
 var VISIT_RULES = 1;             // raise when a rule's meaning changes: the lists then start again
-var VISIT = {raw: null, data: null, saved: true, undo: null, taken: null};
+var VISIT = {raw: null, data: null, saved: true, undo: null, taken: null, expired: false};
 
 // The changes, most useful first: a record is counted under its first.
 var CHANGE_KINDS = [
@@ -28,6 +29,7 @@ var CHANGE_KINDS = [
   {id: "paid",     label: "Balance No Longer Due"},
   {id: "agency",   label: "Agency Review Complete"},
   {id: "assigned", label: "Assigned"},
+  {id: "left",     label: "Assigned To Others"},
   {id: "held",     label: "Newly Held"},
   {id: "status",   label: "Status Changed"},
   {id: "new",      label: "New In A List"},
@@ -40,16 +42,31 @@ function shortCode(text){
   for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
   return h.toString(36);
 }
-// A person: the first initial and a code of the last name. One display name can
-// be spelled another way once more reports are here (33-staff-names.js), and
-// that is no new assignment.
-function staffCode(name){ var s = staffParse(name); return s ? s.first.charAt(0) + "." + (s.last ? shortCode(s.last) : "") : ""; }
-function sameStaff(a, b){ var x = a.split("."), y = b.split("."); return x[0] === y[0] && (x[1] === y[1] || !x[1] || !y[1]); }
+// A person: the first initial, also of the names a nickname stands for (Bob,
+// Robert), and a code of the last name. One display name can be spelled another
+// way once more reports are here (33-staff-names.js), and that is no new assignment.
+function staffCode(name){
+  var s = staffParse(name), initials = "";
+  if (!s) return "";
+  [s.first].concat(STAFF_NICKNAMES[s.first] || []).forEach(function(n){ if (initials.indexOf(n.charAt(0)) < 0) initials += n.charAt(0); });
+  return initials + "." + (s.last ? shortCode(s.last) : "");
+}
+function sameStaff(a, b){
+  var x = a.split("."), y = b.split(".");
+  return x[0].split("").some(function(c){ return y[0].indexOf(c) >= 0; }) && (x[1] === y[1] || !x[1] || !y[1]);
+}
 function hasStaff(codes, code){ return !!code && codes.some(function(c){ return sameStaff(c, code); }); }
 
 // --- What a list says of a record (pure) ------------------------------------
 // Findings that follow the calendar or a location say nothing happened.
 function visitRule(f){ return f.category !== "deadline" && f.basis !== "inferred"; }
+// Whether a report says that money is due ("d") or that none is ("z"). A rule
+// that no longer applies is no payment: the balance may just be missing.
+function visitMoney(p, view){
+  if (view.track === "cof") return p.cof_item && p.cof_item.fee.state === "INVOICED" ? (p.cof_item.fee.paid ? "z" : "d") : "";
+  var n = issuanceNumber(view.track === "itk" ? p.itk_item && p.itk_item.balance : currentIssuanceBalance(p));
+  return n === null ? "" : n > 0 && !underOneCent(n) ? "d" : "z";
+}
 function visitState(p, view, findings){
   var rules = [], words = [], staff = [], tasks = {};
   findings.filter(visitRule).forEach(function(f){
@@ -58,11 +75,11 @@ function visitState(p, view, findings){
     if (staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
     if (!tasks[f.task.id]) { tasks[f.task.id] = true; words.push((f.task.track === "iss" && view.track !== "iss" ? "^" : "") + [f.task.cat || "", f.task.sub || ""].filter(Boolean).join(" / ")); }
   });
-  return [rules.join(","), words.sort().join(";"), staff.sort().join(","), view.track === "lu" ? String(landReadinessFor(p).completed) : ""].join("~");
+  return [rules.join(","), words.sort().join(";"), staff.sort().join(","), view.track === "lu" ? String(landReadinessFor(p).completed) : "", visitMoney(p, view)].join("~");
 }
 function visitParts(text){
   var f = String(text).split("~");
-  return {rules: f[0] ? f[0].split(",") : [], words: f[1] || "", staff: f[2] ? f[2].split(",") : [], done: f[3] === "" || f[3] === undefined ? null : Number(f[3])};
+  return {rules: f[0] ? f[0].split(",") : [], words: f[1] || "", staff: f[2] ? f[2].split(",") : [], done: f[3] === "" || f[3] === undefined ? null : Number(f[3]), money: f[4] || ""};
 }
 var _visitRules = null;
 function visitRuleOf(short){
@@ -72,28 +89,30 @@ function visitRuleOf(short){
   }
   return _visitRules.by[short] || null;
 }
-function visitGroup(parts){ var r = visitRuleOf(parts.rules[0]); return r ? actionGroupOf(r.kind) : ""; }
+function visitKind(parts){ var r = visitRuleOf(parts.rules[0]); return r ? r.kind : ""; }
+function visitGroup(parts){ return visitKind(parts) ? actionGroupOf(visitKind(parts)) : ""; }
 // "^": the review's permit is at Permit Issuance, so its review was over. That
 // it was approved is said only when the review's own status says so.
 function visitApproved(words){ return words !== "" && words.split(";").every(function(w){ return w.indexOf(CAT_REV_DONE) === 0; }); }
 function visitAtIssuance(words){ return words.charAt(0) === "^"; }
-function visitOwes(parts){ return parts.rules.some(function(r){ var rule = visitRuleOf(r); return !!rule && rule.kind === "payment"; }); }
+function visitPaid(a, b){ return a.money === "d" && b.money === "z"; }
 
 // Every meaningful difference of one record in one list: [{kind, text}].
-function visitDiff(before, after, findings){
+function visitDiff(before, after, findings, view){
   var a = visitParts(before), b = visitParts(after), out = [], from = visitGroup(a), to = visitGroup(b);
-  function say(kind, text){ out.push({kind: kind, text: text}); }
+  function say(kind, text){ out.push({kind: kind, text: text}); return out[out.length - 1]; }
   if (to === "ready" && from !== "ready") say("ready", "Now ready");
-  else if (from === "waiting" && to === "attention") say("again", "Can move again");
+  // Only when the City has its own next step: something to check is no way forward.
+  else if (from === "waiting" && visitKind(b) === "staff") say("again", "Can move again");
   if (visitAtIssuance(b.words) && !visitAtIssuance(a.words)) say("status", "Now at Permit Issuance");
-  if (visitApproved(b.words) && !visitApproved(a.words) && !visitAtIssuance(a.words) && findings.some(function(f){ return ["plan", "zon", "hist"].indexOf(reviewTypeDef(f.destination).track) >= 0; })) say("approved", "Review approved");
-  if (visitOwes(a) && !visitOwes(b)) say("paid", "Balance no longer due");
+  if (visitApproved(b.words) && !visitApproved(a.words) && !visitAtIssuance(a.words) && findings.some(function(f){ return ["plan", "zon", "hist"].indexOf(reviewTypeDef(f.destination).track) >= 0; })) say("approved", searchAllViewName(view) + " review approved");
+  if (visitPaid(a, b)) say("paid", view.track === "cof" ? "Certificate fee paid" : "Balance no longer due");
   if (a.done !== null && b.done !== null && b.done > a.done) say("agency", (b.done - a.done) + (b.done - a.done === 1 ? " more agency review" : " more agency reviews") + " complete");
   var added = b.staff.filter(function(s){ return !hasStaff(a.staff, s); });
   if (added.length) {
     var names = [];
     findings.forEach(function(f){ if (f.staff && added.indexOf(staffCode(f.staff)) >= 0 && names.indexOf(f.staff) < 0) names.push(f.staff); });
-    if (names.length) say("assigned", "Assigned to " + names.join(" and "));
+    if (names.length) say("assigned", "Assigned to " + names.join(" and ")).staff = added;
   }
   if (to !== "ready") {
     var held = b.rules.filter(function(r){
@@ -103,7 +122,7 @@ function visitDiff(before, after, findings){
     var why = findings.filter(function(f){ return held.indexOf(f.ruleId.slice(3)) >= 0; }).map(function(f){ return f.explanation; });
     if (why.length) say("held", "Now held: " + why.join("; "));
   }
-  if (!out.length && a.words !== b.words && b.words) say("status", "Status changed to " + visitWords(b.words) + (a.words ? ", from " + visitWords(a.words) : ""));
+  if (!out.length && a.words !== b.words && b.words) say("status", searchAllViewName(view) + " status changed to " + visitWords(b.words) + (a.words ? ", from " + visitWords(a.words) : ""));
   return out;
 }
 function visitWords(words){ return words.split(";").map(function(w){ var f = w.replace("^", "").split(" / "); return f[1] || f[0]; }).join(", "); }
@@ -144,10 +163,16 @@ function visitNow(records, ctx){
   });
   return out;
 }
+function visitOlder(before, now){
+  var then = before.at.split(",");
+  return now.at.split(",").some(function(at, i){ return at < (then[i] || ""); });
+}
 // Why `now` cannot be compared with `before`, or "".
 function visitApart(before, now){
   if (!now || !now.n) return now ? now.why : "it is not loaded";
   if (!before) return "";
+  // Another window of this computer may have taken in, or marked, a later load.
+  if (visitOlder(before, now)) return "this window has older data; choose Refresh Data";
   if (before.via !== now.via) return "its data came from another source than before";
   var was = Object.keys(before.n).length, is = Object.keys(now.n).length;
   if (was >= 20 && is < was / 2) return "it is much shorter than before";
@@ -183,7 +208,11 @@ function visitRead(now){
   var value = null;
   try { value = JSON.parse(raw || "null"); } catch (e) {}
   VISIT.raw = raw;
-  return (VISIT.data = visitClean(value, now));
+  VISIT.data = visitClean(value, now);
+  // Said on the page: the changes before that are gone.
+  if (value && value.ack && typeof value.ack === "object" && Object.keys(value.ack).some(function(id){
+    return value.ack[id] && now.getTime() - Date.parse(value.ack[id].seen) > CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS * 864e5; })) VISIT.expired = true;
+  return VISIT.data;
 }
 function visitWrite(data){
   VISIT.data = data;
@@ -199,7 +228,7 @@ function visitTake(data, now, when){
   Object.keys(now).forEach(function(id){
     var c = now[id];
     if (!c.n) return;
-    var copy = {at: c.at, via: c.via, rules: c.rules, seen: when.toISOString(), n: c.n};
+    var copy = visitCopy(c, when);
     // Other rules: nothing before can be compared, so the list starts again.
     ["ack", "prev", "cur"].forEach(function(part){ if (out[part][id] && out[part][id].rules !== c.rules) { delete out[part][id]; moved = true; } });
     if (!out.ack[id]) { out.ack[id] = copy; moved = true; }
@@ -225,34 +254,32 @@ function visitChanges(records, now, base, listed){
   });
   Object.keys(now).forEach(function(id){ if (now[id].n) Object.keys(now[id].n).forEach(function(r){ present.add(r); }); });
   function add(id, view, list, before){
-    var row = best.get(id), rank = Math.min.apply(null, list.map(function(c){ return changeRank(c.kind); }));
-    if (!row) best.set(id, row = {id: id, view: view, rank: 99, changes: [], staffBefore: [], views: []});
-    list.forEach(function(c){ if (!row.changes.some(function(o){ return o.text === c.text; })) row.changes.push(c); });
-    visitParts(before || "").staff.forEach(function(s){ row.staffBefore.push(s); });
-    row.views.push(view.id);
-    if (rank < row.rank) { row.rank = rank; row.view = view; }
+    if (!best.has(id)) best.set(id, []);
+    best.get(id).push({view: view, changes: list, staffBefore: visitParts(before || "").staff});
   }
   ready.forEach(function(v){
     var was = base[v.id].n, is = now[v.id].n;
     Object.keys(is).forEach(function(id){
       var r = byId.get(id), mine = r ? r.findings.filter(function(f){ return f.destination === v.id; }) : [];
       if (!Object.prototype.hasOwnProperty.call(was, id) && was[id] === undefined) add(id, v, [{kind: "new", text: "New in " + searchAllViewName(v)}]);
-      else if (was[id] !== is[id]) { var d = visitDiff(was[id], is[id], mine); if (d.length) add(id, v, d, was[id]); }
+      else if (was[id] !== is[id]) { var d = visitDiff(was[id], is[id], mine, v); if (d.length) add(id, v, d, was[id]); }
     });
     Object.keys(was).forEach(function(id){
       // In another list now, or here without advice: not gone.
       if (is[id] === undefined && !present.has(id) && !listed(id, v.id)) add(id, v, [{kind: "gone", text: "No longer in " + searchAllViewName(v)}], was[id]);
     });
   });
-  best.forEach(function(row){
-    row.changes.sort(function(a, b){ return changeRank(a.kind) - changeRank(b.kind); });
-    // A record that came into one list and changed in another: the change says more.
-    if (row.changes.length > 1) row.changes = row.changes.filter(function(c){ return c.kind !== "gone"; });
-    row.kind = row.changes[0].kind;
-    row.record = byId.get(row.id) || null;
-    out.rows.push(row);
-  });
+  best.forEach(function(parts, id){ out.rows.push(changeRow(id, parts, byId.get(id) || null)); });
   return out;
+}
+// One record's changes in these lists: the most useful first, each said once.
+function changeRow(id, parts, record){
+  var changes = [];
+  parts.forEach(function(p){ p.changes.forEach(function(c){
+    if (!changes.some(function(o){ return o.text === c.text && o.kind === c.kind; })) changes.push(Object.assign({view: p.view}, c));
+  }); });
+  changes.sort(function(a, b){ return changeRank(a.kind) - changeRank(b.kind); });
+  return {id: id, record: record, parts: parts, changes: changes, kind: changes[0].kind, view: changes[0].view, views: parts.map(function(p){ return p.view.id; })};
 }
 function visitListed(id, viewId){
   var p = STATE.byId && STATE.byId.get(id), v = reviewTypeDef(viewId);
@@ -272,21 +299,27 @@ function actionChangesNow(snap){
   return (taken.result[part] = Object.assign(visitChanges(snap.records, taken.now, data[part], visitListed), {data: data[part]}));
 }
 
-// The rows a choice lists. The people a record had before count too, so work
-// that left my name shows in My Work.
+// The rows a choice lists. Only the lists where the work is, or was, this
+// person's count: another reviewer's approval is no change of mine. Work that
+// left my name shows as assigned to others.
 function actionChangeRows(changes, x, records){
   var words = searchWords(collapse(x.q)), departments = x.scope === "department" ? actionDepartments(records, x.me) : {};
   var who = x.scope === "mine" ? x.me : x.scope === "all" && x.staff !== UNASSIGNED_STAFF ? x.staff : "";
   var kinds = {}, rows = [], total = 0;
   changes.rows.forEach(function(c){
+    if (x.scope === "mine" && !x.me) return;
     var all = c.record ? c.record.findings : [], p = c.record ? c.record.p : STATE.byId && STATE.byId.get(c.id) || null;
     var mine = all.filter(function(f){ return actionFindingPasses(f, x, departments); });
-    if (!mine.length) {
-      var before = (!x.view || c.views.indexOf(x.view) >= 0) && (who ? hasStaff(c.staffBefore, staffCode(who)) : x.scope === "all" && !x.staff);
-      if (!before) return;
-      mine = all;
-    }
-    if (x.scope === "mine" && !x.me) return;
+    var parts = c.parts.filter(function(part){
+      return mine.some(function(f){ return f.destination === part.view.id; }) ||
+        (!x.view || part.view.id === x.view) && (who ? hasStaff(part.staffBefore, staffCode(who)) : x.scope === "all" && !x.staff);
+    }).map(function(part){
+      return !who ? part : Object.assign({}, part, {changes: part.changes.map(function(o){
+        return o.kind === "assigned" && !hasStaff(o.staff, staffCode(who)) ? Object.assign({}, o, {kind: "left"}) : o; })});
+    });
+    if (!parts.length) return;
+    c = changeRow(c.id, parts, c.record);
+    if (!mine.length) mine = all;
     var priority = mine.reduce(function(best, f){ return Math.min(best, f.priority); }, 3);
     if (x.priority && (!mine.length || String(priority) !== String(x.priority))) return;
     if (words.length && !textHasWords(collapse(c.id + " " + (p && p.address || "")), words)) return;
@@ -300,27 +333,36 @@ function actionChangeRows(changes, x, records){
   return {rows: rows, kinds: kinds, total: total};
 }
 
-// Marks what is shown as seen; everything, when no choice narrows it, so the
-// lists then count from now. `Undo` puts the copy of before back.
+// Marks what is shown as seen; every compared list, when no choice narrows it,
+// so those lists then count from now. A list that could not be compared keeps
+// its copy: its changes are not on the page. `Undo` puts the copy of before back.
 function visitMark(rows, whole, when){
   var data = visitRead(when), out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: data.prev, cur: data.cur}, now = VISIT.taken.now;
   VISIT.undo = data.ack;
   if (whole) Object.keys(now).forEach(function(id){
-    var c = now[id];
-    if (!c.n) return;
-    out.ack[id] = {at: c.at, via: c.via, rules: c.rules, seen: when.toISOString(), n: c.n};
-    if (visitApart(out.cur[id], c)) out.cur = Object.assign({}, out.cur, singleKey(id, out.ack[id]));
+    if (now[id].n && !visitApart(out.ack[id], now[id])) out.ack[id] = visitCopy(now[id], when);
   });
   else rows.forEach(function(r){
     r.change.views.forEach(function(id){
       if (!out.ack[id] || !now[id] || !now[id].n) return;
-      if (out.ack[id] === data.ack[id]) out.ack[id] = Object.assign({}, data.ack[id], {n: Object.assign(Object.create(null), data.ack[id].n)});
+      if (out.ack[id] === data.ack[id]) out.ack[id] = Object.assign({}, data.ack[id], {at: now[id].at, n: Object.assign(Object.create(null), data.ack[id].n)});
       if (now[id].n[r.id] === undefined) delete out.ack[id].n[r.id]; else out.ack[id].n[r.id] = now[id].n[r.id];
     });
   });
   visitWrite(out);
 }
-function singleKey(k, v){ var o = {}; o[k] = v; return o; }
+function visitCopy(c, when){ return {at: c.at, via: c.via, rules: c.rules, seen: when.toISOString(), n: c.n}; }
+// The lists that have current data and still cannot be compared (another source,
+// far fewer records) count from now, because the person says so.
+function visitRestarts(data, now){
+  return Object.keys(now).filter(function(id){ return now[id].n && data.ack[id] && visitApart(data.ack[id], now[id]) && !visitOlder(data.ack[id], now[id]); });
+}
+function visitRestart(when){
+  var data = visitRead(when), now = VISIT.taken.now, out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: Object.assign({}, data.prev), cur: Object.assign({}, data.cur)};
+  visitRestarts(data, now).forEach(function(id){ out.ack[id] = out.cur[id] = visitCopy(now[id], when); delete out.prev[id]; });
+  VISIT.undo = null;
+  visitWrite(out);
+}
 function visitUndo(){
   if (!VISIT.undo) return;
   var data = visitRead(new Date());
@@ -346,7 +388,9 @@ function actionChangeBarHtml(changes, result, x){
     (x.since === "prev" ? '' : result.rows.length ? '<button type="button" class="fb-btn" id="actSeen">Mark ' + (result.rows.length === 1 ? "1 Record" : fmtCount(result.rows.length) + " Records") + ' As Seen</button>' : '') +
     (VISIT.undo && x.since !== "prev" ? '<button type="button" class="fb-link" id="actUnseen">Undo</button>' : '') +
     '<span class="act-asof">' + (apart.length ? 'Not compared: ' + esc(apart.join(", ")) + '. ' : '') + 'Issued Permits is not compared.' +
-      (VISIT.saved ? '' : ' This browser could not keep the comparison: it lasts until the page closes.') + '</span>';
+      (VISIT.expired ? ' The last check was more than ' + CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS + ' days ago, so it starts again.' : '') +
+      (VISIT.saved ? '' : ' This browser could not keep the comparison: it lasts until the page closes.') + '</span>' +
+    (VISIT.taken && visitRestarts(data, VISIT.taken.now).length ? '<button type="button" class="fb-link" id="actRestart">Count These Lists From Now</button>' : '');
 }
 function actionChangeKindsHtml(result, x){
   var kinds = CHANGE_KINDS.filter(function(k){ return result.kinds[k.id] || x.kind === k.id; });
@@ -369,11 +413,12 @@ var BRIEF_ITEMS = [
   {id: "again",    label: "can move again",              choose: {group: "changed", kind: "again"}},
   {id: "approved", label: "reviews approved",            one: "review approved", choose: {group: "changed", kind: "approved"}},
   {id: "paid",     label: "no longer owe a balance",     one: "no longer owes a balance", choose: {group: "changed", kind: "paid"}},
-  {id: "assigned", label: "newly assigned",              choose: {group: "changed", kind: "assigned"}}
+  {id: "assigned", label: "newly assigned",              choose: {group: "changed", kind: "assigned"}},
+  {id: "changes",  label: "changes in all",              one: "change in all", choose: {group: "changed", kind: ""}}
 ];
 function briefCounts(result, changed){
   return BRIEF_ITEMS.map(function(b){
-    var n = b.choose.group === "changed" ? changed.kinds[b.choose.kind] : b.choose.kind ? result.kinds[b.choose.kind] : result.groups[b.choose.group];
+    var n = b.choose.group === "changed" ? (b.choose.kind ? changed.kinds[b.choose.kind] : changed.total) : b.choose.kind ? result.kinds[b.choose.kind] : result.groups[b.choose.group];
     return {item: b, n: n || 0};
   });
 }
@@ -386,9 +431,11 @@ function briefHtml(counts, x, prefs, since, today){
       return '<button type="button" class="fb-link act-brief-n" data-act-brief="' + c.item.id + '"><strong>' + fmtCount(c.n) + '</strong> ' + esc(c.n === 1 && c.item.one || c.item.label) + '</button>';
     }).join("");
   }
-  var now = part(false), later = part(true);
-  return '<h3 class="act-brief-t">Daily Briefing</h3>' + (now || '<span>Nothing is late, ready or to check.</span>') +
-    (since ? '<span class="act-brief-s">Since ' + esc(since) + ':</span>' + (later || '<span>no change</span>') : '') +
+  // "Nothing" and "no change" only when that is so, not when a number is not chosen.
+  function none(changed){ return counts.every(function(c){ return !c.n || (c.item.choose.group === "changed") !== changed; }); }
+  var now = part(false) || (none(false) ? '<span>Nothing is late, ready or to check.</span>' : ''), later = part(true) || (none(true) ? '<span>no change</span>' : '');
+  return '<h3 class="act-brief-t">Daily Briefing</h3>' + now +
+    (since && later ? '<span class="act-brief-s">Since ' + esc(since) + ':</span>' + later : '') +
     '<details class="act-brief-c"><summary>Choose</summary><div class="act-brief-m">' + BRIEF_ITEMS.map(function(b){
       return '<label class="arr-check"><input type="checkbox" data-act-brief-item="' + b.id + '"' + (prefs.briefSkip.indexOf(b.id) < 0 ? " checked" : "") + '> ' + esc(b.label.charAt(0).toUpperCase() + b.label.slice(1)) + '</label>';
     }).join("") + '</div></details>' +

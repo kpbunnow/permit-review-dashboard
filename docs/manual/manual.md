@@ -152,16 +152,18 @@ load, so it is added when you select **Load Issued Permits**.
 - **Changed** lists what is different since your last check: now ready, can move
   again, review approved, balance no longer due, assigned, newly held, new in a
   list, or no longer listed. Select **Mark As Seen** when you have read them; a
-  refresh or a restart does not do that for you. **Undo** brings them back.
+  refresh or a restart does not do that for you. After 90 days it starts again. **Undo** brings them back.
   **Compared With** can also show what changed since the load before.
 - A list is compared only when its data is current. The page names the lists it
-  did not compare. [Issued Permits](#issued-permits) is never compared. "No longer
+  did not compare. If a list is much shorter than before, or came another way,
+  **Count These Lists From Now** starts it again. [Issued Permits](#issued-permits) is never compared. "No longer
   listed" means only that: Accela has the reason.
 - The **Daily Briefing** line gives the few numbers worth a look now. Select a
   number to see its records. **Choose** picks the numbers you want. **Hide Until
   Tomorrow** puts it away for the day.
-- These choices and the comparison stay on this computer. It keeps record numbers
-  and statuses, but no names, addresses, contacts or comments.
+- These choices and the comparison stay on this computer. It keeps record numbers,
+  statuses and a short code for each staff member, but no names, addresses,
+  contacts, comments or amounts.
 - **Copy List** copies every record shown, and **Print** prints them.
 - Tick **Open The Dashboard Here** to start here each time, on this computer.
 

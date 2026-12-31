@@ -955,7 +955,7 @@ and of 47,000 931 ms (p95 1,203): in step with the number of permits.
 ### The comparison with the last check (7.91)
 
 Ready, compared and kept in one step, twenty runs, only while the Action Center is open: 1,500 permits
-5 ms (p95 15 ms) and 240 KB on the computer; 6,000 permits 31 ms (p95 44 ms) and 957 KB. Issued Permits is
+10 ms (p95 14 ms) and 246 KB on the computer; 6,000 permits 43 ms (p95 52 ms) and 980 KB. Issued Permits is
 not part of it. It asks for no data of its own.
 
 ### 7.88 against 7.91
