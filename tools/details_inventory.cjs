@@ -374,8 +374,9 @@ module.exports = async function (scenario, origin) {
     };
     await fault("two Accela records, open twice", () => document.querySelector("#drawer .dr-warnings p").remove(), /record identity: sources disagree/i);
     await fault("two Accela records, open twice", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /^Also active/.test(e.textContent)).forEach(e => e.remove()), /also active: Lee Placeholder|also active: Pat Example/i);
-    await fault("Permit Issuance without a status, filed", () => { const d = document.querySelector("#drawer .dd-cell:last-child .rd-sub"); d.textContent = d.textContent.replace("the date it was filed", "intake"); }, /^Filed: 11\/10\/2026$/im);
+    await fault("Permit Issuance without a status, filed", () => { const d = document.querySelector("#drawer .dd-cell:last-child .rd-sub"); d.textContent = d.textContent.replace("the date it was filed", "intake"); document.querySelector("#drawer .pg-date").remove(); }, /^Filed: 11\/10\/2026$/im);
     await fault("Permit Issuance without a status, filed", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /^Status Date/.test(e.textContent)).forEach(e => e.remove()), /Status Date/i);
+    await fault("two reviews and a balance", () => document.querySelector("#drawer .pg-date").textContent = "11/06/2026", /^Intake: 11\/05\/2026$/im);
     await fault("issued, Permit Issuance still open", () => document.querySelector("#drawer .dr-open").remove(), /Permit Issuance: At Permit Issuance/i);
     await fault("issued, two balances", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /\$250/.test(e.textContent)).forEach(e => e.remove()), /Balance Due: \$250/i);
     for (const [name, row] of [["approved, Permit Issuance ready and open", "iss"], ["Site Plan, completion not reported", "lu"]])
