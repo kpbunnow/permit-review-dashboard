@@ -592,6 +592,7 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 ## 7.91 What changed, and the daily briefing
 
+- [#454](https://github.com/kpbunnow/permit-review-dashboard/pull/454) merged at `1f9bab0`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/52995815512/job/164093690689).
 Round 5 of the [Permit Intelligence Engine](../plans/PERMIT_INTELLIGENCE_ENGINE.md): TRIAL-166-P (PI6, PI10).
 
 - D-129, decided by the coordinator: a change stays until the person marks it as seen; a refresh never does. A list is compared only while every report its rules read is current and came the same way as before, and not when it lost more than half its records: those are said, and the copies stay. Kept for at most 90 days, at most 8,000 records a list. Issued Permits is left out: it is long, loaded on request, and its permits leave by date. A record that left every list says only that. A time limit that passes is no change; the briefing counts it.

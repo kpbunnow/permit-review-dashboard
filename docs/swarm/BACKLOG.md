@@ -20,7 +20,7 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Merged and built by CI | [7.90](HISTORY.md#790-the-action-center-for-every-list-and-full-details) |
+| Merged and built by CI | [7.91](HISTORY.md#791-what-changed-and-the-daily-briefing) |
 | Package handed to maintainer | [7.86](HISTORY.md#786-closed-permits-leave-issued-permits), checks reported fine without counts |
 | Staff use confirmed | 7.58 on December 26, 2026. No later publication confirmed |
 
@@ -40,7 +40,7 @@ The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). Firs
 
 | ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
 |---|---|---|---|---|
-| TRIAL-167-S | S / V | PI8, PI9: final adversarial review, speed against 7.88, workstation checklist. Benefit: trust before staff use | none | the measured numbers and the checklist |
+| TRIAL-169-S | maintainer and one more staff member | The [checks on a City computer](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md). Benefit: the advice is known to be right for real permits | a staff package | the page is filled in and signed |
 ## Then
 
 Every row is **proposed**. The order is the maintainer's of December 23, 2026
