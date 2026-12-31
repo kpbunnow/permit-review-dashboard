@@ -2750,18 +2750,29 @@ module.exports = async function (scenario, origin) {
     });
 
     await scenario("7.84: My Review Queue in Online Permits lists everything assigned to that person in the open queue",async p=>{
-      await itRoute(p,()=>itAnswer,()=>dvAnswer);await itOpen(p);
+      // The two sets of cases use some numbers twice, for different Accela
+      // records: a conflict, which is nobody's confirmed work (7.92). So the
+      // issuance cases get numbers of their own here, but for one intake case.
+      const both=itDoc.cases.find(c=>c.expect.queue==='needinfo'&&c.expect.staff).record;
+      const apart=dvAnswer.replace(/RecordID="([A-Z]+)-2099-/g,'RecordID="$1-2098-')
+        .replace(/RecordID="[^"]*"/,'RecordID="'+both+'"');
+      await itRoute(p,()=>itAnswer,()=>apart);await itOpen(p);
       const shown=()=>p.locator('.rec:not(.hidden)').evaluateAll(l=>l.map(r=>r.dataset.recordId).sort());
       let tried=0;
       for(const [view,queue] of [['intake','intake'],['needinfo','needinfo'],['intakeother','other']]){
         await itChip(p,view).click();
         for(const name of new Set(itDoc.cases.filter(c=>c.expect.queue===queue&&c.expect.staff).map(c=>c.expect.staff))){
           await p.locator('#queuePreset').selectOption('mine');await p.locator('#myReviewer').selectOption(name);
-          assert.deepEqual(await shown(),itDoc.cases.filter(c=>c.expect.queue===queue&&c.expect.staff===name).map(c=>c.record).sort(),view+' '+name);tried++;
+          assert.deepEqual(await shown(),itDoc.cases.filter(c=>c.expect.queue===queue&&c.expect.staff===name&&c.record!==both).map(c=>c.record).sort(),view+' '+name);tried++;
         }
       }
       assert.ok(tried>=2,String(tried));
-      // At Permit Issuance: the same permits as that name under Filters.
+      // At Permit Issuance: the permits of that name under Filters, without those
+      // where Accela assigns nobody and the name is only who approved it, or one number has two Accela keys (7.92).
+      const assigned=new Set([...apart.matchAll(/<Details [^>]*>/g)].map(m=>m[0]).filter(r=>/ AssignedTo="[^"]+"/.test(r)).map(r=>/RecordID="([^"]*)"/.exec(r)[1]));
+      const keys={};for(const [r] of apart.matchAll(/<Details [^>]*>/g)){const id=/RecordID="([^"]*)"/.exec(r)[1];(keys[id]=keys[id]||new Set()).add(/AccelaID1=.*AccelaID3="[^"]*"/.exec(r)[0]);}
+      for(const id of Object.keys(keys))if(keys[id].size>1||id===both)assigned.delete(id);
+      let credit=0;
       await itChip(p,'issue').click();await p.locator('#queuePreset').selectOption('all');
       const names=await p.locator('#myReviewer option').evaluateAll(l=>l.map(o=>o.value).filter(Boolean));
       let most=0;
@@ -2771,9 +2782,10 @@ module.exports = async function (scenario, origin) {
         await p.locator('#queuePreset').selectOption('all');
         const box=p.locator('#reviewerList .f-rev[value="'+name+'"]');
         if(!await box.count()||await box.locator('..').evaluate(e=>e.classList.contains('hidden'))){assert.equal(mine.length,0,name);continue;}
-        await box.evaluate(e=>e.click());assert.deepEqual(mine,await shown(),name);await box.evaluate(e=>e.click());
+        await box.evaluate(e=>e.click());const named=await shown();assert.deepEqual(mine,named.filter(id=>assigned.has(id)),name);credit+=named.length-mine.length;await box.evaluate(e=>e.click());
       }
       assert.ok(most>0,'somebody has permits at issuance');
+      assert.ok(credit>0,'an approval without an assignment is there to tell apart');
     });
 
     await scenario("DV2: one permit from online submission through missing information and resubmission to Ready To Issue",async p=>{
