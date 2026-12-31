@@ -130,7 +130,8 @@ Inspections has a route board and appears when its source is enabled.
 The **Action Center** answers three questions: what needs staff, what can move
 now, and what waits for somebody else. It reads the same lists as the rest of
 the dashboard and never decides anything different from them. It does not change
-Accela. Today it covers [Online Permits](#online-permits).
+Accela. It covers every list. [Issued Permits](#issued-permits) takes longer to
+load, so it is added when you select **Load Issued Permits**.
 
 ![The Action Center](images/action-center.png "The cards count records. Each row gives the next action and the reason.")
 
@@ -997,7 +998,7 @@ Select **Full Details** on a row. The window can include:
   who it is assigned to (with **since** and the assignment date, when Accela has
   one; the age does not count from it), and its age with the date it counts from.
   It also says
-  the **Next Step** when one is known, or **Waiting On** when the applicant or
+  the **Next Step**, the same one as in the [Action Center](#action-center), or **Waiting On** when the applicant or
   another review has to act first. When two reports give different balances, or
   different filing dates, both are shown with the name of the report. Read “last
   action by” labels as reported history. Site Plan shows **Agencies Remaining** here, with
@@ -1008,6 +1009,14 @@ Select **Full Details** on a row. The window can include:
   the remaining agencies first. A task whose completion is not reported stays
   here and says so. An issued permit, certificate or intake that still has
   Permit Issuance open says it under **Open Work: Permit Issuance**.
+- **Record Progress**: what is done (a check mark), what is open now (a dot) and what
+  comes next (a circle), with the dates the reports give. At Permit Issuance and
+  for a certificate it lists what is met and, with an exclamation mark, what is
+  still needed. A question mark means that it cannot be confirmed here. Accela has
+  the full history.
+- **Related Records**, when there are any. **Linked in Accela** is a fact. A Site
+  Plan at the same parcel or address is **not linked in Accela**: it can be
+  another project, so confirm it there.
 - **Contacts And Email**, as in the [contact panel](#the-contact-panel-and-email-templates).
   A yellow note above it means some of the data is old or did not load.
 - Completed **Inspections** for an issued permit. Check result, date, type,

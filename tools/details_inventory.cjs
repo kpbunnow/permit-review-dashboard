@@ -288,20 +288,21 @@ module.exports = async function (scenario, origin) {
     assert.deepEqual(Object.keys(wanted), CASES.map(c => c[0]));
     // The comparison itself notices each kind of loss.
     await open(p, CASES[0]);
-    // The City's own work waits on nobody else: no such item (staff, 5.47),
-    // and the other three share the line without a gap, at any width.
+    // The City's own work waits on nobody else: no "Waiting On" (staff, 5.47).
+    // Its next step is the Action Center's (7.90); no gap, at any width.
     for (const width of [1536, 960, 768, 390]) {
       await p.setViewportSize({width, height: 864});
       const line = await p.locator("#drawer .dr-decision").evaluate(e => ({names: [...e.querySelectorAll("dt")].map(x => x.textContent),
         first: e.getBoundingClientRect(), cells: [...e.children].map(x => x.getBoundingClientRect().toJSON())}));
-      assert.deepEqual(line.names, ["Building Code Review", "Assigned To", "Age"]);
+      assert.deepEqual(line.names, ["Building Code Review", "Next Step", "Assigned To", "Age"]);
       if (width > 400) {
-        assert.equal(new Set(line.cells.map(c => c.top)).size, 1, "one line at " + width);
-        line.cells.forEach((c, i) => assert.ok(Math.abs((i < 2 ? line.cells[i + 1].left - 28 : line.first.right) - c.right) < 2, "a gap at " + width + ": " + JSON.stringify(line)));
+        // Four answers fold to two lines on a narrow window, as every other record's do.
+        assert.equal(new Set(line.cells.map(c => c.top)).size, width > 900 ? 1 : 2, "lines at " + width);
+        if (width > 900) line.cells.forEach((c, i) => assert.ok(Math.abs((i < line.cells.length - 1 ? line.cells[i + 1].left - 28 : line.first.right) - c.right) < 2, "a gap at " + width + ": " + JSON.stringify(line)));
       }
     }
     await p.setViewportSize({width: 1536, height: 864});
-    for (const [sel, place] of [[".pick", "controls"], [".dr-comment", "work"], [".dd-cell:nth-child(3)", "first line"], [".dr-work tbody tr", "work"], ["#drawerActions a", "controls"]]) {
+    for (const [sel, place] of [[".pick", "controls"], [".dr-comment", "work"], [".dd-cell:nth-child(4)", "first line"], [".dr-work tbody tr", "work"], ["#drawerActions a", "controls"]]) {
       const gone = await p.evaluate(sel => { const e = document.querySelector("#drawer " + sel), at = document.createComment(""); e.replaceWith(at); window.__back = () => at.replaceWith(e); }, sel);
       const missed = lost(wanted[CASES[0][0]], await p.evaluate(readWindow));
       assert.ok(missed.some(x => x.startsWith(place)), sel + " removed unnoticed");
@@ -373,8 +374,9 @@ module.exports = async function (scenario, origin) {
     };
     await fault("two Accela records, open twice", () => document.querySelector("#drawer .dr-warnings p").remove(), /record identity: sources disagree/i);
     await fault("two Accela records, open twice", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /^Also active/.test(e.textContent)).forEach(e => e.remove()), /also active: Lee Placeholder|also active: Pat Example/i);
-    await fault("Permit Issuance without a status, filed", () => { const d = document.querySelector("#drawer .dd-cell:last-child .rd-sub"); d.textContent = d.textContent.replace("the date it was filed", "intake"); }, /^Filed: 11\/10\/2026$/im);
+    await fault("Permit Issuance without a status, filed", () => { const d = document.querySelector("#drawer .dd-cell:last-child .rd-sub"); d.textContent = d.textContent.replace("the date it was filed", "intake"); document.querySelector("#drawer .pg-date").remove(); }, /^Filed: 11\/10\/2026$/im);
     await fault("Permit Issuance without a status, filed", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /^Status Date/.test(e.textContent)).forEach(e => e.remove()), /Status Date/i);
+    await fault("two reviews and a balance", () => document.querySelector("#drawer .pg-date").textContent = "11/06/2026", /^Intake: 11\/05\/2026$/im);
     await fault("issued, Permit Issuance still open", () => document.querySelector("#drawer .dr-open").remove(), /Permit Issuance: At Permit Issuance/i);
     await fault("issued, two balances", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /\$250/.test(e.textContent)).forEach(e => e.remove()), /Balance Due: \$250/i);
     for (const [name, row] of [["approved, Permit Issuance ready and open", "iss"], ["Site Plan, completion not reported", "lu"]])

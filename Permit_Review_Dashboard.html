@@ -1204,6 +1204,19 @@
   .dr-work, .dr-below { grid-column:1; min-width:0; }
   .dr-reviews { container-type:inline-size; container-name:detail-reviews; min-width:0; }
   .dr-side { position:sticky; top:0; grid-column:2; grid-row:1 / span 2; }
+  /* Record Progress (76-progress.js): the marks are words for a screen reader. */
+  .pg-list, .pg-facts { list-style:none; margin:0; padding:0; }
+  /* relative: keeps the hidden words inside the window's own scrolling. */
+  .pg-list { position:relative; margin:0 0 6px; font-size:13px; }
+  .pg-step { display:flex; gap:8px; padding:3px 0; }
+  .pg-mark { flex:none; display:inline-block; width:14px; text-align:center; font-weight:700; color:var(--muted); }
+  .pg-step.is-now > .pg-mark { color:var(--accent); }
+  .pg-step.is-next strong { font-weight:400; }
+  .pg-date { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .pg-facts { margin:2px 0 0; }
+  .pg-facts li { padding:1px 0; }
+  .pg-mark.is-open { color:var(--warn-chip-ink); }
+  .pg-facts .pg-mark { margin-right:6px; }
   .dr-warnings p { margin:14px 0 0; padding:8px 12px; border-left:3px solid var(--warn-bd); background:var(--warn-bg); color:var(--warn-ink); font-size:13px; }
   .dr-sec-of { font-weight:400; font-size:13px; color:var(--muted); margin-left:4px; }
   .dr-work > .rd-note { margin-top:14px; }
@@ -2092,7 +2105,8 @@ html[data-layout] #saveFiltersBtn, html[data-layout] #workCenterBtn { display: n
 .act-panel { margin: 0 0 18px; }
 html:not([data-layout="actions"]) .act-panel { display: none; }
 .act-bar .fb-row { margin-bottom: 10px; }
-.act-bar .cards { margin: 0; }
+.act-bar .cards { margin: 0; flex-wrap: wrap; }
+.act-bar .search { min-width: 0; }
 .act-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .act-kinds:empty { display: none; }
 .act-kinds .fb-lab { font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -2103,6 +2117,8 @@ html:not([data-layout="actions"]) .act-panel { display: none; }
 .act-card:focus-visible, .act-chip:focus-visible, .act-more:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .act-notice { margin: 0 0 12px; padding: 8px 12px; font-size: 13px; color: var(--ink); background: var(--warn-bg); border: 1px solid var(--warn-bd); border-radius: var(--radius-sm); }
 .act-notice .src-act { margin-left: 6px; }
+.act-notice.act-quiet { padding: 0; background: none; border: 0; color: var(--body); }
+.act-quiet strong { font-weight: 400; }
 .act-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; }
 .act-strip .act-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-left: auto; }
 .act-count { margin: 0; font-size: 13px; font-weight: 600; color: var(--body); }
@@ -2114,7 +2130,7 @@ html:not([data-layout="actions"]) .act-panel { display: none; }
 .act-table tbody tr:hover { background: var(--accent-bg); }
 .act-panel .pid { font-size: inherit; }
 .act-table tbody th { font-size: 14px; }
-.act-bar .fb-field select { max-width: 220px; }
+.act-bar .fb-field select { max-width: 180px; }
 .act-next { width: 36%; }
 .act-table td[data-label="Address"] { min-width: 11em; }
 .act-why { display: block; margin-top: 2px; color: var(--body); overflow-wrap: anywhere; }
@@ -2443,7 +2459,7 @@ html[data-density="compact"] .act-table th, html[data-density="compact"] .act-ta
     </div>
     <div class="act-notice hidden" id="actNotice" role="status"></div>
     <div class="act-strip">
-      <p class="act-count" id="actCount" role="status" aria-live="polite"></p>
+      <p class="act-count" id="actCount" tabindex="-1" role="status" aria-live="polite"></p>
       <span class="act-asof" id="actAsOf"></span>
       <button id="actReset" class="fb-link hidden" type="button">Clear Choices</button>
       <span class="act-acts">
@@ -3708,7 +3724,7 @@ function issuedCategoryBlurbs(why){
 // it to every permit) and `reason` the row's first clause in that queue
 // (59a-issued.js, IWF-B 7.35): rowReason is "" for a permit the queue does
 // not list, so a row never explains a queue it is not in.
-function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, reason){
+function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, reason, todo){
   var names = {}, blurbs = {}, hide = [];
   CATEGORY_ORDER.forEach(function(cat){
     if (cards[cat]) { names[cat] = cards[cat][0]; blurbs[cat] = why + " " + cards[cat][1]; }
@@ -3720,6 +3736,8 @@ function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, re
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     detailLead: "inspections", detailSkip: ["noreview"],
     regroup: regroup, hideCategories: hide,
+    // What the Action Center recommends for it (83a-intelligence-rules.js).
+    todo: todo,
     // A queue picked by its inspections counts only once they have loaded.
     countsNeed: byInspections ? "issuedInspections" : "",
     dateHeading: "Issued", daysHeading: "Days Since Issue",
@@ -4032,28 +4050,34 @@ var REVIEW_TYPES = [
   issuedQueueView("needinsp", "Needs Inspection",
     "Issued more than 90 days ago with no completed inspection.",
     issuedInspectionCategory, issuedInspectionCards("Not Scheduled", "", "Inspection Scheduled"), true,
-    issuedNeedsInspection, issuedReasonNeedsInspection),
+    issuedNeedsInspection, issuedReasonNeedsInspection,
+    {rule: "PI-ISD-NEEDINSP", kind: "staff", priority: 3, action: "Follow up: no inspection yet", unlessBooked: true}),
   issuedQueueView("nextinsp", "Needs Next Inspection",
     "The last completed inspection was more than 45 days ago, or its date is not reported.",
     issuedInspectionCategory, issuedInspectionCards("", "Nothing Scheduled", "Next Inspection Scheduled"), true,
-    issuedNeedsNextInspection, issuedReasonNextInspection),
+    issuedNeedsNextInspection, issuedReasonNextInspection,
+    {rule: "PI-ISD-NEXTINSP", kind: "staff", priority: 3, action: "Follow up: next inspection", unlessBooked: true}),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-Up",
     "The last inspection failed (Failed, Not Ready, No Access or Not Approved) more than 30 days ago, or its date is not reported, and no inspection is scheduled for today or later.",
     issuedFailedCategory, issuedFailedCards(), true,
-    issuedFailedNeedsFollowUp, issuedReasonFailed),
+    issuedFailedNeedsFollowUp, issuedReasonFailed,
+    {rule: "PI-ISD-FAILINSP", kind: "staff", priority: 2, action: "Follow up on the failed inspection"}),
   issuedQueueView("expiring", "About To Expire",
     "Issued 21 to 24 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never Inspected", "Inspected, Nothing Scheduled", "Inspection Scheduled"), false,
-    issuedAboutToExpire, issuedReasonAge),
+    issuedAboutToExpire, issuedReasonAge,
+    {rule: "PI-ISD-EXPIRING", kind: "deadline", priority: 2, action: "Follow up before it expires"}),
   // 6.43 (staff request).
   issuedQueueView("renewal", "Need Renewal Or Final Inspection",
     "Issued more than 24 and up to 28 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never Inspected", "Inspected, Nothing Scheduled", "Inspection Scheduled"), false,
-    issuedNeedsRenewal, issuedReasonAge),
+    issuedNeedsRenewal, issuedReasonAge,
+    {rule: "PI-ISD-RENEWAL", kind: "deadline", priority: 2, action: "Renew it, or finish the inspections"}),
   issuedQueueView("expired", "Expired Close Permit",
     "Issued more than 28 months ago and still on the list.",
     issuedInspectionCategory, issuedInspectionCards("Never Inspected", "Inspected, Nothing Scheduled", "Inspection Scheduled"), false,
-    issuedExpiredToClose, issuedReasonAge),
+    issuedExpiredToClose, issuedReasonAge,
+    {rule: "PI-ISD-EXPIRED", kind: "staff", priority: 3, action: "Close the expired permit"}),
   // Certificate of Occupancy (roadmap CO1, 7.26 trial; rules decided by the
   // maintainer 2026-12-19): its own tab for the staff who issue
   // certificates. Never rename the id "co": saved filters store it.
@@ -4120,7 +4144,7 @@ var VIEW_FIELDS = {
   hideOverdue: ["filters", "boolean"],
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
-  hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"],
+  hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"], todo: ["identity", "object"],
   statusSubs: ["categories", "boolean"],
   sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
@@ -5733,6 +5757,13 @@ function recordViewAttrs(p){
 // loaded lazily for that record only, when details open (92-scoped-sources.js). A section is
 // added with its view, never as a placeholder (FOUNDATION_PLAN F6).
 var DETAIL_SECTIONS = [
+  // PI5 and PI7 (7.90, 76-progress.js).
+  { id: "related", title: "Related Records",
+    applies: function(p){ return !!p && relatedRecords(p).length > 0; },
+    html: function(p){ return relatedRecordsHtml(p); } },
+  { id: "progress", title: "Record Progress",
+    applies: function(p){ return !!p && recordProgress(p).length > 0; },
+    html: function(p){ return progressHtml(p); } },
   // No-review issuance (5.95): Full details says why the permit has no review
   // and where that came from, so nobody takes a blank review as a skipped one.
   { id: "noreview", title: "Reviews",
@@ -10596,7 +10627,7 @@ function issuanceDecision(t, p, current){
   var reasons = (t.reasons || []).slice();
   if (p && p.iss_conflict) reasons = [{kind: "verify", label: "Conflicting evidence", action: "Compare issuance rows", text: "Issuance rows disagree. Check fees, holds and open tasks in Accela"}];
   if (identityConflict(p)) reasons.push({kind: "verify", label: "Record identity", action: "Check record identity", text: "Sources disagree on this record's Accela key; check the record identity in Accela"});
-  if (!current) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh issuance", text: "Issuance data is not current; refresh or check Accela"});
+  if (!current) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh Data, or check Accela", text: "Issuance data is not current; refresh or check Accela"});
   var cat = CAT_NEEDS_REV, sub = SUB_ISS_VERIFY;
   if (!reasons.length) { cat = CAT_READY; sub = SUB_ISS_READY; }
   else if (reasons.every(function(r){ return r.kind === "applicant"; })) { cat = CAT_ON_APPL; sub = SUB_ISS_BALANCE; }
@@ -10605,9 +10636,13 @@ function issuanceDecision(t, p, current){
     if (reasons.some(function(r){ return r.kind === "building"; })) { cat = CAT_IN_LINE; sub = SUB_ISS_BUILDING; }
     else { cat = CAT_NO_PROF; sub = SUB_ISS_PROFESSIONAL; }
   }
+  // What comes first where one thing must: data that can be judged, then the
+  // building permit, then the professional. The rest stay in the comments.
+  var first = !current || identityConflict(p) ? reasons[reasons.length - 1] : p && p.iss_conflict ? reasons[0] :
+    sub === SUB_ISS_VERIFY ? null : reasons.filter(function(r){ return r.kind === (sub === SUB_ISS_BUILDING ? "building" : "professional"); })[0];
   return {
     cat: cat, sub: sub,
-    nextAction: reasons.length === 1 ? reasons[0].action : reasons.length ? "Check all blockers" : "",
+    nextAction: reasons.length === 1 ? reasons[0].action : !reasons.length ? "" : first && first.action || "Check all blockers",
     blockers: reasons.map(function(r){ return r.label; }).join(", "),
     comments: reasons.length ? reasons.map(function(r){ return r.text; }).join("; ") + "." : ""
   };
@@ -19982,6 +20017,13 @@ function drawerClock(p, view, t){
   return recordClock(p, !t || view.track === t.track ? view.id : (REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0] || view).id);
 }
 
+// The Action Center's recommendation for the task the window leads with, so
+// the two never say different things.
+function drawerFinding(p, view, t){
+  var of = view.track === t.track ? view : REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0];
+  return !of ? null : recordFindings(p, [of], intelContext(new Date(), STATE.reports || {})).filter(function(f){ return f.leads && f.task.id === t.id; })[0] || null;
+}
+
 // "Where it stands": the same answers in the same places for every
 // record; one that has nothing to say is left out.
 function drawerDecisionHtml(p, view, t, tasks, lead){
@@ -20004,6 +20046,9 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
   } else {
     var lm = landUseReadyHtml(p, true), left = landRemaining(p, tasks);
     var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t), said = cells.length;
+    // Two records under one number: which one it is comes before any other step.
+    var clash = next && t.track !== "iss" && identityConflict(p) ? drawerFinding(p, view, t) : null;
+    if (clash) next = {label: "Next Step", html: '<strong>' + esc(clash.action) + '</strong>'};
     // My work's sentence: under the next step, or beside the person without one.
     var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
     // A Site Plan record's next step is what its LM workflow says; where it
@@ -20012,6 +20057,11 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     else if (lm) cell("Next Step", lm + (!next ? '' : next.label === "Next Step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>') + mine, "dd-next");
     else if (next) cell(next.label, next.html + mine, "dd-next");
     else if (issuance) cell("Next Step", issuanceTextHtml(p, issuance.text), "dd-next");
+    // The City's own open review: what the Action Center says to do (PI5).
+    else if (t) {
+      var own = drawerFinding(p, view, t);
+      if (own) cell("Next Step", '<strong>' + esc(own.action) + '</strong>' + mine, "dd-next");
+    }
     if (cells.length > said) mine = '';
     if (left.all.length && (lm || left.rows.length) && (!t || t.track === "lu")) {
       // Their names stand in the table right below, unless one has no row there.
@@ -20043,6 +20093,9 @@ function drawerFactsHtml(p, view, lead, t){
   var from = view.track === "iss" && !p.main_intake ? "issuance" : p.intake_from;
   var said = !differs && (lead && lead.id === "intake") ||
     (!differs && clock.days !== null && !!startDate && clock.label === "Since " + start + " " + fmtDate(startDate));
+  // Record Progress, right above, already has this very step and date.
+  said = said || !differs && !!startDate && recordProgress(p).some(function(s){
+    return s.state === "done" && s.label.toLowerCase() === start.toLowerCase() && s.date && fmtDate(s.date) === fmtDate(startDate); });
   var facts = [
     said ? ["", ""] : [start.charAt(0).toUpperCase() + start.slice(1), startDate ? fmtDate(startDate) + (differs && from ? " (" + drawerSourceName(from) + ")" : "") : (p.intake_raw || "")],
     ['Record Type', p.lu_type || ""],
@@ -20345,6 +20398,181 @@ function wireDrawer(){
     var id = btn.closest(".rec").getAttribute("data-record-id");
     openDrawer(id, btn);
   });
+}
+// ============================================================================
+// FULL DETAILS: RECORD PROGRESS AND RELATED RECORDS (PI5, PI7)
+// ============================================================================
+// Progress is what the loaded reports say happened, what is open now with the
+// evidence for it, and the one step that follows by the permit's workflow.
+// Accela keeps more history than these reports send, so the section says it is
+// not complete: a date that is not reported is said to be missing, never worked
+// out, and a step nobody reported is left out, never called done.
+
+// {state: "done" | "aside" | "now" | "next", label, date, text, facts: [{ok, text}]}.
+// ok: true (met), false (still in the way) or null (cannot be relied on now).
+function progressStep(state, label, date, text, facts){
+  return {state: state, label: label, date: date || null, text: text || "", facts: facts || []};
+}
+
+// The evidence at Permit Issuance: every reason still in the way, in the
+// decision's own words (issuanceReasons), and what is met.
+function issuanceProgressFacts(p){
+  var t = p.iss_tasks[0], e = t.evidence, unsure = p.iss_conflict || identityConflict(p);
+  if (unsure) return [{ok: null, text: "The reports disagree on this record. Verify in Accela"}];
+  if (!issuanceDataCurrent()) return [{ok: null, text: "The issuance data is not current"}];
+  var against = t.reasons.map(function(r){ return {ok: false, text: r.text}; });
+  if (t.reasons.some(function(r){ return r.label === "Inconsistent data"; })) return against;
+  return against.concat([
+    [e.balance === 0, "Balance $0"], [e.feeNew === 0, "Every fee is invoiced"], [e.holds === 0, "No holds"],
+    [e.otherOpenCount === 0, "No other open tasks"], [e.needsProfessional && e.professionals > 0, "Licensed professional listed"],
+    [e.buildingCount > 0 && !issuanceBuildingReasons(e).length, "Linked building permit issued"]
+  ].filter(function(f){ return f[0]; }).map(function(f){ return {ok: true, text: f[1]}; }));
+}
+
+// A review's step, from its own status: what the card at issuance is called
+// says nothing of the review.
+function reviewStep(p, track, spec){
+  var status = clean(p[spec.prefix + "_status"]), date = p[spec.prefix + "_status_date"], label = spec.label;
+  if (!p[spec.present] || (track === "plan" && suppressesPlanTrack(p.record_id))) return null;
+  if (!status) return tasksFor(p, track).length && !p.ready ? progressStep("now", label, null, "Not started") : null;
+  var cat = taskCategory(status, track)[0], task = tasksFor(p, track).filter(function(t){ return t.id === spec.id; })[0];
+  // Accela still has the task open: not done, whatever its status says.
+  if ((cat === null || cat === CAT_REV_DONE) && task && reviewTaskOpen(p, task))
+    return progressStep("now", label, date, status + ", task still open in Accela");
+  if (cat === CAT_REV_DONE) return progressStep("done", label, date, status + (date ? "" : ", date not reported"));
+  // Withdrawn or Not Required: nothing was done, and nothing is waited for.
+  if (cat === null) return progressStep("aside", label, null, status);
+  return progressStep("now", label, date, status);
+}
+
+function recordProgress(p){
+  var out = [], item = p.isd_item, cof = p.cof_item, now = STATE.today;
+  function add(s){ if (s) out.push(s); }
+  var filed = p.has_itk && p.itk_item ? p.itk_item.filed : p.iss_filed;
+  var received = filed || (p.from_task_list ? null : p.intake_date);
+  if (received) add(progressStep("done", filed ? "Filed" : p.has_lu && !p.main_intake ? "Opened" : "Intake", received));
+  if (p.has_itk && p.itk_item) add(progressStep("now", "Intake", p.itk_item.date, p.itk_item.status || "No status set"));
+  ["plan", "zon", "hist"].forEach(function(track){
+    REVIEW_TRACKS[track].tasks.forEach(function(spec){ add(reviewStep(p, track, spec)); });
+  });
+  if (p.has_lu) landProgress(p).forEach(add);
+  if (p.has_iss && p.iss_tasks && p.iss_tasks[0])
+    add(progressStep("now", p.iss_tasks[0].label, p.iss_tasks[0].date, "", issuanceProgressFacts(p)));
+  else if (p.ready) add(progressStep("now", "Permit Issuance", null, "", [{ok: null, text: "No issuance information for this permit"}]));
+  var issued = item && item.date || cof && cof.issued;
+  if (issued) add(progressStep("done", "Issued", issued));
+  if (item) {
+    var f = issuedInspectionFacts(item, now), last = f.known && issuedLastParts(f);
+    if (last) add(progressStep("done", "Latest Inspection", f.last.date, [last.type, last.result].filter(Boolean).join(": ") + (f.last.date ? "" : ", date not reported")));
+    else if (f.known) add(progressStep("now", "Inspections", null, "None completed"));
+    if (f.known && f.next && f.next.booked) add(progressStep("next", "Next Inspection", f.next.date, f.next.date ? "Scheduled" : "Scheduled, date not reported"));
+  }
+  if (cof) add(progressStep("now", "Certificate Of Occupancy", cof.coTask.start, "", !certificateDataCurrent(STATE.reports || {}, new Date()) ?
+    [{ok: null, text: "The certificate data is not current"}] :
+    cof.openItems.map(function(text){ return {ok: false, text: text}; }).concat(cof.manualChecks.map(function(text){ return {ok: null, text: "Check by hand: " + text}; }))));
+  // The step that always follows these reviews (Accela's own workflow).
+  if (!issued && !p.ready && !p.has_iss && ((p.has_plan && !suppressesPlanTrack(p.record_id)) || (p.has_zon && !isLetterPermit(p.record_id))))
+    add(progressStep("next", "Permit Issuance", null, ""));
+  // What is done, what is open, what comes next; each in the order above.
+  return ["done", "aside", "now", "next"].reduce(function(all, state){ return all.concat(out.filter(function(s){ return s.state === state; })); }, []);
+}
+
+// A Site Plan record: its agencies in one step, its other tasks one by one.
+function landProgress(p){
+  var r = landReadinessFor(p), parent = CONFIG.LAND_USE.AGENCY_PARENT_TASK, name = collapse(parent), done = [], open = [];
+  (p.lu_tasks || []).forEach(function(t){
+    if (collapse(t.parent) === name || collapse(t.task) === name) return;
+    if (taskCompleted(t)) done.push(progressStep("done", t.task || "Task without a name", t.date, (t.status || "Complete") + (t.date ? "" : ", date not reported")));
+    else if (landUseTaskOpen(t)) open.push(progressStep("now", t.task || "Task without a name", t.date, t.status || "Not started"));
+  });
+  done.sort(function(a, b){ return (a.date || 0) - (b.date || 0); });
+  // Finished only when its own row says so: the queries leave out a parent that is
+  // no longer active, and an absent row proves nothing (landReadiness).
+  var said = (p.lu_tasks || []).some(function(t){ return collapse(t.task) === name && taskCompleted(t); }), unsure = r.check ? r.problems.slice() : [];
+  if (r.total && !unsure.length && !r.parentId && !said) unsure.push("The report has no row for this task");
+  if (r.total) open.push(progressStep(!r.unfinished.length && !r.parentId && !r.check && said ? "done" : "now", parent, r.since, r.completed + " of " + r.total + " agency reviews complete",
+    unsure.map(function(text){ return {ok: null, text: text.replace(/\.$/, "")}; })));
+  return done.concat(open);
+}
+
+var PROGRESS_MARKS = {done: ["\u2713", "Done"], aside: ["\u2013", "Set aside"], now: ["\u25cf", "Open now"], next: ["\u25cb", "Comes next"]};
+var PROGRESS_FACT_MARKS = {"true": ["\u2713", "Met", "is-met"], "false": ["!", "Still needed", "is-open"], "null": ["?", "Cannot be confirmed", "is-unsure"]};
+function progressMark(m, cls){ return '<span class="pg-mark' + (cls ? " " + cls : "") + '"><span aria-hidden="true">' + m[0] + '</span><span class="visually-hidden">' + m[1] + ': </span></span>'; }
+function progressHtml(p){
+  return '<ol class="pg-list">' + recordProgress(p).map(function(s){
+    return '<li class="pg-step is-' + s.state + '">' + progressMark(PROGRESS_MARKS[s.state]) + '<div><strong>' + esc(s.label) + '</strong>' +
+      (s.text ? ' <span class="pg-text">' + esc(s.text) + '</span>' : '') + (s.date ? ' <span class="pg-date">' + esc(fmtDate(s.date)) + '</span>' : '') +
+      (s.facts.length ? '<ul class="pg-facts">' + s.facts.map(function(f){
+        var m = PROGRESS_FACT_MARKS[String(f.ok)];
+        return '<li>' + progressMark(m, m[2]) + issuanceTextHtml(p, f.text) + '</li>';
+      }).join("") + '</ul>' : '') + '</div></li>';
+  }).join("") + '</ol><p class="rd-note">From the loaded reports. Accela has the full history.</p>';
+}
+
+// --- Related records (PI7) --------------------------------------------------
+// Six kinds of relationship, by evidence, never a percentage. Only the first is
+// a fact of Accela; no other completes a requirement or says "its permit".
+var RELATION_KINDS = {
+  linked:       "Linked in Accela",
+  place:        "Same parcel and address",
+  parcel:       "Same parcel only",
+  address:      "Same address only",
+  conflicting:  "Parcel and address disagree",
+  insufficient: "Location not certain"
+};
+// The place words of the 7.59 match (SITE_APPROVAL_PLACES), as one of the six.
+function relationOfPlace(place){
+  var P = SITE_APPROVAL_PLACES;
+  return place === P["parcel and address"] ? "place" : place === P["parcel, address unclear"] ? "parcel" :
+    place === P["address, no parcel to compare"] ? "address" :
+    place === P["parcel, another address"] || place === P["address, another parcel"] ? "conflicting" : "insufficient";
+}
+// The Site Plan records at a building permit's location: the same answer the
+// Site Plan side shows, read from the permit. Built once for each snapshot.
+var _sitePlansOf = {permits: null, index: null};
+function sitePlansAt(p){
+  if (_sitePlansOf.permits !== STATE.permits) {
+    var index = new Map();
+    (STATE.permits || []).forEach(function(s){
+      if (!s.site_approvals) return;
+      ["approved", "check", "older"].forEach(function(kind){
+        s.site_approvals[kind].forEach(function(a){
+          if (!index.has(a.id)) index.set(a.id, []);
+          index.get(a.id).push({site: s, key: a.key, relation: relationOfPlace(a.place)});
+        });
+      });
+    });
+    _sitePlansOf = {permits: STATE.permits, index: index};
+  }
+  if (identityConflict(p)) return [];
+  // The number alone is not the permit: every reported part of its key must agree.
+  return (_sitePlansOf.index.get(p.record_id) || []).filter(function(x){
+    return [p.accela_id1, p.accela_id2, p.accela_id3].every(function(part, i){ return !!part && part === x.key[i]; });
+  });
+}
+// [{html, id, relation, status, about}] : linked building permits first, then the inferred ones.
+function relatedRecords(p){
+  // Two reports disagree on which record this is: nothing is known to be linked to it.
+  if (identityConflict(p)) return [];
+  var seen = {}, out = [], iss = issuanceFactTask(p);
+  (iss && issuanceBuildings(iss.evidence.buildings) || []).concat(p.has_itk && p.itk_item && p.itk_item.buildings || []).forEach(function(b){
+    if (seen[b.id]) return;
+    seen[b.id] = true;
+    out.push({id: b.id, link: relatedPermitLinkHtml(b), relation: "linked", status: b.status, about: "Building permit"});
+  });
+  sitePlansAt(p).forEach(function(x){
+    out.push({id: x.site.record_id, link: permitNumberHtml(x.site.record_id, x.site), relation: x.relation, status: x.site.lu_record_status || "", about: x.site.description || "Site Plan"});
+  });
+  return out;
+}
+function relatedRecordsHtml(p){
+  var list = relatedRecords(p), inferred = list.some(function(r){ return r.relation !== "linked"; });
+  return (inferred ? '<p class="dr-note">The same place is not always the same project. Confirm in Accela.</p>' : '') +
+    '<div class="rd-wrap"><table class="rd-table related-records"><thead><tr><th scope="col">Record</th><th scope="col">Description</th><th scope="col">Record Status</th><th scope="col">Relationship</th></tr></thead><tbody>' +
+    list.map(function(r){
+      return '<tr><th scope="row">' + r.link + '</th><td data-label="Description">' + esc(r.about) + '</td><td data-label="Record Status">' + esc(r.status || "Not reported") +
+        '</td><td data-label="Relationship">' + (r.relation === "linked" ? '<strong>' + esc(RELATION_KINDS.linked) + '</strong>' : esc(RELATION_KINDS[r.relation]) + ', not linked in Accela') + '</td></tr>';
+    }).join("") + '</tbody></table></div>';
 }
 // ============================================================================
 // FILTERING / SORTING / SEARCH HIGHLIGHT
@@ -22174,7 +22402,8 @@ function issuanceUnsure(x){ return !!x.p.iss_conflict || identityConflict(x.p); 
     when: "At Permit Issuance with a fee, hold, open task, record status or missing value that somebody must check",
     applies: function(x){ return issuanceReasonsOf(x, "verify").length > 0; },
     leads: function(x){ return x.t.sub === SUB_ISS_VERIFY && !issuanceStale(x); },
-    action: function(x){ var r = issuanceReasonsOf(x, "verify"); return r.length === 1 && r[0].action ? r[0].action : r.length > 1 ? "Check all blockers" : "Verify in Accela"; },
+    // As its own advice, the queue's own next action, which counts every blocker.
+    action: function(x){ var r = issuanceReasonsOf(x, "verify"); return x.t.sub === SUB_ISS_VERIFY ? onlineAction(x.t) : r.length === 1 && r[0].action ? r[0].action : r.length > 1 ? "Check all blockers" : "Verify in Accela"; },
     why: function(x){ return reasonsText(issuanceReasonsOf(x, "verify")); },
     facts: ["issuanceTask", "balance", "feesNew", "holds", "otherOpen", "professionals", "buildingLinks", "recordStatus"]},
   {id: "PI-ISS-BUILDING", exception: "", name: "Waiting on a building permit", kind: "permit", priority: 3,
@@ -22310,12 +22539,18 @@ function recordFindings(p, views, ctx){
   views.forEach(function(view){
     var rules = intelRulesFor(view.track);
     if (!rules.length) return;
-    tasksFor(p, view.track).forEach(function(t){
+    var tasks = tasksFor(p, view.track);
+    // Listed for its evidence, with no task to show (Site Plan, D-44).
+    if (!tasks.length) tasks = [{none: true, id: "", track: view.track, cat: null, sub: "", rev: "", dept: "", days: null, status: ""}];
+    tasks.forEach(function(t, i){
+      // At Permit Issuance: judged as Online Permits judges it.
+      var at = view.issuanceSubs && t.cat === CAT_READY ? tasksFor(p, "iss")[0] : null, run = at ? intelRulesFor("iss") : rules;
+      t = at || t;
       // The issuance task's reasons live on the reported task, not on the
       // copy the lists read.
-      var own = view.track === "iss" ? (p.iss_tasks || []).filter(function(i){ return i.id === t.id; })[0] : null;
-      var x = {p: p, t: own ? Object.assign({}, t, {reasons: own.reasons}) : t, view: view, ctx: ctx};
-      rules.forEach(function(rule){ if (rule.applies(x)) out.push(makeFinding(rule, x)); });
+      var own = t.track === "iss" ? (p.iss_tasks || []).filter(function(o){ return o.id === t.id; })[0] : null;
+      var x = {p: p, t: own ? Object.assign({}, t, {reasons: own.reasons}) : t, view: view, ctx: ctx, first: !i, none: !!t.none};
+      run.forEach(function(rule){ if (rule.applies(x)) out.push(makeFinding(rule, x)); });
     });
   });
   return out.length > 1 ? out.sort(compareFindings) : out;
@@ -22335,7 +22570,7 @@ function snapshotFindings(permits, ctx){
   permits.forEach(function(p){
     var views = [];
     tracks.forEach(function(track){
-      if (tasksFor(p, track).length) views = views.concat(byTrack[track]);
+      byTrack[track].forEach(function(v){ if (tasksFor(p, track).length || searchAllWithoutTask(v, p)) views.push(v); });
     });
     if (!views.length) return;
     views = searchAllViewsFor(permitMembershipRow(p), p, views);
@@ -22345,6 +22580,226 @@ function snapshotFindings(permits, ctx){
   });
   return out;
 }
+// ============================================================================
+// PERMIT INTELLIGENCE ENGINE: THE RULES OF THE OTHER LISTS (PI3)
+// ============================================================================
+// Building Code, Zoning, Sign/Letter, Historic, Site Plan, Issued Permits and
+// Certificate Of Occupancy. As in 83-intelligence.js, each rule words an answer
+// its list already gives (stageOwner, blockingReviews, landReadinessFor,
+// rowReason, certificateVerdict); none adds a business rule or an age limit.
+//
+// A permit at Permit Issuance in Building Code or Sign/Letter is judged by the
+// PI-ISS rules, as in Online Permits (issuanceTaskFor, recordFindings).
+
+function reviewFact(track, label, source, read){
+  PERMIT_FACTS[track + "Reviews"] = {label: label, source: source, read: function(p){
+    return tasksFor(p, track).length || null;
+  }, text: function(v, p){ return read(p); }};
+}
+function reviewStatesText(p, track){
+  return tasksFor(p, track).map(function(t){
+    return t.label + ": " + taskStatusText(track, t.status, t.sub, t.recordStatus) + (t.rev ? ", " + t.rev : "");
+  }).join("; ");
+}
+reviewFact("plan", "Building Code Review", "main", function(p){ return reviewStatesText(p, "plan"); });
+reviewFact("zon", "Zoning Review", "main", function(p){ return reviewStatesText(p, "zon"); });
+reviewFact("hist", "Historic reviews", "historic", function(p){ return reviewStatesText(p, "hist"); });
+reviewFact("lu", "Site Plan tasks", "landuse", function(p){ return tasksFor(p, "lu").length + " open or completed tasks listed"; });
+PERMIT_FACTS.agencies = {label: "LM agency reviews", source: "landuse",
+  read: function(p){ return p.has_lu && landReadinessFor(p).total || null; },
+  text: function(v, p){ var r = landReadinessFor(p); return r.completed + " of " + r.total + " LM agency reviews explicitly complete"; }};
+PERMIT_FACTS.approvedHere = {label: "Building plan approved here", source: "siteApprovals",
+  read: function(p){ return siteApprovedPermits(p).length || null; },
+  text: function(v, p){ return "Approved building plan at this location: " + siteApprovedPermits(p).map(function(a){ return a.id; }).join(", "); }};
+PERMIT_FACTS.issuedOn = {label: "Issued", source: "issued", read: function(p){ return p.isd_item ? p.isd_item.date : null; },
+  text: function(v){ return "Issued " + fmtDate(v); }};
+PERMIT_FACTS.inspections = {label: "Inspections", source: "issuedInspections",
+  read: function(p){ return p.isd_item && issuedInspectionFacts(p.isd_item, STATE.today).known ? true : null; },
+  text: function(v, p){
+    var f = issuedInspectionFacts(p.isd_item, STATE.today), last = issuedLastParts(f);
+    return (last ? "Last inspection " + [last.result, last.type, last.date].filter(Boolean).join(", ") : "No completed inspections") + "; " + issuedNextText(f);
+  }};
+PERMIT_FACTS.certificate = {label: "Certificate checks", source: "certificates", read: function(p){ return p.cof_item ? p.cof_item.verdict.group : null; },
+  text: function(v, p){ return p.cof_item.openItems.length ? "Still open: " + p.cof_item.openItems.join("; ") : "Nothing the dashboard checks is open"; }};
+PERMIT_FACTS.certificateManual = {label: "Check by hand", source: "certificates", read: function(p){ return p.cof_item ? true : null; },
+  text: function(v, p){ return p.cof_item.manualChecks.length ? "Check by hand: " + p.cof_item.manualChecks.join("; ") : "Nothing flagged to check by hand"; }};
+
+// --- The review lists -------------------------------------------------------
+function reviewOwner(x){ return stageOwner(x.t.cat, x.t.sub, x.t.track); }
+function reviewStatus(x){ return x.t.label + ": " + taskStatusText(x.t.track, x.t.status, x.t.sub, x.t.recordStatus); }
+function atIssuance(x){ return x.t.cat === CAT_READY; }
+[
+  {code: "BLD", track: "plan", what: "Building Code Review", sources: ["main"], fact: "planReviews", pair: true, limits: true},
+  {code: "ZON", track: "zon", what: "Zoning Review", sources: ["main"], fact: "zonReviews", pair: true, limits: true},
+  {code: "HIS", track: "hist", what: "Historic review", sources: ["historic"], fact: "histReviews", limits: true},
+  {code: "SPR", track: "lu", what: "Site Plan task", sources: ["landuse"], fact: "luReviews"}
+].forEach(function(area){
+  function rule(name, def){
+    registerIntelRule(Object.assign({id: "PI-" + area.code + "-" + name, exception: "", track: area.track, sources: area.sources,
+      facts: [area.fact], leads: yes}, def));
+  }
+  // LM Agency Verification waits for its agencies; its own rules follow below.
+  function own(x){ return !x.none && !(area.track === "lu" && x.t.id === landReadinessFor(x.p).parentId); }
+  rule("REVIEW", {name: area.what + " to do", kind: "staff", priority: 2,
+    when: "An open " + area.what + " that waits for the City and names a person",
+    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && !!x.t.rev; },
+    action: function(x){ return x.t.sub === SUB_REV_RECEIVED ? "Review the revision" : x.t.cat === CAT_IN_LINE ? "Start the review" : "Continue the review"; },
+    why: reviewStatus});
+  rule("UNASSIGNED", {name: area.what + " without a reviewer", exception: "EX03", kind: "staff", priority: 2,
+    when: "An open " + area.what + " that waits for the City and names nobody",
+    applies: function(x){ return own(x) && reviewOwner(x) === "ours" && !x.t.rev; },
+    action: function(){ return "Assign a reviewer"; },
+    why: function(x){ return reviewStatus(x) + ", nobody named"; }});
+  if (area.limits) rule("LIMIT", {name: area.what + " near or past its limit", exception: "EX04", kind: "deadline", priority: 1,
+    when: "A " + area.what + " as old as, or older than, its existing Due Soon or Overdue limit",
+    applies: function(x){ return intelUrgent(x.t); }, leads: function(){ return false; },
+    priorityOf: function(x){ return intelUrgency(x.t) === "alert" ? 1 : 2; },
+    action: function(){ return "Check the age limit"; },
+    why: function(x){ return x.t.label + ": " + intelLimitText(x.t); }});
+  rule("APPLICANT", {name: area.what + " waits for the applicant", kind: "applicant", priority: 3,
+    when: "A " + area.what + " with revisions or information asked of the applicant",
+    applies: function(x){ return !x.none && reviewOwner(x) === "applicant"; },
+    action: function(){ return "Wait for the applicant"; },
+    why: reviewStatus});
+  if (area.pair) {
+    rule("OTHER", {name: area.what + " done, another review open", kind: "review", priority: 3,
+      when: "The " + area.what + " is approved and another reported review is not",
+      applies: function(x){ return reviewOwner(x) === "done" && blockingReviews(x.p, area.track).length > 0; },
+      action: function(){ return "Wait for the " + REVIEW_TRACKS[area.track].otherName + " review"; },
+      why: function(x){ return reviewStatus(x) + ". " + REVIEW_TRACKS[area.track].otherName + ": " + blockingReviews(x.p, area.track).join("; "); }});
+    rule("NEXT", {name: "Reviews done, not at Permit Issuance", exception: "EX01", kind: "verify", priority: 2,
+      when: "Every reported Building Code and Zoning review is approved, and no loaded report has the permit at Permit Issuance",
+      sources: ["main", "tasks", "issuance"],
+      applies: function(x){ return x.ctx.issuance && reviewOwner(x) === "done" && !atIssuance(x) && !blockingReviews(x.p, area.track).length && !(x.p.iss_tasks || []).length; },
+      action: function(){ return "Check the next workflow step"; },
+      why: function(x){ return reviewStatus(x) + ". The permit is not at Permit Issuance"; }});
+    rule("WAIT", {name: "Reviews done, next step not known", kind: "source", priority: 3,
+      when: "Every reported Building Code and Zoning review is approved, and the issuance data is missing or not current",
+      sources: ["main", "issuance"],
+      applies: function(x){ return !x.ctx.issuance && reviewOwner(x) === "done" && !atIssuance(x) && !blockingReviews(x.p, area.track).length; },
+      action: function(){ return "Refresh Data, or check Accela"; },
+      why: function(x){ return reviewStatus(x) + ". The issuance data is not current"; }});
+    rule("ISSUANCE", {name: "At Permit Issuance, not checked", exception: "", kind: "verify", priority: 3,
+      when: "The active workflow report has the permit at Permit Issuance and the issuance data does not list it",
+      sources: ["main", "issuance"],
+      applies: function(x){ return atIssuance(x) && !(x.p.iss_tasks || []).length; },
+      action: function(){ return "Check issuance in Accela"; },
+      why: function(){ return "At Permit Issuance; no issuance information for this permit"; }});
+  }
+  rule("STATUS", {name: area.what + " with an unknown status", exception: "EX10", kind: "verify", priority: 3,
+    when: "A " + area.what + " with a status the dashboard does not know",
+    applies: function(x){ return !x.none && reviewOwner(x) === "other"; },
+    action: function(){ return "Check the status in Accela"; },
+    why: reviewStatus});
+});
+
+// --- Site Plan: LM Agency Verification --------------------------------------
+// The answer is landReadinessFor's, unchanged (rule changes wait for the staff).
+function landFor(x){ return landReadinessFor(x.p); }
+function landLive(x){ return x.ctx.landLive === undefined ? (x.ctx.landLive = landSourceCurrent(x.ctx.reports.landuse, x.ctx.now)) : x.ctx.landLive; }
+function lmParent(x){ return !x.none && x.t.id === landFor(x).parentId; }
+[
+  {id: "PI-SPR-ADVANCE", exception: "EX05", name: "LM Agency Verification ready to advance", kind: "ready", priority: 1,
+    when: "The LM Agency Verification task is active and every reported agency review under it is explicitly complete, in live data",
+    applies: function(x){ return lmParent(x) && landFor(x).ready === true && landLive(x); }, leads: yes,
+    action: function(){ return "Verify and advance LM Agency Verification"; },
+    why: function(x){ return "All " + landFor(x).total + " agency reviews are complete"; },
+    facts: ["agencies"]},
+  {id: "PI-SPR-SOURCE", exception: "", name: "LM complete in a copy that is not live", kind: "source", priority: 3,
+    when: "Every agency review is complete in a Site Plan copy that is not live",
+    applies: function(x){ return lmParent(x) && landFor(x).ready === true && !landLive(x); }, leads: yes,
+    action: function(){ return "Refresh Data, or check Accela"; },
+    why: function(){ return "The Site Plan data is not live"; },
+    facts: ["agencies"]},
+  {id: "PI-SPR-CHECK", exception: "EX10", name: "LM workflow to check", kind: "verify", priority: 2,
+    when: "The LM workflow of the record is incomplete or contradicts itself (Check LM Workflow)",
+    applies: function(x){ return x.first && landFor(x).check; }, leads: yes,
+    action: function(){ return "Check the LM workflow in Accela"; },
+    why: function(x){ var r = landFor(x), f = landUseFlagText(x.p, r, ""); return f ? f.heading : r.problems.concat(r.setAside.length ? ["Inactive unfinished subtasks: " + r.setAside.join(", ")] : []).join(" ").replace(/\.$/, ""); },
+    facts: ["agencies"]},
+  {id: "PI-SPR-AGENCIES", exception: "", name: "LM Agency Verification waits for agencies", kind: "review", priority: 3,
+    when: "The LM Agency Verification task is active and at least one agency review under it is not complete",
+    applies: function(x){ return lmParent(x) && !landFor(x).ready && !landFor(x).check; }, leads: yes,
+    action: function(x){ return landFor(x).remainingId ? "Wait for the last agency" : "Wait for the agencies"; },
+    why: function(x){ var r = landFor(x); return r.remainingId ? landUseRemainingText(x.p, r).replace(/\.$/, "") : r.completed + " of " + r.total + " agency reviews complete"; },
+    facts: ["agencies"]},
+  {id: "PI-SPR-LOCATION", exception: "EX06", name: "Building plan approved at this location", kind: "verify", priority: 3, basis: "inferred",
+    when: "A Site Plan record with work left, at a location where a building plan is approved",
+    applies: function(x){ return x.first && siteApprovedPermits(x.p).length > 0; }, leads: function(){ return false; },
+    action: function(){ return "Compare with the building permit"; },
+    why: function(x){ return "Building plan approved at this location: " + siteApprovedPermits(x.p).map(function(a){ return a.id; }).join(", "); },
+    facts: ["approvedHere"]}
+].forEach(function(r){ r.track = "lu"; r.sources = r.id === "PI-SPR-LOCATION" ? ["landuse", "siteApprovals"] : ["landuse"]; registerIntelRule(r); });
+
+// --- Issued Permits: one rule for each queue --------------------------------
+// The queue's own test and reason (rowReason); `todo` on the view names the
+// action. A permit whose inspection is scheduled waits for it.
+REVIEW_TYPES.forEach(function(view){
+  if (!view.todo) return;
+  registerIntelRule({id: view.todo.rule, exception: "", name: view.label, track: view.track, kind: view.todo.kind, priority: view.todo.priority,
+    sources: view.countsNeed ? [view.report, view.countsNeed] : [view.report],
+    when: view.why.replace(/\.$/, "") + (view.todo.unlessBooked ? " No inspection is scheduled" : ""),
+    applies: function(x){
+      if (x.view.id !== view.id || !view.rowReason(x.p, STATE.today)) return false;
+      // Not known whether one is scheduled: the list keeps it under Inspection Scheduled, too.
+      var next = view.todo.unlessBooked && issuedSchedule(x.p.isd_item.insp, STATE.today);
+      return !next || !next.booked && !next.unsure;
+    },
+    leads: yes,
+    action: function(){ return view.todo.action; },
+    why: function(x){ return view.rowReason(x.p, STATE.today); },
+    facts: ["issuedOn", "inspections"]});
+});
+
+// --- Certificate Of Occupancy -----------------------------------------------
+// certificateVerdict decides; the manual checks (such as a commercial permit
+// without a Fire Inspection task) stay in sight beside a ready permit.
+function certificateGroup(x, group){ return x.p.cof_item.verdict.group === group; }
+function certificateLive(x){ return x.ctx.cofLive === undefined ? (x.ctx.cofLive = certificateDataCurrent(x.ctx.reports, x.ctx.now)) : x.ctx.cofLive; }
+function certificateToVerify(x){ return x.p.cof_item.openItems.filter(function(t){ return /(^|: )verify /i.test(t); }); }
+[
+  {id: "PI-CO-READY", exception: "EX12", name: "Certificate ready to issue", kind: "ready", priority: 1,
+    when: "The certificate fee is paid, the building Final and every linked trade Final are approved, and Fire is approved where the permit has it, in current data",
+    applies: function(x){ return certificateGroup(x, "ready") && certificateLive(x); }, leads: yes,
+    // With a check by hand left it can still be issued, but not at once.
+    priorityOf: function(x){ return x.p.cof_item.manualChecks.length ? 2 : 1; },
+    action: function(){ return "Confirm in Accela before issuing"; },
+    why: function(x){ return "Fee paid and nothing else open" + (x.p.cof_item.manualChecks.length ? ". Check by hand: " + x.p.cof_item.manualChecks.join("; ") : ""); },
+    facts: ["certificate", "certificateManual"]},
+  {id: "PI-CO-SOURCE", exception: "", name: "Certificate data is not current", kind: "source", priority: 3,
+    when: "A certificate permit while the certificate data is old or could not be refreshed",
+    applies: function(x){ return !certificateLive(x); }, leads: yes,
+    action: function(){ return "Refresh Data, or check Accela"; },
+    why: function(){ return "The certificate data is not current"; },
+    facts: ["certificate"]},
+  {id: "PI-CO-VERIFY", exception: "EX10", name: "Certificate information to verify", kind: "verify", priority: 2,
+    when: "A certificate permit with missing or conflicting information that somebody must check",
+    applies: function(x){ return certificateLive(x) && certificateGroup(x, "waiting") && certificateToVerify(x).length > 0; }, leads: yes,
+    action: function(){ return "Verify in Accela"; },
+    why: function(x){ return certificateToVerify(x).join("; "); },
+    facts: ["certificate"]},
+  {id: "PI-CO-FEE", exception: "", name: "Certificate waits only for its fee", kind: "payment", priority: 3,
+    when: "Only the certificate fee is still open",
+    applies: function(x){ return certificateLive(x) && x.p.cof_item.openItems.join() === "Certificate fee not paid"; }, leads: yes,
+    action: function(){ return "Check payment"; },
+    why: function(){ return "Certificate fee not paid"; },
+    facts: ["certificate"]},
+  {id: "PI-CO-WAITING", exception: "", name: "Certificate waits for other work", kind: "review", priority: 3,
+    when: "An inspection, Fire or a linked trade permit is still open",
+    applies: function(x){
+      var open = x.p.cof_item.openItems;
+      return certificateLive(x) && certificateGroup(x, "waiting") && open.length > certificateToVerify(x).length && open.join() !== "Certificate fee not paid";
+    }, leads: yes,
+    action: function(){ return "Wait for the open items"; },
+    why: function(x){ var skip = certificateToVerify(x); return x.p.cof_item.openItems.filter(function(t){ return skip.indexOf(t) < 0; }).join("; "); },
+    facts: ["certificate"]},
+  {id: "PI-CO-CLEANUP", exception: "", name: "Certificate task to clean up", kind: "verify", priority: 3,
+    when: "The certificate task is open with no invoiced fee, or with a status that says nothing is left to issue",
+    applies: function(x){ return certificateLive(x) && certificateGroup(x, "cleanup"); }, leads: yes,
+    action: function(x){ return x.p.cof_item.verdict.settled ? "Complete the certificate task" : "Close the task or correct the fee"; },
+    why: function(x){ return x.p.cof_item.verdict.reason; },
+    facts: ["certificate"]}
+].forEach(function(r){ r.track = "cof"; r.sources = ["certificates"]; registerIntelRule(r); });
 // ============================================================================
 // ACTION CENTER (PI4; docs/plans/PERMIT_INTELLIGENCE_ENGINE.md)
 // ============================================================================
@@ -22378,7 +22833,7 @@ function actionSnapshot(){
   var was = ACT.snapshot, now = new Date();
   var key = [STATE.evidenceKey, STATE.today && STATE.today.getTime(), STATE.onlineBlocked, REVIEW_TYPES.map(function(v){
     return intelRulesFor(v.track).length ? intelSourceKey(v.report || "main", now) : "";
-  }).join()].join("|");
+  }).join(), landSourceCurrent((STATE.reports || {}).landuse, now), certificateDataCurrent(STATE.reports || {}, now)].join("|");
   if (was && was.permits === STATE.permits && was.key === key) return was;
   var ctx = intelContext(now, STATE.reports || {});
   return (ACT.snapshot = {permits: STATE.permits, key: key, ctx: ctx, records: snapshotFindings(STATE.permits || [], ctx)});
@@ -22425,7 +22880,8 @@ function actionRows(records, x){
     kinds[f.category] = (kinds[f.category] || 0) + 1;
     if (x.group && f.group !== x.group) return;
     if (x.kind && f.category !== x.kind) return;
-    rows.push({p: r.p, main: f, others: actionOthers(f, mine), priority: priority, days: f.days});
+    rows.push({p: r.p, main: f, others: actionOthers(f, mine), priority: priority, days: f.days,
+      late: mine.some(function(o){ return o.category === "deadline" && o.priority === 1; })});
   });
   rows.sort(actionOrder(x.sort));
   return {rows: rows, groups: groups, kinds: kinds, total: total};
@@ -22443,7 +22899,8 @@ function actionOrder(sort){
   // No date is never the newest: it goes last in both.
   if (sort === "newest") return function(a, b){ return (age(a) < 0) - (age(b) < 0) || age(a) - age(b) || number(a, b); };
   return function(a, b){
-    return a.priority - b.priority ||
+    // Past its limit before anything else, then what can be finished now.
+    return a.priority - b.priority || (a.late ? 0 : 1) - (b.late ? 0 : 1) ||
       ACTION_KINDS.indexOf(actionKind(a.main.category)) - ACTION_KINDS.indexOf(actionKind(b.main.category)) ||
       age(b) - age(a) || number(a, b);
   };
@@ -22464,6 +22921,7 @@ function actionCoverage(reports, now){
     }
     if (m.view.queueOf && gone[m.view.queueOf] === m.why) return;
     missing.push({name: name(m.view) + (m.source ? ", " + ADDED_RECORDS[m.source] : ""),
+      onRequest: searchAllLoadable(m) && actionOnRequest(m),
       why: m.why === "unverified" ? "cannot be shown until the active workflow report is current" : m.why});
   });
   var oldest = null;
@@ -22514,6 +22972,8 @@ function actionLoad(onRequest){
     });
   });
   loadMoreReports(ids);
+  // The button goes while they load: the keyboard goes to the count below it.
+  document.getElementById("actCount").focus({preventScroll: true});
 }
 // The reports the section asks for when it is opened: short lists. The Issued
 // Permits queries are long, so they are loaded only when somebody asks.
@@ -22552,6 +23012,11 @@ function actionKindsHtml(result, x){
 function actionAgeText(days){ return days === null || days === undefined ? "Not reported" : String(days); }
 function actionStaffText(f){ return f.staff || (REVIEW_TRACKS[f.task.track].kind === "record" && f.task.track !== "itk" ? "" : "Unassigned"); }
 
+// A further finding on the same review does not name the review again.
+function actionAlsoText(main, also){
+  var name = main.slice(0, main.indexOf(": ") + 2);
+  return name.length > 2 && also.indexOf(name) === 0 ? also.slice(name.length) : also;
+}
 function actionRowHtml(r){
   var f = r.main, id = r.p.record_id, view = reviewTypeDef(f.destination), name = searchAllViewName(view);
   var why = issuanceTextHtml(r.p, f.explanation);
@@ -22560,7 +23025,7 @@ function actionRowHtml(r){
     '<th scope="row">' + permitNumberHtml(id, r.p) + '</th>' +
     '<td data-label="Address">' + esc(r.p.address || "") + '</td>' +
     '<td data-label="Next Action" class="act-next"><strong>' + esc(f.action) + '</strong><span class="act-why">' + why +
-      (r.others.length ? '. Also: ' + r.others.map(function(o){ return issuanceTextHtml(r.p, o.explanation); }).join("; ") : '') + '</span></td>' +
+      (r.others.length ? '. Also: ' + r.others.map(function(o){ return issuanceTextHtml(r.p, actionAlsoText(f.explanation, o.explanation)); }).join("; ") : '') + '</span></td>' +
     '<td data-label="Staff">' + esc(actionStaffText(f)) + '</td>' +
     '<td data-label="Days" class="act-days">' + esc(actionAgeText(r.days)) + '</td>' +
     '<td class="act-open"><button type="button" class="details-btn act-details" data-act-key="d:' + esc(id) + '" aria-haspopup="dialog" aria-label="Full Details for ' + esc(id) + '">Full Details</button>' +
@@ -22640,6 +23105,8 @@ function renderActions(){
   var focus = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-act-key");
   actionFill("actNotice", noticeHtml);
   document.getElementById("actNotice").classList.toggle("hidden", !noticeHtml);
+  // Only the long list nobody asked for is left out: said, but no warning.
+  document.getElementById("actNotice").classList.toggle("act-quiet", !coverage.doubtful.length && !coverage.missing.some(function(m){ return !m.onRequest; }));
   actionFill("actCards", actionCountsHtml(result, x));
   actionFill("actKinds", actionKindsHtml(result, x));
   document.getElementById("actCount").textContent = fmtCount(result.rows.length) + (result.rows.length === 1 ? " record" : " records") +

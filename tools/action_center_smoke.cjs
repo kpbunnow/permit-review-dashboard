@@ -30,7 +30,8 @@ module.exports = async function (scenario, origin) {
   const open = async p => { await p.locator('input[name=section][value=act]').locator("..").click(); await quiet(p); await settled(p); };
   // Its own lists are asked for when it opens: wait until each has come or failed.
   const settled = p => p.waitForFunction(() => !/Still loading/.test(document.getElementById("actBody").textContent) && !/\(loading\)/.test(document.getElementById("actNotice").textContent));
-  const rows = p => p.evaluate(() => [...document.querySelectorAll("#actBody tbody tr")].map(r => ({id: r.dataset.recordId, view: r.dataset.view, action: r.querySelector("strong").textContent})));
+  // Every row, not only the first 100 drawn.
+  const rows = p => p.evaluate(() => { for (let b; (b = document.querySelector("#actBody .act-more"));) b.click(); return [...document.querySelectorAll("#actBody tbody tr")].map(r => ({id: r.dataset.recordId, view: r.dataset.view, action: r.querySelector("strong").textContent})); });
   const card = (p, id) => p.locator('[data-act-group="' + id + '"]');
   const cardCount = async (p, id) => Number((await card(p, id).locator(".card-n").innerText()).replace(/,/g, ""));
 
@@ -56,9 +57,10 @@ module.exports = async function (scenario, origin) {
     // The lists themselves, by view.
     const byView = {};
     all.forEach(r => (byView[r.view] = byView[r.view] || []).push(r.id));
-    assert.deepEqual(Object.keys(byView).filter(v => ["issue", "intake", "needinfo"].includes(v)).sort(), ["intake", "issue", "needinfo"]);
-    await p.locator('input[name=section][value=bcr]').locator("..").click();
-    for (const view of ["issue", "intake", "needinfo"]) {
+    const views = Object.keys(byView).sort();
+    for (const v of ["co", "hist", "intake", "issue", "lu", "needinfo", "plan", "sign", "zon"]) assert.ok(views.includes(v), v + " in " + views);
+    for (const view of views) {
+      await p.locator('input[name=section][value=' + (view === "lu" ? "lu" : "bcr") + ']').locator("..").click();
       await p.locator('input[name=rt][value=' + view + ']').evaluate(e => e.click()); await quiet(p);
       const listed = await p.evaluate(() => [...document.querySelectorAll("#list .rec:not(.hidden)")].map(r => r.dataset.recordId));
       for (const id of byView[view]) assert.ok(listed.includes(id), id + " in " + view);
@@ -82,6 +84,28 @@ module.exports = async function (scenario, origin) {
     // Refreshing keeps the place.
     await p.locator("#refreshBtn").evaluate(e => e.click()); await quiet(p);
     assert.equal(await p.evaluate(() => document.activeElement.dataset.actKey), "d:" + id);
+  });
+
+  await scenario("Action Center: Full Details gives the row's own next action, its progress and the linked permits", async p => {
+    await start(p); await open(p);
+    await p.waitForFunction(() => document.querySelectorAll("#actBody tr").length > 20);
+    while (await p.locator(".act-more").count()) await p.locator(".act-more").click();
+    // The first row of each list and action, one window each.
+    const picks = await p.evaluate(() => { const o = {}; document.querySelectorAll("#actBody tr[data-view]").forEach(r => {
+      const act = r.querySelector(".act-next strong"); if (act) o[r.dataset.view + "|" + act.textContent.trim()] = o[r.dataset.view + "|" + act.textContent.trim()] || r.querySelector(".act-details").dataset.actKey; }); return o; });
+    let linked = 0, said = 0;
+    for (const k of Object.keys(picks)) {
+      const [view, action] = k.split("|");
+      await p.locator(`[data-act-key="${picks[k]}"]`).click(); await p.waitForSelector("#drawer:not(.hidden)");
+      const w = await p.evaluate(() => ({step: [...document.querySelectorAll("#drawer .dd-cell.dd-next")].map(e => e.textContent).join(" "),
+        progress: document.querySelectorAll("#drawer .pg-step").length, related: [...document.querySelectorAll("#drawer .related-records tbody tr")].map(e => e.textContent).join(" "),
+        folded: !!document.querySelector("#drawer details .pg-step")}));
+      assert.ok(w.progress > 0 && !w.folded, k + ": progress in sight");
+      if (/^Next Step/.test(w.step) && !["lu", "co", "issued"].includes(view) && !/readiness not verified/.test(w.step)) { said++; assert.ok(w.step.includes(action), k + " / " + w.step); }
+      if (/Linked in Accela/.test(w.related)) linked++;
+      await p.keyboard.press("Escape");
+    }
+    assert.ok(said >= 5 && linked >= 1, said + " / " + linked);
   });
 
   await scenario("Action Center: a row opens its list on that record, and the choices are kept for the way back", async p => {
@@ -126,6 +150,7 @@ module.exports = async function (scenario, origin) {
 
   await scenario("Action Center: a report that fails or never came is named, and nothing it decided stays ready", async p => {
     await start(p); await open(p);
+    await p.locator("#actView").selectOption("issue");
     assert.ok(await cardCount(p, "ready") > 0);
     p.answers["db/issuance"] = null;
     await p.locator("#refreshBtn").evaluate(e => e.click()); await quiet(p);
@@ -152,10 +177,11 @@ module.exports = async function (scenario, origin) {
     await start(p, {"db/intake": null}); await open(p);
     p.answers["db/intake"] = [D.intake(), 2];
     const before = Object.assign({}, p.asked);
-    await p.locator("#actLoad").click(); await quiet(p);
-    await p.waitForFunction(n => document.querySelectorAll("#actBody tbody tr").length === n, all);
+    await p.locator("#actLoad").focus(); await p.keyboard.press("Enter"); await quiet(p);
+    await p.waitForFunction(n => document.getElementById("actCount").textContent === n + " records", all);
     const again = Object.keys(p.asked).filter(k => p.asked[k] !== (before[k] || 0));
     assert.deepEqual(again, ["db/intake"]);
+    assert.equal(await p.evaluate(() => document.activeElement === document.body), false, "the keyboard keeps its place");
   });
 
   await scenario("Action Center: opening on it says loading, then failed, never that nothing needs action", async p => {
@@ -177,6 +203,13 @@ module.exports = async function (scenario, origin) {
   await scenario("Action Center: the long Issued Permits queries are not run for it", async p => {
     await start(p); await open(p);
     assert.equal(p.asked["db/issued"], undefined);
+    assert.match(await p.locator("#actNotice.act-quiet").innerText(), /Not included: Issued Permits/);
+    const before = Object.assign({}, p.asked);
+    await p.locator("#actLoadIssued").click(); await quiet(p);
+    await p.waitForFunction(() => document.getElementById("actNotice").classList.contains("hidden"));
+    assert.deepEqual(Object.keys(p.asked).filter(k => p.asked[k] !== (before[k] || 0)).sort(), ["db/issued", "db/issued_contacts", "db/issued_inspections"]);
+    await p.locator("#actView").selectOption("expired");
+    assert.ok((await rows(p)).every(r => r.action === "Close the expired permit"));
   });
 
   await scenario("Action Center: fits common screens in both themes and densities, with WCAG 2.2 AA contrast and targets", async p => {

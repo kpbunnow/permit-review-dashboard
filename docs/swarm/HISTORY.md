@@ -230,6 +230,7 @@ When authors finished was not recorded then.
 | D-125 | A building permit at issuance needs a licensed professional on its record: without one it is Needs Professional, not Ready To Issue (Online Permits and Building Code; not sign permits) | the maintainer, December 30, 2026: "the permit must have a licensed professional listed in order to be able to issue the permit" |
 | D-126 | Permit Issuance completed as Re-Issue Permit is issued, in every view | the maintainer, December 30, 2026: "it didn't recognize the re-issued status" |
 | D-127 | The Action Center is a section of its own beside the others; it recommends only what the lists already decide, and sets no new limit | the maintainer's directive, December 30, 2026; details by the coordinator (D-73, D-74), in [7.89](#789-the-action-center-first-part) |
+| D-128 | Where several things hold a permit at issuance, the next action names what comes first; "Check all blockers" only among checks | the coordinator (D-73, D-74), in [7.90](#790-the-action-center-for-every-list-and-full-details) |
 | D-116 | Refresh Data stays on the screen while a list scrolls, in every section | the maintainer, December 29, 2026: "I'd like that to always be available to them" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
@@ -587,6 +588,14 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - Merged as #448. Staff package 7.86 handed to the maintainer on December 30, 2026, in place of 7.85, which was not published: 7.58 to 7.86 and back rehearsed; the page itself is the same as in 7.85.
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
+
+## 7.90 The Action Center for every list, and Full Details
+
+Rounds 3 and 4 of the [Permit Intelligence Engine](../plans/PERMIT_INTELLIGENCE_ENGINE.md): TRIAL-164-P (PI3, PI4), TRIAL-165-G (PI5, PI7).
+
+- D-128, decided by the coordinator: where several things hold a permit at issuance, the next action names the one that comes first by the existing rules (D-97, D-125) in place of "Check all blockers"; that phrase stays where only checks are open. The card, the status and the reasons do not change. The test that compares the window with the Action Center found the two disagreeing.
+- Decided by the coordinator: Record Progress says only what a loaded report says. A missing date is named as missing, a review Accela still has open is not done, and the line under it says that Accela has the full history. Six kinds of relationship by evidence; only an Accela link is called linked. The Site Plan side keeps its words of 7.59.
+- D-94: staff benefit: one place for all work, and the reason beside the advice.
 
 ## 7.89 The Action Center, first part
 

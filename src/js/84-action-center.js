@@ -31,7 +31,7 @@ function actionSnapshot(){
   var was = ACT.snapshot, now = new Date();
   var key = [STATE.evidenceKey, STATE.today && STATE.today.getTime(), STATE.onlineBlocked, REVIEW_TYPES.map(function(v){
     return intelRulesFor(v.track).length ? intelSourceKey(v.report || "main", now) : "";
-  }).join()].join("|");
+  }).join(), landSourceCurrent((STATE.reports || {}).landuse, now), certificateDataCurrent(STATE.reports || {}, now)].join("|");
   if (was && was.permits === STATE.permits && was.key === key) return was;
   var ctx = intelContext(now, STATE.reports || {});
   return (ACT.snapshot = {permits: STATE.permits, key: key, ctx: ctx, records: snapshotFindings(STATE.permits || [], ctx)});
@@ -78,7 +78,8 @@ function actionRows(records, x){
     kinds[f.category] = (kinds[f.category] || 0) + 1;
     if (x.group && f.group !== x.group) return;
     if (x.kind && f.category !== x.kind) return;
-    rows.push({p: r.p, main: f, others: actionOthers(f, mine), priority: priority, days: f.days});
+    rows.push({p: r.p, main: f, others: actionOthers(f, mine), priority: priority, days: f.days,
+      late: mine.some(function(o){ return o.category === "deadline" && o.priority === 1; })});
   });
   rows.sort(actionOrder(x.sort));
   return {rows: rows, groups: groups, kinds: kinds, total: total};
@@ -96,7 +97,8 @@ function actionOrder(sort){
   // No date is never the newest: it goes last in both.
   if (sort === "newest") return function(a, b){ return (age(a) < 0) - (age(b) < 0) || age(a) - age(b) || number(a, b); };
   return function(a, b){
-    return a.priority - b.priority ||
+    // Past its limit before anything else, then what can be finished now.
+    return a.priority - b.priority || (a.late ? 0 : 1) - (b.late ? 0 : 1) ||
       ACTION_KINDS.indexOf(actionKind(a.main.category)) - ACTION_KINDS.indexOf(actionKind(b.main.category)) ||
       age(b) - age(a) || number(a, b);
   };
@@ -117,6 +119,7 @@ function actionCoverage(reports, now){
     }
     if (m.view.queueOf && gone[m.view.queueOf] === m.why) return;
     missing.push({name: name(m.view) + (m.source ? ", " + ADDED_RECORDS[m.source] : ""),
+      onRequest: searchAllLoadable(m) && actionOnRequest(m),
       why: m.why === "unverified" ? "cannot be shown until the active workflow report is current" : m.why});
   });
   var oldest = null;
@@ -167,6 +170,8 @@ function actionLoad(onRequest){
     });
   });
   loadMoreReports(ids);
+  // The button goes while they load: the keyboard goes to the count below it.
+  document.getElementById("actCount").focus({preventScroll: true});
 }
 // The reports the section asks for when it is opened: short lists. The Issued
 // Permits queries are long, so they are loaded only when somebody asks.
@@ -205,6 +210,11 @@ function actionKindsHtml(result, x){
 function actionAgeText(days){ return days === null || days === undefined ? "Not reported" : String(days); }
 function actionStaffText(f){ return f.staff || (REVIEW_TRACKS[f.task.track].kind === "record" && f.task.track !== "itk" ? "" : "Unassigned"); }
 
+// A further finding on the same review does not name the review again.
+function actionAlsoText(main, also){
+  var name = main.slice(0, main.indexOf(": ") + 2);
+  return name.length > 2 && also.indexOf(name) === 0 ? also.slice(name.length) : also;
+}
 function actionRowHtml(r){
   var f = r.main, id = r.p.record_id, view = reviewTypeDef(f.destination), name = searchAllViewName(view);
   var why = issuanceTextHtml(r.p, f.explanation);
@@ -213,7 +223,7 @@ function actionRowHtml(r){
     '<th scope="row">' + permitNumberHtml(id, r.p) + '</th>' +
     '<td data-label="Address">' + esc(r.p.address || "") + '</td>' +
     '<td data-label="Next Action" class="act-next"><strong>' + esc(f.action) + '</strong><span class="act-why">' + why +
-      (r.others.length ? '. Also: ' + r.others.map(function(o){ return issuanceTextHtml(r.p, o.explanation); }).join("; ") : '') + '</span></td>' +
+      (r.others.length ? '. Also: ' + r.others.map(function(o){ return issuanceTextHtml(r.p, actionAlsoText(f.explanation, o.explanation)); }).join("; ") : '') + '</span></td>' +
     '<td data-label="Staff">' + esc(actionStaffText(f)) + '</td>' +
     '<td data-label="Days" class="act-days">' + esc(actionAgeText(r.days)) + '</td>' +
     '<td class="act-open"><button type="button" class="details-btn act-details" data-act-key="d:' + esc(id) + '" aria-haspopup="dialog" aria-label="Full Details for ' + esc(id) + '">Full Details</button>' +
@@ -293,6 +303,8 @@ function renderActions(){
   var focus = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-act-key");
   actionFill("actNotice", noticeHtml);
   document.getElementById("actNotice").classList.toggle("hidden", !noticeHtml);
+  // Only the long list nobody asked for is left out: said, but no warning.
+  document.getElementById("actNotice").classList.toggle("act-quiet", !coverage.doubtful.length && !coverage.missing.some(function(m){ return !m.onRequest; }));
   actionFill("actCards", actionCountsHtml(result, x));
   actionFill("actKinds", actionKindsHtml(result, x));
   document.getElementById("actCount").textContent = fmtCount(result.rows.length) + (result.rows.length === 1 ? " record" : " records") +

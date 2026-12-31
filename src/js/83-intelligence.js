@@ -189,7 +189,8 @@ function issuanceUnsure(x){ return !!x.p.iss_conflict || identityConflict(x.p); 
     when: "At Permit Issuance with a fee, hold, open task, record status or missing value that somebody must check",
     applies: function(x){ return issuanceReasonsOf(x, "verify").length > 0; },
     leads: function(x){ return x.t.sub === SUB_ISS_VERIFY && !issuanceStale(x); },
-    action: function(x){ var r = issuanceReasonsOf(x, "verify"); return r.length === 1 && r[0].action ? r[0].action : r.length > 1 ? "Check all blockers" : "Verify in Accela"; },
+    // As its own advice, the queue's own next action, which counts every blocker.
+    action: function(x){ var r = issuanceReasonsOf(x, "verify"); return x.t.sub === SUB_ISS_VERIFY ? onlineAction(x.t) : r.length === 1 && r[0].action ? r[0].action : r.length > 1 ? "Check all blockers" : "Verify in Accela"; },
     why: function(x){ return reasonsText(issuanceReasonsOf(x, "verify")); },
     facts: ["issuanceTask", "balance", "feesNew", "holds", "otherOpen", "professionals", "buildingLinks", "recordStatus"]},
   {id: "PI-ISS-BUILDING", exception: "", name: "Waiting on a building permit", kind: "permit", priority: 3,
@@ -325,12 +326,18 @@ function recordFindings(p, views, ctx){
   views.forEach(function(view){
     var rules = intelRulesFor(view.track);
     if (!rules.length) return;
-    tasksFor(p, view.track).forEach(function(t){
+    var tasks = tasksFor(p, view.track);
+    // Listed for its evidence, with no task to show (Site Plan, D-44).
+    if (!tasks.length) tasks = [{none: true, id: "", track: view.track, cat: null, sub: "", rev: "", dept: "", days: null, status: ""}];
+    tasks.forEach(function(t, i){
+      // At Permit Issuance: judged as Online Permits judges it.
+      var at = view.issuanceSubs && t.cat === CAT_READY ? tasksFor(p, "iss")[0] : null, run = at ? intelRulesFor("iss") : rules;
+      t = at || t;
       // The issuance task's reasons live on the reported task, not on the
       // copy the lists read.
-      var own = view.track === "iss" ? (p.iss_tasks || []).filter(function(i){ return i.id === t.id; })[0] : null;
-      var x = {p: p, t: own ? Object.assign({}, t, {reasons: own.reasons}) : t, view: view, ctx: ctx};
-      rules.forEach(function(rule){ if (rule.applies(x)) out.push(makeFinding(rule, x)); });
+      var own = t.track === "iss" ? (p.iss_tasks || []).filter(function(o){ return o.id === t.id; })[0] : null;
+      var x = {p: p, t: own ? Object.assign({}, t, {reasons: own.reasons}) : t, view: view, ctx: ctx, first: !i, none: !!t.none};
+      run.forEach(function(rule){ if (rule.applies(x)) out.push(makeFinding(rule, x)); });
     });
   });
   return out.length > 1 ? out.sort(compareFindings) : out;
@@ -350,7 +357,7 @@ function snapshotFindings(permits, ctx){
   permits.forEach(function(p){
     var views = [];
     tracks.forEach(function(track){
-      if (tasksFor(p, track).length) views = views.concat(byTrack[track]);
+      byTrack[track].forEach(function(v){ if (tasksFor(p, track).length || searchAllWithoutTask(v, p)) views.push(v); });
     });
     if (!views.length) return;
     views = searchAllViewsFor(permitMembershipRow(p), p, views);

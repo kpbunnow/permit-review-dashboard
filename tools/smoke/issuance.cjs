@@ -1508,7 +1508,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('.rec[data-record-id="ISD-2026-0201"] .details-btn').click();
       await p.waitForFunction(() => /Example Final/.test(document.getElementById('drawer').innerText));
       const order = await p.locator('#drawer h3').allInnerTexts();
-      assert.deepEqual(order, ['Inspections', 'Contacts And Email'], order.join('|'));
+      assert.deepEqual(order, ['Inspections', 'Contacts And Email', 'Record Progress'], order.join('|'));
       assert.match((await p.locator('#drawer .dr-below summary').allInnerTexts())[0], /^Issued Permit Facts/);
       assert.doesNotMatch(await p.locator('#drawer').innerText(), /Next Action And Team|Reported Team Reviews|\nReviews\n/);
     });
@@ -2439,7 +2439,7 @@ module.exports = async function (scenario, origin) {
       for(const [n,status,copy,action] of [
         [0,'Balance Due','Balance Due $120','Check payment'],
         [1,'Ready To Issue','Ready To Issue','Confirm in Accela'],
-        [-1,'Needs Verification','Needs Verification — Refresh required','Refresh issuance'],
+        [-1,'Needs Verification','Needs Verification — Refresh required','Refresh Data, or check Accela'],
         [2,'Needs Verification','Needs Verification — Hold or lock','Check hold or lock']
       ]){
         step=n;if(n!==0)await dvRefresh(p);

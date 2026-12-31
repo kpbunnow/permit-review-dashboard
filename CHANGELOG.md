@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.90
+
+- **Action Center: every list.** It now covers Building Code, Zoning, Sign/Letter, Historic, Site Plan and Certificate Of Occupancy as well as Online Permits. Issued Permits is added with Load Issued Permits, because it takes longer to load. Work past its limit comes first. Site Plan readiness is unchanged.
+- **Full Details.** The first line now also gives the next step for work that is ours. Record Progress shows what is done, what is open and what comes next, with the reasons at Permit Issuance and for a certificate. Related Records lists the building permits linked in Accela and, on a building permit, the Site Plan records at the same location, marked as not linked.
+- **One next step everywhere.** A permit with several things in the way names what comes first: the building permit, then the professional. Before, Full Details said Check All Blockers. The status and the full list of reasons are as they were.
+
 ## 7.89
 
 - **Action Center (new section).** One list of what to do next: what needs staff, what is ready, and what waits for somebody else. Each record shows its next action, the reason, the staff member and its age, and opens in Full Details or in its own list. Choose My Work or All Work. It starts with Online Permits; the other lists follow. It uses the rules the lists already have and says which data is missing or old.

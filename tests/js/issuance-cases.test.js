@@ -94,7 +94,9 @@ function compare(D, run_, extra, cases) {
     const decision = extra && extra.length ? 'Needs Verification' : e.decision;
     if (g.t.sub !== decision) return 'decision: ' + where + ' is ' + g.t.sub + ', expected ' + decision + ' [' + g.t.blockers + ']';
     if (JSON.stringify(g.t.blockers ? g.t.blockers.split(', ') : []) !== JSON.stringify(blockers)) return 'blockers: ' + where + ' ' + g.t.blockers;
-    const action = blockers.length > 1 ? 'Check all blockers' : blockers.length ? (extra && extra.length ? 'Refresh issuance' : e.action) : '';
+    // What must come first is named, the same words the Action Center uses (7.90).
+    const action = extra && extra.length ? 'Refresh Data, or check Accela' : blockers.length < 2 ? (blockers.length ? e.action : '') :
+      {'Waiting On Building Permit': 'Issue the building permit first', 'Needs Professional': 'Add the licensed professional'}[decision] || 'Check all blockers';
     if ((g.t.nextAction || '') !== action) return 'action: ' + where + ' ' + g.t.nextAction;
     if (JSON.stringify(g.views) !== JSON.stringify(e.views)) return 'views: ' + where + ' ' + JSON.stringify(g.views);
     if (!!g.p.iss_no_review !== !!e.basis || (g.p.iss_no_review_basis || '') !== e.basis) return 'basis: ' + where + ' ' + g.p.iss_no_review_basis;

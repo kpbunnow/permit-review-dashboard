@@ -929,3 +929,25 @@ normal start.
 
 The differences are inside the spread of the runs. The findings are worked out only when the section is open;
 their growth with the number of permits is held by `tests/js/performance.test.js`.
+
+### 7.88 against 7.90
+
+The same day, container and command, for `main` (2,000 permits, 4,000 tasks) and `issued` (47,000 issued
+permits); five runs each; milliseconds, median and p95. The Action Center is closed.
+
+| Step | 7.88 | 7.90 |
+|---|---|---|
+| First load | 1,321 / 1,360 | 1,351 / 1,383 |
+| Change of view | 289 / 300 | 304 / 332 |
+| Search | 279 / 292 | 292 / 309 |
+| Refresh all | 563 / 608 | 607 / 655 |
+| Memory, MB | 212 | 213 |
+| Issued Permits: open | 4,367 / 4,676 | 4,344 / 4,624 |
+| Issued Permits: search | 576 / 625 | 570 / 633 |
+| Issued Permits: refresh all | 3,857 / 4,297 | 3,793 / 3,949 |
+| Issued Permits: memory, MB | 500 | 500 |
+
+The first load is 2% longer in the median, inside the spread of the runs and under the plan's 5%. Refresh all
+is 8% longer on `main` and 2% shorter on `issued`; the runs of one build differ by more than that.
+With the Action Center open and Issued Permits loaded, the findings of 13,000 permits take 241 ms (p95 287)
+and of 47,000 931 ms (p95 1,203): in step with the number of permits.

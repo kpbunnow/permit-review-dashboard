@@ -20,7 +20,7 @@ function domain(meta, today, inject) {
   const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: 'plan'}; }}}, inject);
   D.STATE.today = new Date(today || NOW);
   D.STATE.reports = {};
-  for (const id of ['main', 'issuance', 'intake']) D.STATE.reports[id] = Object.assign({at: new Date(NOW)}, live, (meta || {})[id]);
+  for (const id of Object.keys(D.REPORT_SOURCES)) D.STATE.reports[id] = Object.assign({at: new Date(NOW)}, live, (meta || {})[id]);
   D.STATE.onlineBlocked = false;
   return D;
 }
@@ -71,7 +71,11 @@ function issuanceProblem(D, s) {
     if (seen.has(c.record)) continue;
     seen.add(c.record);
     const r = found.get(c.record);
-    if (!c.expect.rows || c.expect.views.indexOf('issue') < 0) { if (r) return c.id + ': listed, but no view of Online Permits has it'; continue; }
+    // Worked in Building Code or Sign/Letter, or in no view at all.
+    if (!c.expect.rows || c.expect.views.indexOf('issue') < 0) {
+      if (r && r.findings.some(f => c.expect.views.indexOf(f.destination) < 0)) return c.id + ': opens a list that does not have it';
+      continue;
+    }
     if (!r) return c.id + ': missing';
     const lead = r.findings[0], unsure = /Conflicting evidence|Record identity/.test(c.expect.blockers.join());
     const want = unsure ? 'PI-ISS-CONFLICT' : LEAD[c.expect.decision];
@@ -150,17 +154,17 @@ test('PI1, PI8: old, failed, downloaded or missing evidence recommends nothing b
     const D = domain({issuance: meta}), s = issuance(D);
     assert.ok(s.records.length > 50);
     for (const r of s.records) {
-      assert.equal(r.findings[0].ruleId, 'PI-ISS-SOURCE', JSON.stringify(meta) + r.p.record_id);
+      if (r.findings.some(f => f.destination === 'issue')) assert.equal(r.findings[0].ruleId, 'PI-ISS-SOURCE', JSON.stringify(meta) + r.p.record_id);
       assert.ok(!r.findings.some(f => f.category === 'ready'));
     }
     const counts = D.actionRows(s.records, ALL);
-    assert.equal(counts.groups.unchecked, s.records.length);
+    assert.ok(counts.groups.unchecked > 50);
     assert.equal(counts.groups.ready, undefined);
   }
   // No copy at all: nothing is listed, and the notice says why.
   const D = domain({issuance: {at: null, ok: false, message: 'failed'}}), s = issuance(D);
-  assert.equal(s.records.length, 0);
-  assert.match(D.actionNoticeHtml(D.actionCoverage(D.STATE.reports, NOW)), /Not included:<\/strong> Online Permits \(could not be loaded\)/);
+  assert.ok(!s.records.some(r => r.findings.some(f => f.destination === 'issue' || f.category === 'ready')));
+  assert.match(D.actionNoticeHtml(D.actionCoverage(D.STATE.reports, NOW)), /Not included:<\/strong>.* Online Permits \(could not be loaded\)/);
 });
 
 test('PI1: a fact says where it is from, and an unknown one is never zero or complete', () => {
@@ -231,7 +235,8 @@ test('PI4: an empty list never reads as finished while something is missing', ()
   assert.match(failed.actionListHtml(none, ALL, 10, failed.actionCoverage(failed.STATE.reports, NOW)), /Some lists are not included/);
   assert.match(D.actionEmptyText(none, Object.assign({}, ALL, {scope: 'mine'}), c), /Choose your name/);
   // Nothing arrived at all.
-  const down = domain({main: {at: null, ok: false, message: 'x'}});
+  const down = domain();
+  for (const id of Object.keys(down.STATE.reports)) down.STATE.reports[id] = {at: null, ok: false, message: 'x'};
   down.STATE.onlineBlocked = true;
   const nothing = down.actionCoverage(down.STATE.reports, NOW);
   assert.equal(nothing.lists, 0);

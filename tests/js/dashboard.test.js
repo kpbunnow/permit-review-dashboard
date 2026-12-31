@@ -501,9 +501,9 @@ test("details window: every open review with its stage and owner; text escaped; 
   // then the first line has no such item, and nothing empty in its place.
   assert.match(html, /<dt>Waiting On<\/dt><dd><strong>The applicant<\/strong>/);
   const ours = D.drawerHtml(p, "plan");
-  assert.match(ours, /class="dr-decision is-short"/);
-  assert.equal((ours.match(/<dt>[^<]*<\/dt>/g) || []).slice(0, 3).join(""), "<dt>Building Code Review</dt><dt>Assigned To</dt><dt>Age</dt>");
-  assert.doesNotMatch(ours, /Waiting On|Next Step|The City/);
+  assert.match(ours, /<dt>Next Step<\/dt><dd><strong>/)   // 7.90: the Action Center's step;
+  assert.equal((ours.match(/<dt>[^<]*<\/dt>/g) || []).slice(0, 4).join(""), "<dt>Building Code Review</dt><dt>Next Step</dt><dt>Assigned To</dt><dt>Age</dt>");
+  assert.doesNotMatch(ours, /Waiting On|The City/);
   // The selected view's review comes first.
   assert.ok(html.indexOf("Zoning Review") < html.indexOf("Building Code Review"), "zoning first");
   assert.doesNotMatch(html, /Clock|Counts from/);           // the Clock line was removed at staff request
