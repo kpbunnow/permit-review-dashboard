@@ -34,7 +34,9 @@ catalog and the coverage of the exceptions. **Status** of PI1 to PI10 is in the
    made for a single record. Issued Permits, whose queries are long, loads only when somebody asks.
 8. **Missing data is named.** The section says which lists are not included and why, and an empty list
    never reads as "nothing to do" while one is missing.
-9. Kept on the computer: whose work, and whether the dashboard opens here. No permit data.
+9. Kept on the computer: the name chosen for My Work, the choices of the section, and what the
+   comparison needs: record numbers, status and rule names, whether a balance is due, a count of agency
+   reviews and a short code for each person. No name of an applicant, address, contact, comment or amount.
 10. Department: Accela names one only for some tasks, so **My Department** is off when the person's
     own work has none.
 
@@ -136,12 +138,33 @@ Made from the registry; a test fails when a rule is missing here.
 | EX07 licensed professional missing | supported | `PI-ISS-PROFESSIONAL` |
 | EX08 linked building permit now issued | supported | `PI-INT-CONTINUE`; at issuance the permit becomes ready |
 | EX09 blocked before, actionable now | supported | the Changed card: "Now ready" and "Can move again", against the last check. Only while its reports are current |
-| EX10 conflicting workflow information | supported | `PI-ISS-CONFLICT`, `PI-ISS-VERIFY`, `PI-INT-OPEN`, `PI-INT-IDENTITY`, `PI-SPR-CHECK`, `PI-CO-VERIFY`, and the `-STATUS` rules |
+| EX10 conflicting workflow information | supported | the `-IDENTITY` rule of every list, `PI-ISS-CONFLICT`, `PI-ISS-VERIFY`, `PI-INT-OPEN`, `PI-INT-IDENTITY`, `PI-SPR-CHECK`, `PI-CO-VERIFY`, and the `-STATUS` rules |
 | EX11 required contact missing | maintainer decision | No rule says which contact a permit must have, and an absent contact is not proof that nobody is on file |
 | EX12 certificate prerequisites satisfied | supported | `PI-CO-READY`, from `certificateVerdict`; the checks by hand are said in the reason |
 | EX13 active work disappears unexpectedly | maintainer decision | A record leaves a report for many ordinary reasons (issued, closed, outside the days). PI6 shows "no longer listed", never "lost" |
 | EX14 several active tasks, unclear next step | supported in part | At issuance other open tasks make `PI-ISS-VERIFY`; several possible LM parents make `PI-SPR-CHECK`. Two open reviews are normal work: each has its own recommendation |
 | EX15 unchanged beyond a limit | supported where a limit exists | the same limits as EX04; any other limit is the maintainer's decision |
+
+## Whose work, which record, how old (7.92)
+
+One answer for each, used by every list and the Action Center:
+
+| Question | Answer | Where |
+|---|---|---|
+| Who has it | assigned, unassigned, unknown, conflicting, approved by, no such field; old data keeps the name and asks to verify it. The last person who acted is never the owner | `taskOwner`, `intelOwner` |
+| Which record | while the reports disagree: only "Check record identity", in every list; the record stays | `intelIdentityGate` |
+| How old | advice whose own report (`needs`) is not current is not given; one notice to refresh in its place; other advice stays | `intelSourceGate`, `intelRulesNow` |
+| What is missing | every report a list's advice or assignment is read from | `actionCoverage` |
+
+### When to raise a comparison version
+
+`VISIT_RULES` when what is kept, or how it is compared, changes: every list starts again. A rule's own
+`version` when only that rule means something else: only the lists that use it. A changed source contract
+does it by itself. Staff are told once that it started again.
+
+A list whose reports are all current is still not compared when it emptied (10 records or more), halved
+(20 or more), doubled (to 40 or more), or has mostly other records within 14 days (20 or more). These
+are questions to the person, never events: Count These Lists From Now answers them.
 
 ## Rounds and acceptance
 

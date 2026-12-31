@@ -19,7 +19,7 @@ const plain = v => JSON.parse(JSON.stringify(v));
 let minute = 0;
 function visit(edit, meta, inject) {
   edit = edit || {}; meta = meta || {};
-  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: 'plan'}; }}}, inject);
+  const D = load(Object.assign({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: 'plan'}; }}}, meta.store && {localStorage: meta.store}), inject);
   const at = new Date(START + (++minute) * 1000), x = id => (edit[id] || (s => s))(fixture(FILES[id]));
   D.STATE.today = new Date(TODAY); D.STATE.onlineBlocked = false; D.STATE.reports = {};
   for (const id of Object.keys(FILES)) D.STATE.reports[id] = Object.assign({at}, live, meta[id]);
@@ -177,7 +177,7 @@ test('PI8: the comparison notices each of these mistakes', () => {
   assert.equal(right(), true);
   for (const [name, code] of Object.entries({
     'every list compared': 'visitApart = function(b, n){ return n && n.n ? "" : "x"; };',
-    'a source that is not current taken in': 'intelSourceState = function(){ return "current"; };',
+    'a source that is not current taken in': 'intelSourceState = function(){ return "current"; }; issuanceDataCurrent = intelSourceState; landSourceCurrent = intelSourceState;',
     'a payment not noticed': 'visitPaid = function(){ return false; };',
     'a missing balance read as paid': 'visitPaid = function(a, b){ return a.money === "d" && b.money !== "d"; };',
     'gone records forgotten': 'visitListed = function(){ return true; };',
@@ -287,4 +287,122 @@ test('PI10: every number of the briefing is the number of records its list shows
     assert.equal(s.D.briefHtml(counts, x({}), {briefOff: '2026-12-31', briefSkip: []}, '', '2026-12-31'), '');
   }
   assert.equal(s.D.briefHtml([], {scope: 'mine', me: ''}, {briefOff: '', briefSkip: []}, '', '2026-12-31'), '', 'whose work is asked first');
+});
+
+// --- R4: several windows of one computer ------------------------------------
+const store = () => { const m = new Map(); return {getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), m}; };
+const PAID2 = row('BLDRES-2099-00002', set('Balance', '0')), HELD1 = row('BLDRES-2099-00001', set('Holds', '1')), PROF = row('BLDRES-2099-00220', set('ProfCount', '1'));
+// A window on the shared copies, as actionChangesNow does it.
+function openWindow(kept, edit) {
+  const s = visit(edit, {store: kept}), D = s.D;
+  const step = D.visitTake(D.visitRead(s.at), s.now, s.at);
+  if (step.moved) D.visitWrite(step.data);
+  D.VISIT.taken = {now: s.now};
+  s.rows = () => D.visitChanges(s.records, s.now, D.visitRead(new Date()).ack, D.visitListed).rows;
+  s.ids = () => plain(s.rows().map(r => r.id)).sort();
+  s.mark = ids => D.visitMark(s.rows().filter(r => !ids || ids.includes(r.id)).map(change => ({id: change.id, change})), !ids, new Date());
+  return s;
+}
+test('R4: two windows marking different records both count, and each takes back only its own', () => {
+  const kept = store(), edit = {issuance: x => PAID2(PROF(x))};
+  openWindow(kept);
+  const b = openWindow(kept, edit);
+  assert.deepEqual(b.ids(), ['BLDRES-2099-00002', 'BLDRES-2099-00220']);
+  const c = openWindow(kept, edit); c.now = b.now; c.D.VISIT.taken = {now: b.now};   // the same load in two windows
+  b.mark(['BLDRES-2099-00002']); c.mark(['BLDRES-2099-00220']);
+  assert.deepEqual(b.ids(), []);
+  b.D.visitUndo(new Date());
+  assert.deepEqual(c.ids(), ['BLDRES-2099-00002'], "the other window's mark stays");
+  c.D.visitUndo(new Date());
+  assert.deepEqual(b.ids(), ['BLDRES-2099-00002', 'BLDRES-2099-00220']);
+});
+test('R4: an older window never marks, moves back or takes back what a newer one kept', () => {
+  const kept = store(); openWindow(kept);
+  const old = openWindow(kept, {issuance: PAID2}), rows = old.rows();
+  const late = openWindow(kept, {issuance: x => PAID2(HELD1(x))});
+  late.mark();
+  const was = kept.getItem('permit-dash-visit');
+  for (const whole of [false, true]) {
+    old.D.visitMark(rows.map(change => ({id: change.id, change})), whole, new Date());
+    assert.equal(kept.getItem('permit-dash-visit'), was, 'whole ' + whole);
+    assert.match(old.D.VISIT.notes.refused, /changed in another window. Choose Refresh Data/);
+  }
+  old.D.visitUndo(new Date()); old.D.visitRestart(new Date());
+  assert.equal(JSON.parse(kept.getItem('permit-dash-visit')).ack.issue.at, late.now.issue.at);
+});
+test('R4: what another window marked again after me stays marked when I take mine back', () => {
+  const kept = store(); openWindow(kept);
+  const a = openWindow(kept, {issuance: PAID2}); a.mark();
+  const b = openWindow(kept, {issuance: x => PAID2(row('BLDRES-2099-00002', set('Holds', '1'))(x))}); b.mark();
+  a.D.visitUndo(new Date());
+  assert.match(a.D.VISIT.notes.refused, /^1 record was marked again in another window/);
+  assert.deepEqual(b.ids(), []);
+  b.D.visitUndo(new Date());
+  assert.deepEqual(b.ids(), ['BLDRES-2099-00002']);
+});
+
+// --- R5: which loads can be compared ----------------------------------------
+test('R5: a list that emptied, halved, doubled or was replaced is asked about; a small one done is done', () => {
+  const D = load(), at = '2099-03-18T09:00:00.000Z', seen = '2099-03-17T09:00:00.000Z';
+  const list = (n, from) => Object.fromEntries(Array.from({length: n}, (_, i) => ['R' + ((from || 0) + i), 'x']));
+  const why = (was, is, when) => D.visitPopulation({seen: when || seen, n: was}, {at, n: is});
+  assert.match(why(list(19), {}), /empty now and had 19/);
+  assert.match(why(list(20), list(10)), /shorter/);
+  assert.equal(why(list(4), {}), '');
+  assert.equal(why(list(20), list(11)), '');
+  assert.equal(why(list(0), list(30)), '');
+  assert.match(why(list(30), list(90)), /longer/);
+  assert.match(why(list(40), list(40, 30)), /others than before/);
+  assert.equal(why(list(40), list(40, 30), '2099-02-18T09:00:00.000Z'), '', 'a month is time enough');
+});
+test('R5: data that becomes live, or was not, makes no event', () => {
+  // The same facts, read as a daily copy first: nothing may become ready by it.
+  const kept = store(), daily = visit(null, {store: kept, issuance: {freshness: 'daily'}});
+  const base = plain(daily.D.visitTake(daily.D.visitEmpty(), daily.now, daily.at).data), now = visit();
+  assert.deepEqual(plain(now.D.visitChanges(now.records, now.now, base.ack, now.D.visitListed).rows), []);
+  // Also without the note of where it came from.
+  for (const id of Object.keys(base.ack)) if (now.now[id].n) { base.ack[id].via = now.now[id].via; base.ack[id].rules = now.now[id].rules; }
+  assert.deepEqual(plain(now.D.visitChanges(now.records, now.now, base.ack, now.D.visitListed).rows.filter(r => /ready|move/i.test(JSON.stringify(r.changes.map(c => c.text))))), []);
+});
+test('R5: a rule that means something else starts only its own lists again, and it is said', () => {
+  const a = visit(), kept = plain(a.D.visitTake(a.D.visitEmpty(), a.now, a.at).data);
+  for (const [code, again, stays] of [['INTEL_RULES.filter(function(r){ return r.id === "PI-HIS-LIMIT"; })[0].version = 2;', 'hist', 'zon'], ['REPORT_SOURCES.historic.contract.bounds.window = "other";', 'hist', 'zon']]) {
+    const b = visit({issuance: PAID2}, null, code), step = b.D.visitTake(kept, b.now, b.at);
+    assert.ok(step.again.includes(again), again); assert.ok(!step.again.includes(stays), stays);
+    assert.equal(step.data.ack[stays].at, kept.ack[stays].at);
+    // An older window of the version before does not clear the newer one's copy.
+    assert.deepEqual(plain(a.D.visitTake(plain(step.data), a.now, new Date()).data.ack[again]), plain(step.data.ack[again]));
+  }
+});
+test('R5: storage that is full gives up the load before first, and lost copies are said', () => {
+  const s = visit(), now = new Date(), good = plain(s.D.visitTake(s.D.visitEmpty(), s.now, s.at).data);
+  good.prev = good.cur;
+  const kept = store(), set = kept.setItem; kept.setItem = (k, v) => { if (v.length > JSON.stringify(good).length - 100) throw new Error('full'); set(k, v); };
+  const D = visit(null, {store: kept}).D;
+  D.visitWrite(plain(good));
+  assert.equal(D.VISIT.saved, true);
+  assert.deepEqual(Object.keys(JSON.parse(kept.getItem('permit-dash-visit')).prev), []);
+  const said = raw => { const k = store(); k.setItem('permit-dash-visit', raw); const W = visit(null, {store: k}).D; W.visitRead(now); return W.visitNotes().join(' '); };
+  assert.match(said('{broken'), /could not be read, so every list starts again/);
+  const part = plain(good); part.ack.issue.n = 3; assert.match(said(JSON.stringify(part)), /Part of the last check could not be read/);
+  const old = plain(good); old.ack.issue.seen = '2020-01-01T00:00:00.000Z'; assert.match(said(JSON.stringify(old)), /more than 90 days ago/);
+  assert.equal(said(JSON.stringify(good)), '');
+});
+
+// --- R6 and R8 --------------------------------------------------------------
+test('R6: a permit that became ready and was paid counts under both, and once in all', () => {
+  const s = between({issuance: PAID2}), x = {scope: 'all', me: '', staff: '', view: '', priority: '', q: '', group: 'changed', kind: ''};
+  const all = s.D.actionChangeRows(s.out, x, s.records);
+  assert.deepEqual([all.total, all.kinds.ready, all.kinds.paid], [1, 1, 1]);
+  assert.equal(s.D.actionChangeRows(s.out, Object.assign({}, x, {kind: 'paid'}), s.records).rows.length, 1);
+});
+test('R8: a review confirmed as nobody\'s is said; a report of assignments that fails says nothing', () => {
+  const id = 'BLDNRC-2099-00022', clear = {tasks: row(id, r => r.replace(/ (Assigned[A-Za-z]*|ActionBy[A-Za-z]*)="[^"]*"/g, ' $1=""'))};
+  const s = between(clear);
+  assert.match(s.said[id], /No longer assigned to anyone/);
+  assert.ok(s.D.actionChangeRows(s.out, {scope: 'mine', me: 'Sam Test', staff: '', view: '', priority: '', q: '', group: 'changed', kind: ''}, s.records).rows.some(r => r.id === id), 'the one who had it sees it');
+  assert.deepEqual(between(clear, {tasks: {ok: false, stale: true}}).said, {});
+  // Two people the short code cannot tell apart are named.
+  const f = staff => ({findings: [{owner: 'assigned', staff}]});
+  assert.deepEqual(plain(s.D.staffAlike([f('Pat Example'), f('Paul Example'), f('Sam Test')])), ['Pat Example and Paul Example']);
 });

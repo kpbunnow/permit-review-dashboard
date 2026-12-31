@@ -73,15 +73,16 @@ Result: ______  Findings: ______________________________
 1. Disconnect from the City network. Select **Refresh Data**.
 2. Look at the Action Center, then connect and refresh again.
 
-Expected: the page names what it could not load. Nothing is Ready from old data, and no permit is said to be paid, done or changed because of it. After the second refresh all is back.
+Expected: the page names what it could not load, above the Daily Briefing, and never says that nothing is late while a list is missing. Nothing is Ready from old data, and no permit is said to be paid, done or changed because of it. After the second refresh all is back.
 Result: ______  Findings: ______________________________
 
 ### A8. What changed
 1. Select **Changed**, then **Mark As Seen**.
 2. Later the same day, after somebody has worked in Accela, select **Refresh Data**.
 3. Check 5 changes in Accela. Close the dashboard, open it again, and look again.
+4. Open the dashboard in a second window. Mark one record in each window, then select **Undo** in one.
 
-Expected: each change is real. The list is still there after a restart, until you mark it as seen.
+Expected: each change is real. The list is still there after a restart, until you mark it as seen. Undo brings back only the record marked in that window.
 Result: ______  Findings: ______________________________
 
 ### A9. Daily Briefing
@@ -94,8 +95,9 @@ Result: ______  Findings: ______________________________
 ### A10. Your own work, and a second person
 1. Select **My Work** and choose your name.
 2. A second staff member does the same on their own computer and account.
+3. Compare **My Work** with your task list in Accela. Then choose **All Work** and, under **Staff**, **Assignment Not Reported** and **Unassigned**. Check 5 of each in Accela.
 
-Expected: each sees their own work. Marking changes as seen on one computer changes nothing on the other.
+Expected: each sees their own work, and nothing that Accela assigns to somebody else. Unassigned permits have nobody in Accela. Marking changes as seen on one computer changes nothing on the other.
 Result, person 1: ______  Result, person 2: ______  Findings: ______________________________
 
 ### A11. Full Details and back

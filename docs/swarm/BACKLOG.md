@@ -41,6 +41,7 @@ The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). Firs
 | ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
 |---|---|---|---|---|
 | TRIAL-169-S | maintainer and one more staff member | The [checks on a City computer](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md). Benefit: the advice is known to be right for real permits | a staff package | the page is filled in and signed |
+| TRIAL-171-P | P | R7 evidence in Full Details, R8 labels, R9 accessibility and scope, rest of R10 (population, mutations), from the reliability plan of December 31, 2026. Benefit: staff can see why, and the numbers are held by tests | TRIAL-170-P (7.92) | independent review, all checks, performance and release comparison |
 ## Then
 
 Every row is **proposed**. The order is the maintainer's of December 23, 2026

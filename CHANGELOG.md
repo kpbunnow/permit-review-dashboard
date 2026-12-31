@@ -1,5 +1,13 @@
 # Changelog
 
+## 7.92
+
+- **Action Center: who has the work.** My Work, Unassigned and My Review Queue now follow the assignment in Accela only. Before, the last person who acted could be shown as the reviewer when no assignment was reported. If the data does not say who has a review, it reads Not Reported and is listed under Staff, Assignment Not Reported. The reviewer table in Metrics counts it as Unassigned / not reported.
+- **Records in doubt.** If two reports disagree about which Accela record a number is, every list now says Check record identity and nothing else for it. The record stays in the list.
+- **Old data.** A report that is old or failed no longer gives a second reason beside the notice to refresh. Work from the other reports stays.
+- **Missing data is named first.** The notice stands above the Daily Briefing and also names a report that only adds to a list, such as Assignments. Cards do not show 0 while a list is loading. "Nothing is late" is said only when every list is there.
+- **Changed.** Marks made in two windows no longer undo each other. A list that is suddenly empty, much longer, or full of other records is not compared until you say so. A permit that became ready and was paid is counted under both. A review whose assignment was removed shows as No Longer Assigned. Your last check starts again once with this version.
+
 ## 7.91
 
 - **What changed.** The Action Center has a Changed card: what became ready, can move again, was approved, paid, assigned, newly held, is new in a list or left one since your last check. A change stays there until you select Mark As Seen, also after a refresh or a restart, for up to 90 days. You can also compare with the load before. If a report fails or is old, its list is not compared, and the page says so. Issued Permits is not compared.

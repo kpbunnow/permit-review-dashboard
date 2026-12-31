@@ -144,7 +144,10 @@ var CONFIG = {
   // The Action Center (84-action-center.js). ON_REQUEST: reports it does not
   // ask for by itself, because their queries are long; its notice offers them.
   // ROWS: how many rows it draws at a time.
-  ACTION_CENTER: { ON_REQUEST: ["issued"], ROWS: 100, CHANGES_MAX_RECORDS: 8000, CHANGES_MAX_DAYS: 90 },
+  // CHANGES_EMPTY: a list that had this many and has none is asked about, not
+  // read as finished; a shorter one may simply be done. CHANGES_REPLACED_DAYS:
+  // how soon most of a list being other records is not ordinary work.
+  ACTION_CENTER: { ON_REQUEST: ["issued"], ROWS: 100, CHANGES_MAX_RECORDS: 8000, CHANGES_MAX_DAYS: 90, CHANGES_EMPTY: 10, CHANGES_REPLACED_DAYS: 14 },
 
   ARRIVALS: {
     ENABLED: false,

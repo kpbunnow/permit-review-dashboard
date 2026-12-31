@@ -232,6 +232,7 @@ When authors finished was not recorded then.
 | D-127 | The Action Center is a section of its own beside the others; it recommends only what the lists already decide, and sets no new limit | the maintainer's directive, December 30, 2026; details by the coordinator (D-73, D-74), in [7.89](#789-the-action-center-first-part) |
 | D-128 | Where several things hold a permit at issuance, the next action names what comes first; "Check all blockers" only among checks | the coordinator (D-73, D-74), in [7.90](#790-the-action-center-for-every-list-and-full-details) |
 | D-129 | What changed since the last check stays until it is marked as seen; only lists with current data are compared; Issued Permits is not | the coordinator (D-73, D-74), in [7.91](#791-what-changed-and-the-daily-briefing) |
+| D-130 | Work belongs to the person Accela has assigned, never to the last person who acted; an approval keeps its credit and is nobody's work to do; unknown is not unassigned | the maintainer's reliability plan of December 31, 2026 (R1); details by the coordinator (D-73, D-74), in [7.92](#792-reliability-of-the-action-center-first-part) |
 | D-116 | Refresh Data stays on the screen while a list scrolls, in every section | the maintainer, December 29, 2026: "I'd like that to always be available to them" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
@@ -589,6 +590,15 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - Merged as #448. Staff package 7.86 handed to the maintainer on December 30, 2026, in place of 7.85, which was not published: 7.58 to 7.86 and back rehearsed; the page itself is the same as in 7.85.
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
+
+## 7.92 Reliability of the Action Center, first part
+
+R1 to R6 of the maintainer's reliability plan of December 31, 2026: TRIAL-170-P.
+
+- D-130. Checked in the code before the change, all found true: the last actor stood in for an unknown assignee in My Work, Unassigned, the reviewer table and the comparison; a doubted record identity stopped advice only in Online Permits; old issuance data still gave its second reasons; a failed companion report was not named; an all-clear was said over missing lists; an older window could move the last check back; 19 records to none read as 19 finished; only a record's first change was counted; Undo put back every list.
+- Conflict kept as it was: staff asked in 6.32 that the lists' Staff column show the last person who acted when nobody is assigned, and say so. It does still. Only ownership (queues, counts, My Work) changed.
+- Decided by the coordinator: the words Not Reported, Check In Accela and Not Available in the narrow Staff column, with the reason in the hover text; a sudden change of a list is a question to the person, not a percentage rule that decides; the 14 days and 10 records are safeguards, not limits on work.
+- Not a defect found in production: issuance data that turns from a daily copy to live made false "now ready" changes in a forced test. Its source is live only; it is now held off all the same.
 
 ## 7.91 What changed, and the daily briefing
 

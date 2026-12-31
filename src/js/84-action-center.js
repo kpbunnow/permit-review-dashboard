@@ -80,12 +80,12 @@ function actionRows(records, x){
     var f = mine[0];
     total++;
     groups[f.group] = (groups[f.group] || 0) + 1;
-    kinds[f.category] = (kinds[f.category] || 0) + 1;
-    // A limit never leads, so its kind lists the work it stands beside.
-    var limit = f.group === "attention" && f.category !== "deadline" && mine.some(function(o){ return o.category === "deadline"; });
-    if (limit) kinds.deadline = (kinds.deadline || 0) + 1;
+    // Under its own card, each kind of finding it has, once (R6): a review
+    // to do that is also past its limit is found under both.
+    var has = {};
+    mine.forEach(function(o){ if (o.group === f.group && !has[o.category]) { has[o.category] = true; kinds[o.category] = (kinds[o.category] || 0) + 1; } });
     if (x.group && f.group !== x.group) return;
-    if (x.kind && f.category !== x.kind && !(limit && x.kind === "deadline")) return;
+    if (x.kind && !has[x.kind]) return;
     rows.push({p: r.p, main: f, others: actionOthers(f, mine), priority: priority, days: f.days,
       late: mine.some(function(o){ return o.category === "deadline" && o.priority === 1; })});
   });
@@ -229,12 +229,13 @@ function actionCountsHtml(result, x, changed, coverage){
       '<span class="card-l">' + esc(g.label) + '</span></button>';
   }).join("");
 }
+var ACTION_SHOW = '<span class="fb-lab" title="A record can match more than one of these. Each card counts a record once.">Show</span>';
 // The kinds of the chosen card alone (D-110).
 function actionKindsHtml(result, x){
   if (!x.group) return "";
   var kinds = ACTION_KINDS.filter(function(k){ return k.group === x.group && (result.kinds[k.id] || x.kind === k.id); });
   if (kinds.length < 2 && !x.kind) return "";
-  return '<span class="fb-lab">Show</span>' + kinds.map(function(k){
+  return ACTION_SHOW + kinds.map(function(k){
     return '<button type="button" class="subchip act-chip" data-act-kind="' + k.id + '" aria-pressed="' + (x.kind === k.id) + '">' +
       '<span class="subchip-n">' + fmtCount(result.kinds[k.id] || 0) + '</span> <span class="subchip-l">' + esc(k.label) + '</span></button>';
   }).join("");
@@ -296,6 +297,7 @@ function actionEmptyText(result, x, coverage){
   if (!coverage.lists) return "No list could be loaded, so work cannot be shown. Choose Refresh Data, or check Accela.";
   if (x.group !== "changed" && x.scope !== "all" && !coverage.staffKnown) return "Who reviews are assigned to is not known now. Choose Refresh Data, or look under All Work.";
   if (x.group === "changed" && (x.kind || x.q || x.view || x.priority || x.staff || x.scope !== "all")) return "No change matches these choices.";
+  if (x.group === "changed" && VISIT.first) return "No comparison is available yet. Changes show from the next refresh on.";
   if (x.group === "changed") return "Nothing changed in the lists that could be compared.";
   var some = x.q || x.group || x.kind || x.view || x.priority || (x.scope === "all" && x.staff);
   var text = result.total ? "No record matches this card." : some ? "No record matches these choices." :
@@ -371,11 +373,11 @@ function renderActions(){
   document.getElementById("actNotice").classList.toggle("act-quiet", !coverage.doubtful.length && !coverage.missing.some(function(m){ return !m.onRequest; }));
   actionFill("actCards", actionCountsHtml(all, x, changed, coverage));
   actionFill("actKinds", x.group === "changed" ? actionChangeKindsHtml(result, x) : actionKindsHtml(result, x));
-  actionFill("actChange", x.group === "changed" && changes ? actionChangeBarHtml(changes, result, x) : "");
+  actionFill("actChange", x.group === "changed" && changes ? actionChangeBarHtml(changes, result, x, staffAlike(snap.records)) : "");
   // Its numbers are those of the lists they open, whatever is chosen below it.
   var plain = {scope: x.scope, me: x.me, staff: x.staff, view: "", priority: "", sort: x.sort, q: "", group: "", kind: "", since: x.since};
   var prefs = readActionPrefs(), brief = coverage.lists ? briefHtml(briefCounts(actionRows(snap.records, plain), actionChangeRows(changes, plain, snap.records)),
-    x, prefs, visitTime(changes.since), chicagoDateIso(now), changes.apart.length, coverage) : "";
+    x, prefs, visitTime(changes.since), chicagoDateIso(now), changes.apart.length, coverage, VISIT.first) : "";
   actionFill("actBrief", brief);
   document.getElementById("actBrief").classList.toggle("hidden", !brief);
   document.getElementById("actBriefShow").classList.toggle("hidden", !coverage.lists || prefs.briefOff !== chicagoDateIso(now));
@@ -472,6 +474,8 @@ function wireActions(){
     clearTimeout(ACT.typing);
     ACT.typing = setTimeout(function(){ actionChoose({q: value}); }, 150);
   });
+  // Another window marked something: the counts here follow it.
+  window.addEventListener("storage", function(ev){ if (!ev.key || ev.key === VISIT_KEY) renderActions(); });
   if (prefs.open) openLayoutSection("act");
 }
 function actionClick(ev){
@@ -495,10 +499,11 @@ function actionClick(ev){
   else if (hit("#actBriefShow")) { writeActionPrefs({briefOff: ""}); renderActions(); }
   else if (hit("#actSeen")) {
     var x = ACT.f;
-    visitMark(ACT.shown.rows, x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind, new Date());
-    renderActions(); document.getElementById("actCount").focus({preventScroll: true});
-  } else if (hit("#actUnseen")) { visitUndo(); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
-  else if (hit("#actRestart")) { visitRestart(new Date()); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
+    // The rows, whatever a refresh draws while another window finishes.
+    var rows = ACT.shown.rows, whole = x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind, taken = VISIT.taken;
+    actionVisit(function(){ if (VISIT.taken === taken) visitMark(rows, whole, new Date()); });
+  } else if (hit("#actUnseen")) actionVisit(function(){ visitUndo(); });
+  else if (hit("#actRestart")) actionVisit(function(){ visitRestart(new Date()); });
   else if (hit("#actUnowned")) { writeActionPrefs({scope: "all"}); actionChoose({scope: "all", staff: UNREPORTED_STAFF, group: "", kind: ""}); document.getElementById("actCount").focus({preventScroll: true}); }
   else if (hit("#actLoad")) actionLoad(false);
   else if (hit("#actLoadIssued")) actionLoad(true);
@@ -515,6 +520,9 @@ function actionClick(ev){
     ACT.y = window.scrollY;
     searchAllOpen(tr.getAttribute("data-view"), tr.getAttribute("data-record-id"));
   }
+}
+function actionVisit(work){
+  visitLocked(work, function(){ renderActions(); document.getElementById("actCount").focus({preventScroll: true}); });
 }
 function actionChange(ev){
   var el = ev.target, v = el.value;
