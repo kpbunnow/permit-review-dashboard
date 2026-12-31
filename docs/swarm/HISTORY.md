@@ -597,6 +597,19 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
 
+## 7.96 Counting lists from now
+
+The maintainer's directive of December 31, 2026: V795-01 and V795-02, both with sharing off, too. Reproduced on 08edfac in the browser and with the page's functions before the change. No feature, no staff package.
+
+| Finding | On 7.95 | Now |
+|---|---|---|
+| V795-01, lists started that were not named | confirmed: the names came from the comparison chosen, the lists from the last check; a payment not seen was lost | one calculation for both; the button is only under My Last Check; lists that can be started are named apart |
+| V795-02, a start that waited changed its target | confirmed: it worked out its lists when it ran | it runs only if the load, the last check and the lists are those that were drawn; else it changes nothing and says so |
+
+- The same fault next to them, corrected: Mark All could take a list that was named as not compared when it was selected and could be compared when it ran; Undo could take back another marking than the one shown; a start took away the Undo of marks in other lists, and could replace a later load of another window. A double click no longer runs twice.
+- Decided by the coordinator: any change of the last check, also in another list, refuses a start that waits. Selecting it again is one click; a wrong start cannot be taken back.
+- Not tested: a real Windows share (A15).
+
 ## 7.95 Corrections after an independent review of 7.94
 
 The maintainer's directive of December 31, 2026: V794-01 to V794-06. Each was reproduced on 14f4fe8 before the change. No other feature, no staff package. Closes TRIAL-177-P.

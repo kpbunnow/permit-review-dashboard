@@ -205,7 +205,7 @@ test('PI6: Mark As Seen leaves a list that could not be compared as it was', () 
     D.visitMark([], true, new Date());
     assert.deepEqual(plain(D.VISIT.data.ack.issue), s.kept.ack.issue, why);
     // Only on request does it count from now, and only with current data.
-    D.visitRestart(new Date());
+    D.visitRestart(new Date(), offered(D));
     const again = D.visitChanges(s.records, s.now, D.VISIT.data.ack, D.visitListed);
     assert.equal(again.apart.some(a => a.view.id === 'issue'), why === 'failed', why);
     assert.equal(again.rows.length, 0, why);
@@ -232,6 +232,95 @@ test('7.94: marked with a person unknown, the change is gone and the known perso
       assert.equal(D.VISIT.data.ack.issue.n[id], after);
       assert.equal(D.visitChanges(s.records, now, D.VISIT.data.ack, D.visitListed).rows.filter(r => r.id === id && r.views.includes('issue')).length, 0);
     }
+});
+
+// V795-02 (7.96): a start waits for the browser's lock, and what it was chosen
+// for has changed when it runs. Two lists, by hand: one cut short, one whole.
+const RESET = () => {
+  const T0 = Date.parse('2099-01-05T10:00:00.000Z'), st = 'ISS-VERIFY~h~p.a~~d', paid = 'ISS-VERIFY~h~p.a~~z', at = i => new Date(T0 + i * 60000);
+  const many = (n, s) => { const o = {}; for (let i = 0; i < n; i++) o['BLD-2099-' + (100 + i)] = i ? st : s || st; return o; };
+  const list = (i, n, more) => Object.assign({at: at(i).toISOString(), via: 'v', rules: 'r', by: 1, n}, more), kept = store();
+  const open = () => { const D = load({localStorage: kept}); return {D, take(now, i) { const step = D.visitTake(D.visitRead(at(i)), now, at(i)); if (step.moved) D.visitWrite(step.data); D.VISIT.taken = {now}; },
+    show() { const base = D.visitRead(at(9)).ack; return {base, taken: D.VISIT.taken, restart: D.visitRestarts({ack: base}, D.VISIT.taken.now)}; }, ack: () => plain(D.visitRead(at(9)).ack)}; };
+  return {st, paid, at, many, list, kept, open};
+};
+test('V795-02: a start chosen for one list never counts another one, and says that it was refused', () => {
+  const R = RESET(), {at, many, list} = R, first = {issue: list(0, many(40)), hist: list(0, many(33))}, short = {issue: list(1, many(10)), hist: list(1, many(33))};
+  const cases = {
+    'the other list is short now': w => w.take({issue: list(2, many(40, R.paid)), hist: list(2, many(4))}, 2),
+    'a second list is short, too': w => w.take({issue: list(2, many(10, R.paid)), hist: list(2, many(4))}, 2),
+    'the list can be compared again': w => w.take({issue: list(2, many(40, R.paid)), hist: list(2, many(33))}, 2),
+    'the same list in a later load': w => w.take({issue: list(2, many(10, R.paid)), hist: list(2, many(33))}, 2),
+    'the list is not loaded now': w => w.take({issue: {why: 'its data is not current'}, hist: list(2, many(33))}, 2),
+    'another window marked': (w, o) => { o.take({issue: list(1, many(40, R.paid)), hist: list(1, many(33))}, 1); o.D.visitMark([], true, at(1), o.show().base); },
+    'another window took a mark back': (w, o, undo) => undo(),
+    'another computer came in': w => { const d = w.D.visitRead(at(3)); w.D.visitWrite(Object.assign({}, d, {ack: Object.assign({}, d.ack, {issue: Object.assign({}, d.ack.issue, {n: Object.assign({}, d.ack.issue.n, {'BLD-2099-100': R.paid + '|' + R.st})})})})); },
+    'a newer version keeps the list': w => { const d = w.D.visitRead(at(3)); w.D.visitWrite(Object.assign({}, d, {ack: Object.assign({}, d.ack, {issue: list(1, many(40), {rules: 'new', by: 9, seen: at(1).toISOString()})})})); },
+  };
+  for (const why in cases) for (const sharing of [false, true]) {
+    R.kept.m.clear();
+    const w = R.open(), o = R.open(); let undo;
+    w.take(first, 0);
+    if (sharing) w.D.visitSharedKeep({id: 'f', rev: 'r', fresh: [], dirty: false, sent: ''});
+    if (why === 'another window took a mark back') { o.take({issue: list(0, many(40)), hist: list(0, many(33, R.paid))}, 0); o.D.visitMark([], true, at(0), o.show().base); undo = () => o.D.visitUndo(at(1)); }
+    w.take(short, 1);
+    const shown = w.show();
+    assert.deepEqual(plain(shown.restart), ['issue'], why);
+    cases[why](w, o, undo);
+    const before = w.ack(), mark = w.D.VISIT.undo = {hist: {rules: 'r', seen: [], n: {}}}, note = plain(w.D.visitSharedNote());
+    w.D.visitRestart(at(4), shown);
+    assert.deepEqual(w.ack(), before, why);
+    assert.equal(w.D.VISIT.undo, mark, why + ': what can be taken back still can');
+    assert.deepEqual(plain(w.D.visitSharedNote()), note, why);
+    assert.match(w.D.VISIT.notes.refused, /^New information arrived before the comparison could be reset/, why);
+  }
+});
+test('V795-02: an unchanged start counts the lists it named, all of them and no other', () => {
+  for (const full of [false, true]) for (const both of [false, true]) {
+    const R = RESET(), {at, many, list} = R, w = R.open();
+    w.take({issue: list(0, many(40)), hist: list(0, many(33)), plan: list(0, many(30))}, 0);
+    w.take({issue: list(1, many(10, R.paid)), hist: list(1, many(both ? 4 : 33, R.paid)), plan: {why: 'its data is not current'}}, 1);
+    if (full) { R.kept.setItem = () => { throw new Error('quota'); }; w.D.visitWrite(w.D.VISIT.data); }
+    const shown = w.show(), before = w.ack(), mark = {issue: {rules: 'r', seen: [], n: {}}, plan: {rules: 'r', seen: [], n: {}}};
+    assert.deepEqual(plain(shown.restart), both ? ['issue', 'hist'] : ['issue']);
+    w.D.VISIT.undo = mark;
+    w.D.visitRestart(at(2), shown);
+    const after = w.ack();
+    assert.deepEqual(after.issue.n, many(10, R.paid));
+    assert.deepEqual(after.hist.n, both ? many(4, R.paid) : before.hist.n);
+    assert.deepEqual(after.plan, before.plan, 'without data: nothing of it is acknowledged');
+    assert.deepEqual(plain(w.D.VISIT.undo), {plan: mark.plan});
+    assert.equal(w.D.VISIT.notes.refused, '');
+  }
+});
+test('V795-02: a start in a window with an older load leaves the later load of another window', () => {
+  const R = RESET(), {at, many, list} = R, w = R.open(), o = R.open();
+  w.take({issue: list(0, many(40))}, 0); w.take({issue: list(1, many(10))}, 1); o.take({issue: list(2, many(12))}, 2);
+  w.D.visitRestart(at(3), w.show());
+  const kept = plain(w.D.visitRead(at(3)));
+  assert.equal(Object.keys(kept.ack.issue.n).length, 10);
+  assert.equal(kept.cur.issue.at, at(2).toISOString());
+});
+test('V795-02: a mark for all takes no list that was named as not compared, though it can be by now', () => {
+  const R = RESET(), {at, many, list} = R, w = R.open();
+  w.take({issue: list(0, many(40)), hist: list(0, many(33))}, 0);
+  w.take({issue: list(1, many(40, R.paid), {via: 'other'}), hist: list(1, many(33, R.paid))}, 1);
+  const shown = w.show(), d = w.D.visitRead(at(2));
+  w.D.visitWrite(Object.assign({}, d, {ack: Object.assign({}, d.ack, {issue: Object.assign({}, d.ack.issue, {via: 'other'})})}));
+  w.D.visitMark([], true, at(2), shown.base);
+  assert.equal(w.ack().issue.n['BLD-2099-100'], R.st);
+  assert.equal(w.ack().hist.n['BLD-2099-100'], R.paid);
+});
+test('V795-02: an Undo that waited takes back the marking it was shown for, or nothing', () => {
+  const R = RESET(), {at, many, list} = R, w = R.open();
+  w.take({issue: list(0, many(40))}, 0); w.take({issue: list(1, many(40, R.paid))}, 1);
+  w.D.visitMark([], true, at(1), w.show().base);
+  const shown = w.D.VISIT.undo, before = w.ack(); w.D.VISIT.undo = null;
+  w.D.visitUndo(at(2), shown);
+  assert.deepEqual(w.ack(), before);
+  assert.match(w.D.VISIT.notes.refused, /nothing was changed/);
+  w.D.VISIT.undo = shown; w.D.visitUndo(at(2), shown);
+  assert.equal(w.ack().issue.n['BLD-2099-100'], R.st);
 });
 
 // V794-02 (7.95): what a load does not know is on no page, so no mark covers it.
@@ -438,7 +527,7 @@ test('R4: an older window never marks, moves back or takes back what a newer one
     assert.equal(kept.getItem('permit-dash-visit-2'), was, 'whole ' + whole);
     assert.match(old.D.VISIT.notes.refused, /changed in another window. Choose Refresh Data/);
   }
-  old.D.visitUndo(new Date()); old.D.visitRestart(new Date());
+  old.D.visitUndo(new Date()); old.D.visitRestart(new Date(), offered(old.D));
   assert.equal(JSON.parse(kept.getItem('permit-dash-visit-2')).ack.issue.at, late.now.issue.at);
 });
 test('R4: what another window marked again after me stays marked when I take mine back', () => {
@@ -480,6 +569,8 @@ test('V794-01: a payment another computer never saw unpaid is not lost, in any o
 
 // V794-02 (7.95): a mark covers what the page drew, and nothing else. Drawn is
 // what the page keeps of it: the rows, and the kept copy they were made from.
+// What the page would offer to count from now, as renderActions keeps it.
+function offered(D) { const base = D.visitRead(new Date()).ack; return {base, taken: D.VISIT.taken, restart: D.visitRestarts({ack: base}, D.VISIT.taken.now)}; }
 function drawn(w) { return {rows: w.rows().map(change => ({id: change.id, change})), base: w.D.visitRead(new Date()).ack}; }
 const TWO = {issuance: x => PAID2(PROF(x))}, P2 = 'BLDRES-2099-00002', P220 = 'BLDRES-2099-00220';
 function pair(kept, edit) { openWindow(kept); const a = openWindow(kept, edit), b = openWindow(kept, edit); b.now = a.now; b.D.VISIT.taken = {now: a.now}; return [a, b]; }

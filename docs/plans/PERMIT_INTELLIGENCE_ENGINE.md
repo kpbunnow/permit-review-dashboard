@@ -170,6 +170,14 @@ Raise `VISIT_ORDER` with each of these (a test fails until you do). A page of an
 or rolled back to, then knows which copy is newer: it never clears or changes it, and says that a newer
 version keeps the last check. Only Count These Lists From Now replaces it.
 
+### What each button may change (7.96)
+
+Mark As Seen, Undo and Count These Lists From Now act on what the page had drawn when they were selected
+(`ACT.shown`), and on nothing else. They may wait for another window; if the load, the last check or the lists
+that can be started are others by then, they change nothing and say so. A second click waits for the first to
+be drawn. Lists are counted from now only under My Last Check, where they are named by the same calculation
+(`visitRestarts`) that the button uses. A list without current data can never be started.
+
 ### What a mark covers (7.95)
 
 What the page showed when the button was selected, state by state. A record that another window changed

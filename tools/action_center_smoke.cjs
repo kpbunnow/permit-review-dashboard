@@ -332,6 +332,68 @@ module.exports = async function (scenario, origin) {
     await q.close(); await third.close();
   });
 
+  // V795-01: The Load Before names other lists than My Last Check would count
+  // from now, so nothing can be counted from there.
+  await scenario("Action Center: only the lists named under My Last Check are counted from now", async p => {
+    const xml = require("fs").readFileSync(require("path").join(__dirname, "../tests/fixtures/issuance_cases_answer.xml"), "utf8"), id = "BLDRES-2099-00002";
+    let minute = 0;
+    // This share of the records, spread over them, and always the one that is paid.
+    const cut = (share, paid) => { const ids = [...new Set([...xml.matchAll(/<Details [^>]*RecordID="([^"]+)"/g)].map(m => m[1]))], keep = new Set(ids.filter((_, i) => i * 37 % 100 < share * 100).concat(id));
+      return [xml.replace(/<Details [^>]*RecordID="([^"]+)"[^>]*>/g, (r, one) => !keep.has(one) ? "" : one === id && paid ? r.replace(/ Balance="[^"]*"/, ' Balance="0"') : r), 7]; };
+    const load = async a => { p.answers["db/issuance"] = a; await p.clock.setFixedTime(new Date(D.TODAY.getTime() + ++minute * 6e4)); await p.locator("#refreshBtn").evaluate(e => e.click()); await quiet(p); await settled(p); };
+    const bar = () => p.locator("#actChange").innerText(), paidRow = () => p.locator('#actBody tbody tr[data-record-id="' + id + '"]').count();
+    const press = async sel => { await p.locator(sel).click(); await p.waitForFunction(() => document.activeElement.id === "actCount"); };
+    await start(p, {"db/issuance": cut(1)}); await open(p); await load(cut(1));
+    await load(cut(.74)); await load(cut(.47, true));
+    await card(p, "changed").click();
+    assert.match(await bar(), /Not compared until counted from now: [^.]*Online Permits \(it is much shorter/);
+    const list = async () => /Not compared until[^]*?\./.exec(await bar())[0], named = await list();
+    await p.locator("#actSince").selectOption("prev");
+    assert.equal(await paidRow(), 1, "the payment shows against the load before");
+    assert.doesNotMatch(await bar(), /Online Permits \(/);
+    assert.match(await bar(), /To count a list from now, choose My Last Check/);
+    assert.equal(await p.locator("#actRestart").count(), 0);
+    const kept = () => p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("permit-dash-visit-2")).ack));
+    const before = await kept();
+    await load(cut(.74, true));
+    await p.locator("#actSince").selectOption("ack");
+    assert.equal(await kept(), before);
+    assert.equal(await paidRow(), 1, "and is still there in My Last Check");
+    // Chosen there, with the lists named: it works, and only for those.
+    await load(cut(.47, true));
+    assert.equal(await list(), named);
+    await press("#actRestart");
+    assert.doesNotMatch(await bar(), /counted from now/);
+    const was = JSON.parse(before), is = JSON.parse(await kept());
+    const names = {issue: "Online Permits", plan: "Building Code", zon: "Zoning", sign: "Sign/Letter", hist: "Historic", co: "Certificate Of Occupancy", lu: "Site Plan"};
+    for (const v of Object.keys(was)) assert.equal(is[v].at !== was[v].at, !!names[v] && named.includes(names[v] + " ("), v);
+  });
+
+  // V795-02: the same button while the browser's lock is held elsewhere.
+  await scenario("Action Center: a start that waited while data arrived is refused, and says so", async p => {
+    await start(p); await open(p);
+    let minute = 0, nth = 0;
+    const load = async () => { await p.clock.setFixedTime(new Date(D.TODAY.getTime() + ++minute * 6e4)); await p.locator("#refreshBtn").evaluate(e => e.click()); await quiet(p); await settled(p); };
+    const all = p.answers["db/certificates"], third = await p.context().newPage();
+    await third.goto(origin + "/version");
+    await load();
+    p.answers["db/certificates"] = [all[0].replace(/<Details [^>]*>/g, r => nth++ % 6 ? "" : r), all[1]]; await load();
+    await card(p, "changed").click();
+    assert.match(await p.locator("#actChange").innerText(), /until counted from now: Certificate Of Occupancy \(/);
+    const kept = () => p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("permit-dash-visit-2")).ack)), before = await kept();
+    await third.evaluate(() => new Promise(got => navigator.locks.request("permit-dash-visit-2", () => { got(); return new Promise(r => { window.free = r; }); })));
+    await p.locator("#actRestart").click();
+    await p.locator("#actRestart").click();      // the second is not taken
+    await load();
+    await third.evaluate(() => window.free());
+    await p.waitForFunction(() => /New information arrived before the comparison could be reset/.test(document.getElementById("actChange").textContent));
+    assert.equal(await kept(), before);
+    await p.locator("#actRestart").click();
+    await p.waitForFunction(() => !document.getElementById("actRestart"));
+    assert.doesNotMatch(await p.locator("#actChange").innerText(), /New information arrived/);
+    await third.close();
+  });
+
   // D-136: the answers of serve_dashboard.last_check_answer, on one kept file.
   await scenario("Action Center: a person's last check follows them to another computer, and works alone when the folder is away", async p => {
     const file = {rev: "", lists: [], away: false, asked: 0, saves: 0};

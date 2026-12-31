@@ -369,7 +369,11 @@ function renderActions(){
   var changes = coverage.lists ? actionChangesNow(snap) : null;
   var changed = changes && actionChangeRows(changes, x.group === "changed" ? x : Object.assign({}, x, {kind: ""}), snap.records);
   var result = x.group === "changed" ? changed || {rows: [], groups: {}, kinds: {}, total: 0} : all;
-  ACT.shown = Object.assign({base: changes ? changes.data : null}, result);
+  // What the buttons under Changed act on is what is drawn here, not what is
+  // there when they run (7.96).
+  ACT.shown = Object.assign({base: changes ? changes.data : null, taken: VISIT.taken, undo: VISIT.undo,
+    whole: x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind,
+    restart: changes && x.since !== "prev" ? visitRestarts({ack: changes.data}, VISIT.taken.now) : []}, result);
   if (!ACT.limit) ACT.limit = CONFIG.ACTION_CENTER.ROWS;
   ACTION_SCOPES.forEach(function(s){
     var b = document.querySelector('[data-act-scope="' + s + '"]');
@@ -399,7 +403,7 @@ function renderActions(){
   document.getElementById("actNotice").classList.toggle("act-quiet", !coverage.doubtful.length && !coverage.missing.some(function(m){ return !m.onRequest; }));
   actionFill("actCards", actionCountsHtml(all, x, changed, coverage));
   actionFill("actKinds", x.group === "changed" ? actionChangeKindsHtml(result, x) : actionKindsHtml(result, x));
-  actionFill("actChange", x.group === "changed" && changes ? actionChangeBarHtml(changes, result, x, staffAlike(snap.records)) : "");
+  actionFill("actChange", x.group === "changed" && changes ? actionChangeBarHtml(changes, result, x, staffAlike(snap.records), ACT.shown.restart) : "");
   // Its numbers are those of the lists they open, whatever is chosen below it.
   var plain = {scope: x.scope, me: x.me, staff: x.staff, view: "", priority: "", sort: x.sort, q: "", group: "", kind: "", since: x.since};
   var plainRows = actionRows(snap.records, plain);
@@ -527,15 +531,12 @@ function actionClick(ev){
   } else if (hit("#actBriefHide")) { writeActionPrefs({briefOff: chicagoDateIso(new Date())}); renderActions(); document.getElementById("actBriefShow").focus({preventScroll: true}); }
   else if (hit("#actBriefShow")) { writeActionPrefs({briefOff: ""}); renderActions(); }
   else if (hit("#actSeen")) {
-    var x = ACT.f;
-    // The rows, whatever a refresh draws while another window finishes.
-    var rows = ACT.shown.rows, drawn = ACT.shown.base, whole = x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind, taken = VISIT.taken;
-    actionVisit(function(){
-      if (VISIT.taken === taken) visitMark(rows, whole, new Date(), drawn);
+    actionVisit(function(shown){
+      if (VISIT.taken === shown.taken) visitMark(shown.rows, shown.whole, new Date(), shown.base);
       else VISIT.notes.refused = "New data arrived while you marked, so nothing was marked. Look at the list again.";
     });
-  } else if (hit("#actUnseen")) actionVisit(function(){ visitUndo(); });
-  else if (hit("#actRestart")) actionVisit(function(){ visitRestart(new Date()); });
+  } else if (hit("#actUnseen")) actionVisit(function(shown){ visitUndo(new Date(), shown.undo); });
+  else if (hit("#actRestart")) actionVisit(function(shown){ visitRestart(new Date(), shown); });
   else if (hit("#actUnowned")) { writeActionPrefs({scope: "all"}); actionChoose({scope: "all", staff: UNREPORTED_STAFF, view: "", priority: "", q: "", group: "", kind: ""}); document.getElementById("actCount").focus({preventScroll: true}); }
   else if (hit("#actLoad")) actionLoad(false);
   else if (hit("#actLoadIssued")) actionLoad(true);
@@ -553,8 +554,14 @@ function actionClick(ev){
     searchAllOpen(tr.getAttribute("data-view"), tr.getAttribute("data-record-id"));
   }
 }
+// Runs with what was drawn when the button was selected, whatever a refresh
+// draws while another window finishes. A second one is not taken before the
+// first is done and drawn: the person has not seen what it would act on.
 function actionVisit(work){
-  visitLocked(work, function(){ visitShare(); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); });
+  var shown = ACT.shown;
+  if (ACT.visiting) return;
+  ACT.visiting = true;
+  visitLocked(function(){ work(shown); }, function(){ ACT.visiting = false; visitShare(); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); });
 }
 function actionChange(ev){
   var el = ev.target, v = el.value;

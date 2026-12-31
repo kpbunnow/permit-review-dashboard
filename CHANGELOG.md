@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.96
+
+- **Count These Lists From Now counts only the lists it names.** Under Changed, the page now names apart the lists that can be counted from now and those that are not compared for another reason. The button is there only with My Last Check. Before, it could also start a list that was not named while The Load Before was chosen, and a payment not yet seen was lost.
+- If new data arrives, or another window or computer changes the last check, while you wait for it, nothing is started again and the page asks you to look again. Undo and Mark As Seen work the same way.
+
 ## 7.95
 
 - **Mark As Seen marks only what you see.** If another window of the dashboard took a mark back a moment before, that record now stays listed, and the page says so. If new data arrives while you mark, nothing is marked and you are asked to look again. A balance or a person that was not reported when you marked still shows when it is known.
