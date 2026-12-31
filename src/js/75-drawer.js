@@ -457,6 +457,9 @@ function drawerFactsHtml(p, view, lead, t){
   var from = view.track === "iss" && !p.main_intake ? "issuance" : p.intake_from;
   var said = !differs && (lead && lead.id === "intake") ||
     (!differs && clock.days !== null && !!startDate && clock.label === "Since " + start + " " + fmtDate(startDate));
+  // Record Progress, right above, already has this very step and date.
+  said = said || !differs && !!startDate && recordProgress(p).some(function(s){
+    return s.state === "done" && s.label.toLowerCase() === start.toLowerCase() && s.date && fmtDate(s.date) === fmtDate(startDate); });
   var facts = [
     said ? ["", ""] : [start.charAt(0).toUpperCase() + start.slice(1), startDate ? fmtDate(startDate) + (differs && from ? " (" + drawerSourceName(from) + ")" : "") : (p.intake_raw || "")],
     ['Record Type', p.lu_type || ""],

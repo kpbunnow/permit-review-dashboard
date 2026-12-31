@@ -53,8 +53,7 @@
    "From the loaded reports. Accela has the full history.",
    "Workflow Values From Accela",
    "(2)",
-   "Status, active and complete, as reported",
-   "Intake: 11/05/2026"
+   "Status, active and complete, as reported"
   ],
   "fold values": [
    "Task: Building Code Review | Workflow Status: Revision Received | Task Active: Yes | Complete: No",
@@ -149,8 +148,7 @@
    "From the loaded reports. Accela has the full history.",
    "Workflow Values From Accela",
    "(1)",
-   "Status, active and complete, as reported",
-   "Intake: 11/19/2026"
+   "Status, active and complete, as reported"
   ],
   "fold values": [
    "Task: Permit Issuance | Workflow Status: Ready | Task Active: Yes | Complete: No"
@@ -236,7 +234,6 @@
    "Workflow Values From Accela",
    "(6)",
    "Status, active and complete, as reported",
-   "Opened: 10/26/2026",
    "Record Type: Site Plan Verification",
    "Record Status: In Review"
   ],
@@ -656,8 +653,7 @@
    "Zoning Review",
    "Workflow Values From Accela",
    "(2)",
-   "Status, active and complete, as reported",
-   "Intake: 10/31/2026"
+   "Status, active and complete, as reported"
   ],
   "fold done": [
    "Review: Zoning Review | Status: Approved This review is done | Assigned To: Sam Test | Department: — | Status Date: 11/20/2026 | Age: 12 {(Review Done · 12 business days)} | Latest Comment: —"
@@ -765,8 +761,7 @@
    "Zoning Review",
    "Workflow Values From Accela",
    "(3)",
-   "Status, active and complete, as reported",
-   "Intake: 11/19/2026"
+   "Status, active and complete, as reported"
   ],
   "fold done": [
    "Review: Zoning Review | Status: Approved | Assigned To: Sam Test | Department: — | Status Date: 11/30/2026 | Age: 8 {(8 business days)} | Latest Comment: —"
@@ -938,7 +933,6 @@
    "Workflow Values From Accela",
    "(2)",
    "Status, active and complete, as reported",
-   "Intake: 02/18/2026",
    "District Or Landmark: Third Lake Ridge, Landmark"
   ],
   "fold done": [
@@ -1383,8 +1377,7 @@
    "From the loaded reports. Accela has the full history.",
    "Workflow Values From Accela",
    "(2)",
-   "Status, active and complete, as reported",
-   "Intake: 11/02/2026"
+   "Status, active and complete, as reported"
   ],
   "fold values": [
    "Task: Building Code Review | Workflow Status: Approved | Task Active: Not reported | Complete: Not reported",
@@ -1555,8 +1548,7 @@
    "None completed",
    "From the loaded reports. Accela has the full history.",
    "Issued Permit Facts",
-   "Issue date, status, type, balance, inspection summary",
-   "Intake: 11/02/2026"
+   "Issue date, status, type, balance, inspection summary"
   ],
   "fold issued": [
    "Issued within the source's 7306-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
@@ -1645,8 +1637,7 @@
    "Issue date, status, type, balance, inspection summary",
    "Inspections",
    "(0)",
-   "Completed inspections",
-   "Intake: 11/02/2026"
+   "Completed inspections"
   ],
   "fold issued": [
    "Issued within the source's 7306-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
@@ -1859,7 +1850,6 @@
    "Workflow Values From Accela",
    "(3)",
    "Status, active and complete, as reported",
-   "Opened: 10/26/2026",
    "Record Type: Site Plan Verification",
    "Record Status: In Review"
   ],
@@ -1956,7 +1946,6 @@
    "Workflow Values From Accela",
    "(3)",
    "Status, active and complete, as reported",
-   "Opened: 10/26/2026",
    "Record Type: Site Plan Verification",
    "Record Status: In Review"
   ],
@@ -2047,7 +2036,6 @@
    "Workflow Values From Accela",
    "(4)",
    "Status, active and complete, as reported",
-   "Opened: 10/26/2026",
    "Record Type: Site Plan Verification",
    "Record Status: In Review"
   ],
@@ -2369,8 +2357,7 @@
    "From the loaded reports. Accela has the full history.",
    "Workflow Values From Accela",
    "(1)",
-   "Status, active and complete, as reported",
-   "Intake: 11/02/2026"
+   "Status, active and complete, as reported"
   ],
   "fold values": [
    "Task: Building Code Review | Workflow Status: Approved | Task Active: Yes | Complete: No"
@@ -2449,8 +2436,7 @@
    "From the loaded reports. Accela has the full history.",
    "Workflow Values From Accela",
    "(2)",
-   "Status, active and complete, as reported",
-   "Intake: 11/02/2026"
+   "Status, active and complete, as reported"
   ],
   "fold values": [
    "Task: Building Code Review | Workflow Status: Not Required | Task Active: Yes | Complete: No",
@@ -2535,8 +2521,7 @@
    "Issue date, status, type, balance, inspection summary",
    "Inspections",
    "could not be loaded",
-   "Completed inspections",
-   "Intake: 11/02/2026"
+   "Completed inspections"
   ],
   "fold issued": [
    "Issued within the source's 7306-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",

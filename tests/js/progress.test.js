@@ -153,3 +153,10 @@ test('PI5: the window\'s first line and the Action Center recommend the same ste
   }
   assert.ok(Object.keys(seen).length >= 6, JSON.stringify(seen));
 });
+
+test('PI4: a further finding names its review only when it is another one', () => {
+  const D = domain();
+  assert.equal(D.actionAlsoText('Zoning Review: In Line', 'Zoning Review: Overdue · 40 business days'), 'Overdue · 40 business days');
+  assert.equal(D.actionAlsoText('Zoning Review: In Line', 'Building Code Review: Overdue'), 'Building Code Review: Overdue');
+  assert.equal(D.actionAlsoText('Balance due $5.00', '1 hold or lock applied'), '1 hold or lock applied');
+});

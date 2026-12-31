@@ -210,6 +210,11 @@ function actionKindsHtml(result, x){
 function actionAgeText(days){ return days === null || days === undefined ? "Not reported" : String(days); }
 function actionStaffText(f){ return f.staff || (REVIEW_TRACKS[f.task.track].kind === "record" && f.task.track !== "itk" ? "" : "Unassigned"); }
 
+// A further finding on the same review does not name the review again.
+function actionAlsoText(main, also){
+  var name = main.slice(0, main.indexOf(": ") + 2);
+  return name.length > 2 && also.indexOf(name) === 0 ? also.slice(name.length) : also;
+}
 function actionRowHtml(r){
   var f = r.main, id = r.p.record_id, view = reviewTypeDef(f.destination), name = searchAllViewName(view);
   var why = issuanceTextHtml(r.p, f.explanation);
@@ -218,7 +223,7 @@ function actionRowHtml(r){
     '<th scope="row">' + permitNumberHtml(id, r.p) + '</th>' +
     '<td data-label="Address">' + esc(r.p.address || "") + '</td>' +
     '<td data-label="Next Action" class="act-next"><strong>' + esc(f.action) + '</strong><span class="act-why">' + why +
-      (r.others.length ? '. Also: ' + r.others.map(function(o){ return issuanceTextHtml(r.p, o.explanation); }).join("; ") : '') + '</span></td>' +
+      (r.others.length ? '. Also: ' + r.others.map(function(o){ return issuanceTextHtml(r.p, actionAlsoText(f.explanation, o.explanation)); }).join("; ") : '') + '</span></td>' +
     '<td data-label="Staff">' + esc(actionStaffText(f)) + '</td>' +
     '<td data-label="Days" class="act-days">' + esc(actionAgeText(r.days)) + '</td>' +
     '<td class="act-open"><button type="button" class="details-btn act-details" data-act-key="d:' + esc(id) + '" aria-haspopup="dialog" aria-label="Full Details for ' + esc(id) + '">Full Details</button>' +

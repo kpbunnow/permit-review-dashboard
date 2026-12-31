@@ -1198,7 +1198,8 @@
   .dr-side { position:sticky; top:0; grid-column:2; grid-row:1 / span 2; }
   /* Record Progress (76-progress.js): the marks are words for a screen reader. */
   .pg-list, .pg-facts { list-style:none; margin:0; padding:0; }
-  .pg-list { margin:0 0 6px; font-size:13px; }
+  /* relative: keeps the hidden words inside the window's own scrolling. */
+  .pg-list { position:relative; margin:0 0 6px; font-size:13px; }
   .pg-step { display:flex; gap:8px; padding:3px 0; }
   .pg-mark { flex:none; display:inline-block; width:14px; text-align:center; font-weight:700; color:var(--muted); }
   .pg-step.is-now > .pg-mark { color:var(--accent); }
