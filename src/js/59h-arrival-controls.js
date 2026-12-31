@@ -599,7 +599,10 @@ function arrivalsWirePrefs(){
   if (start) start.addEventListener("change", function(){
     var prefs = readArrivalPrefs();
     prefs.open = start.checked;
-    if (!writeArrivalPrefs(prefs)) start.checked = !start.checked;
+    if (!writeArrivalPrefs(prefs)) { start.checked = !start.checked; return; }
+    // One place to open on: the Action Center gives way.
+    var other = document.getElementById("actStartHere");
+    if (start.checked && other && other.checked && writeActionPrefs({open: false})) other.checked = false;
   });
 }
 

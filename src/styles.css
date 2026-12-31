@@ -2123,7 +2123,7 @@ html[data-density="compact"] .act-table th, html[data-density="compact"] .act-ta
 @media (forced-colors:active) {
   .act-card[aria-pressed="true"], .act-chip[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: -3px; }
 }
-@media (max-width: 900px) {
+@media (max-width: 1099px) {
   .act-table thead { display: none; }
   .act-table tr { display: block; padding: 8px 0; border-top: 1px solid var(--line); }
   .act-table th, .act-table td { display: block; width: auto; border: 0; padding: 2px 10px; }
