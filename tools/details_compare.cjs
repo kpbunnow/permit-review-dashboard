@@ -39,6 +39,8 @@ function readDetails(root) {
   });
   root.querySelectorAll("dl:not(.dr-decision) > dt, dl:not(.dr-decision) > div > dt").forEach(dt =>
     out.facts.push({section: section(dt), fold: fold(dt), k: text(dt), v: text(dt.nextElementSibling)}));
+  // Record Progress (7.90): a step that is done, with its date.
+  out.steps = [...root.querySelectorAll(".pg-step.is-done")].filter(e => !fold(e) && e.querySelector(".pg-date")).map(e => ({k: text(e.querySelector("strong")), v: text(e.querySelector(".pg-date"))}));
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n; (n = walk.nextNode());) {
     const e = n.parentElement, t = clean(n.textContent);
@@ -92,10 +94,12 @@ function compareDetails(a, b) {
     const age = cell("age").v.join(" ");
     if (!f.section && /^(intake|filed|opened|issued|earliest task date)$/.test(f.k)) {
       const word = {intake: "intake", filed: "the date it was filed", opened: "the date it was opened", "earliest task date": "the earliest assignment or status date"}[f.k];
+      const step = b.steps.find(x => x.v === f.v && (x.k === f.k || (f.k === "issued" && x.k === "intake")));
       const other = f.k === "issued" && b.facts.find(x => !x.section && !x.fold && /^(intake|filed|opened|earliest task date)$/.test(x.k) && x.v.split(" (")[0] === f.v);
       if (other) add("reworded", what, f.v, other.k + ": it is not the issue date");
       else if (f.k === "issued" && age.includes("counted from the issue date, " + f.v)) add("moved", what, f.v, "age: counted from the issue date");
       else if (b.facts.some(x => x.k === f.k && x.v.startsWith(f.v + " (") && !x.fold)) add("reworded", what, f.v, "with the source that gave it");
+      else if (step) add(step.k === f.k ? "moved" : "reworded", what, f.v, "record progress: " + step.k);
       else if (age.includes("counted from " + word + ", " + f.v)) add("moved", what, f.v, "age: counted from " + word);
       else if (b.facts.some(x => x.section === "intake" && x.k === "filed" && x.v === f.v && !x.fold)) add("moved", what, f.v, "filed, in the intake section in sight");
       else add("lost", what, f.v);
