@@ -50,7 +50,7 @@
    "○",
    "{Comes next:}",
    "Permit Issuance",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Assignments. Accela has the full history.",
    "Workflow Values From Accela",
    "(2)",
    "Status, active and complete, as reported"
@@ -145,7 +145,7 @@
    "✓",
    "{Met:}",
    "Licensed professional listed",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Issuance. Accela has the full history.",
    "Workflow Values From Accela",
    "(1)",
    "Status, active and complete, as reported"
@@ -225,7 +225,7 @@
    "{Open now:}",
    "LM Agency Verification",
    "2 of 5 agency reviews complete",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Site Plan. Accela has the full history.",
    "Building Plans At This Location",
    "Not checked: it was not in the last building plan check. Look in Accela.",
    "Completed Reviews",
@@ -342,7 +342,7 @@
    "Next Inspection",
    "Scheduled",
    "12/14/2026",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Issued Permits, Issued Permit Contacts, Issued Permit Inspections. Accela has the full history.",
    "Issued Permit Facts",
    "Issue date, status, type, balance, inspection summary"
   ],
@@ -456,7 +456,7 @@
    "?",
    "{Cannot be confirmed:}",
    "Check by hand: No plumbing permit linked",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Certificate Of Occupancy, Certificate Of Occupancy Contacts. Accela has the full history.",
    "Certificate Facts",
    "(6)",
    "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task",
@@ -563,7 +563,7 @@
    "?",
    "{Cannot be confirmed:}",
    "Check by hand: No plumbing permit linked",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Certificate Of Occupancy. Accela has the full history.",
    "Certificate Facts",
    "(6)",
    "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
@@ -647,7 +647,7 @@
    "○",
    "{Comes next:}",
    "Permit Issuance",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Assignments. Accela has the full history.",
    "Completed Reviews",
    "(1)",
    "Zoning Review",
@@ -755,7 +755,7 @@
    "✓",
    "{Met:}",
    "Licensed professional listed",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Issuance. Accela has the full history.",
    "Completed Reviews",
    "(1)",
    "Zoning Review",
@@ -847,7 +847,7 @@
    "{Open now:}",
    "Local Historic Review",
    "Not started",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Historic. Accela has the full history.",
    "Workflow Values From Accela",
    "(1)",
    "Status, active and complete, as reported",
@@ -858,7 +858,7 @@
   ],
   "first line": [
    "Local Historic Review: Application In Line",
-   "Next Step: Assign a reviewer",
+   "Next Step: Start the review",
    "Assigned To: Not reported",
    "Age: Overdue · 198 business days Counted from intake, 03/02/2026 (no review action recorded yet)"
   ],
@@ -926,7 +926,7 @@
    "Local Historic Review",
    "Resubmit",
    "03/06/2026",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Historic. Accela has the full history.",
    "Completed Reviews",
    "(1)",
    "Landmark Review",
@@ -1011,7 +1011,7 @@
    "Intake",
    "Add'l Info Req'd",
    "12/02/2026",
-   "From the loaded reports. Accela has the full history."
+   "Loaded (time) from Online Intake. Accela has the full history."
   ],
   "first line": [
    "Intake: Add'l Info Req'd",
@@ -1089,7 +1089,7 @@
    "?",
    "{Cannot be confirmed:}",
    "Check by hand: No plumbing permit linked",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Certificate Of Occupancy. Accela has the full history.",
    "Certificate Facts",
    "(6)",
    "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
@@ -1167,7 +1167,7 @@
    "{Comes next:}",
    "Next Inspection",
    "Scheduled, date not reported",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Issued Permits, Issued Permit Inspections. Accela has the full history.",
    "Issued Permit Facts",
    "Issue date, status, type, balance, inspection summary"
   ],
@@ -1268,7 +1268,7 @@
    "{Open now:}",
    "Inspections",
    "None completed",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Issuance, Issued Permits, Issued Permit Contacts, Issued Permit Inspections. Accela has the full history.",
    "Issued Permit Facts",
    "Issue date, status, type, balance, inspection summary"
   ],
@@ -1374,7 +1374,7 @@
    "✓",
    "{Met:}",
    "Licensed professional listed",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Issuance. Accela has the full history.",
    "Workflow Values From Accela",
    "(2)",
    "Status, active and complete, as reported"
@@ -1465,7 +1465,7 @@
    "{Open now:}",
    "Inspections",
    "None completed",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Issuance, Issued Permits, Issued Permit Inspections. Accela has the full history.",
    "Issued Permit Facts",
    "Issue date, status, type, balance, inspection summary"
   ],
@@ -1546,7 +1546,7 @@
    "{Open now:}",
    "Inspections",
    "None completed",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Issued Permits, Issued Permit Inspections. Accela has the full history.",
    "Issued Permit Facts",
    "Issue date, status, type, balance, inspection summary"
   ],
@@ -1629,7 +1629,7 @@
    "{Open now:}",
    "Inspections",
    "None completed",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Issued Permits, Issued Permit Inspections. Accela has the full history.",
    "Workflow Values From Accela",
    "(1)",
    "Status, active and complete, as reported",
@@ -1757,7 +1757,7 @@
    "?",
    "{Cannot be confirmed:}",
    "Check by hand: No plumbing permit linked",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Issuance, Certificate Of Occupancy. Accela has the full history.",
    "Certificate Facts",
    "(6)",
    "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
@@ -1841,7 +1841,7 @@
    "?",
    "{Cannot be confirmed:}",
    "Check completion for Fire Review",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Site Plan. Accela has the full history.",
    "Building Plans At This Location",
    "Not checked: it was not in the last building plan check. Look in Accela.",
    "Completed Reviews",
@@ -1940,7 +1940,7 @@
    "?",
    "{Cannot be confirmed:}",
    "Fire Review is still open with status \"Withdrawn\"",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Site Plan. Accela has the full history.",
    "Building Plans At This Location",
    "Not checked: it was not in the last building plan check. Look in Accela.",
    "Workflow Values From Accela",
@@ -2027,7 +2027,7 @@
    "?",
    "{Cannot be confirmed:}",
    "Fire Review is still open with status \"Not Required\"",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Site Plan. Accela has the full history.",
    "Building Plans At This Location",
    "Not checked: it was not in the last building plan check. Look in Accela.",
    "Completed Reviews",
@@ -2128,7 +2128,7 @@
    "✓",
    "{Met:}",
    "Licensed professional listed",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Issuance. Accela has the full history.",
    "Workflow Values From Accela",
    "(1)",
    "Status, active and complete, as reported"
@@ -2175,7 +2175,7 @@
    "Building Code Review, status date 11/20/2026",
    "No comment reported.",
    "Other Open Work (1)",
-   "Review: Permit Issuance | Status: Needs Verification Workflow Status: Ready Check record identity | Assigned To: Robin Counter since 12/02/2026 | Department: Permit Counter | Status Date: 12/02/2026 | Age: 6 {(6 business days)} | Latest Comment: Sources disagree on this record's Accela key; check the record identity in Accela."
+   "Review: Permit Issuance | Status: Needs Verification Workflow Status: Ready Check record identity | Assigned To: Check Assignment In Accela Reported: Robin Counter since 12/02/2026 | Department: Permit Counter | Status Date: 12/02/2026 | Age: 6 {(6 business days)} | Latest Comment: Sources disagree on this record's Accela key; check the record identity in Accela."
   ],
   "warnings": [
    "Sources disagree on this record's Accela key (Active Workflow, Issuance). Open it in Accela by its number and check."
@@ -2205,7 +2205,7 @@
    "?",
    "{Cannot be confirmed:}",
    "The reports disagree on this record. Verify in Accela",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Issuance, Assignments. Accela has the full history.",
    "Workflow Values From Accela",
    "(3)",
    "Status, active and complete, as reported"
@@ -2217,8 +2217,8 @@
   ],
   "first line": [
    "Building Code Review: Assigned For Initial Review Workflow Status: Assigned for Review",
-   "Next Step: Continue the review",
-   "Assigned To: Pat Example since 11/25/2026 Also active: Lee Placeholder since 11/22/2026 Example Section",
+   "Next Step: Check record identity",
+   "Assigned To: Check Assignment In Accela Reported: Pat Example since 11/25/2026 Also active: Lee Placeholder since 11/22/2026 Example Section",
    "Age: Overdue · 26 business days Counted from intake, 11/02/2026 (no review action recorded yet)"
   ],
   "controls": [
@@ -2280,7 +2280,7 @@
    "○",
    "{Comes next:}",
    "Permit Issuance",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Assignments. Accela has the full history.",
    "Workflow Values From Accela",
    "(2)",
    "Status, active and complete, as reported"
@@ -2354,7 +2354,7 @@
    "○",
    "{Comes next:}",
    "Permit Issuance",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Assignments. Accela has the full history.",
    "Workflow Values From Accela",
    "(1)",
    "Status, active and complete, as reported"
@@ -2433,7 +2433,7 @@
    "?",
    "{Cannot be confirmed:}",
    "No issuance information for this permit",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Assignments. Accela has the full history.",
    "Workflow Values From Accela",
    "(2)",
    "Status, active and complete, as reported"
@@ -2513,7 +2513,7 @@
    "{Open now:}",
    "Inspections",
    "None completed",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Issued Permits, Issued Permit Inspections. Accela has the full history.",
    "Workflow Values From Accela",
    "(1)",
    "Status, active and complete, as reported",
@@ -2614,7 +2614,7 @@
    "Intake",
    "Additional Info Required",
    "11/30/2026",
-   "From the loaded reports. Accela has the full history.",
+   "Loaded (time) from Active Workflow, Online Intake. Accela has the full history.",
    "Filed: 11/02/2026 (Active Workflow)"
   ],
   "first line": [

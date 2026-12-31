@@ -83,13 +83,16 @@ function visitMoney(p, view){
   var n = issuanceNumber(view.track === "itk" ? p.itk_item && p.itk_item.balance : currentIssuanceBalance(p));
   return n === null ? "" : n > 0 && !underOneCent(n) ? "d" : "z";
 }
+var VISIT_DOUBT = "?";           // in the list, and nothing can be said of it
 function visitState(p, view, findings){
   var rules = [], words = [], staff = [], tasks = {};
   findings.filter(visitRule).forEach(function(f){
     var id = f.ruleId.slice(3);
     if (rules.indexOf(id) < 0) rules.push(id);
     // "-": the report of assignments has it, and names nobody.
-    if (f.owner === "unassigned" && staff.indexOf("-") < 0) staff.push("-");
+    // "?": who has it was not reported, so a name later is no assignment.
+    var mark = f.owner === "unassigned" ? "-" : ["unknown", "conflict", "stale"].indexOf(f.owner) >= 0 ? "?" : "";
+    if (mark && staff.indexOf(mark) < 0) staff.push(mark);
     if (f.owner === "assigned" && staffCode(f.staff) && staff.indexOf(staffCode(f.staff)) < 0) staff.push(staffCode(f.staff));
     if (!tasks[f.task.id]) { tasks[f.task.id] = true; words.push((f.task.track === "iss" && view.track !== "iss" ? "^" : "") + [f.task.cat || "", f.task.sub || ""].filter(Boolean).join(" / ")); }
   });
@@ -120,7 +123,7 @@ function visitDiff(before, after, findings, view){
   var a = visitParts(before), b = visitParts(after), out = [], from = visitGroup(a), to = visitGroup(b);
   function say(kind, text){ out.push({kind: kind, text: text}); return out[out.length - 1]; }
   // What could not be judged before, or cannot be now, did not happen since (R5).
-  if (from === "unchecked" || to === "unchecked") return out;
+  if (from === "unchecked" || to === "unchecked" || before === VISIT_DOUBT || after === VISIT_DOUBT) return out;
   if (to === "ready" && from !== "ready") say("ready", "Now ready");
   // Only when the City has its own next step: something to check is no way forward.
   else if (from === "waiting" && visitKind(b) === "staff") say("again", "Can move again");
@@ -128,9 +131,9 @@ function visitDiff(before, after, findings, view){
   if (visitApproved(b.words) && !visitApproved(a.words) && !visitAtIssuance(a.words) && findings.some(function(f){ return ["plan", "zon", "hist"].indexOf(reviewTypeDef(f.destination).track) >= 0; })) say("approved", searchAllViewName(view) + " review approved");
   if (visitPaid(a, b)) say("paid", view.track === "cof" ? "Certificate fee paid" : "Balance no longer due");
   if (a.done !== null && b.done !== null && b.done > a.done) say("agency", (b.done - a.done) + (b.done - a.done === 1 ? " more agency review" : " more agency reviews") + " complete");
-  var added = b.staff.filter(function(s){ return s !== "-" && !hasStaff(a.staff, s); });
+  var added = a.staff.indexOf("?") >= 0 ? [] : b.staff.filter(function(s){ return s !== "-" && s !== "?" && !hasStaff(a.staff, s); });
   // Confirmed: the task is still reported, and now names nobody.
-  if (b.staff.join() === "-" && a.staff.some(function(s){ return s !== "-"; }) && a.staff.indexOf("-") < 0) say("nobody", "No longer assigned to anyone");
+  if (b.staff.join() === "-" && a.staff.length && a.staff.indexOf("-") < 0 && a.staff.indexOf("?") < 0) say("nobody", "No longer assigned to anyone");
   if (added.length) {
     var names = [];
     findings.forEach(function(f){ if (f.staff && added.indexOf(staffCode(f.staff)) >= 0 && names.indexOf(f.staff) < 0) names.push(f.staff); });
@@ -176,10 +179,9 @@ function visitNow(records, ctx){
       rules: visitRulesOf(v, ids), n: {}};
   });
   records.forEach(function(r){
-    if (identityConflict(r.p)) return;           // which record it is, is not known
-    var by = {};
+    var by = {}, doubt = identityConflict(r.p);   // listed, but which record it is, is not known
     r.findings.forEach(function(f){ (by[f.destination] = by[f.destination] || []).push(f); });
-    Object.keys(by).forEach(function(id){ if (out[id] && out[id].n) out[id].n[r.p.record_id] = visitState(r.p, reviewTypeDef(id), by[id]); });
+    Object.keys(by).forEach(function(id){ if (out[id] && out[id].n) out[id].n[r.p.record_id] = doubt ? VISIT_DOUBT : visitState(r.p, reviewTypeDef(id), by[id]); });
   });
   Object.keys(out).forEach(function(id){
     if (out[id].n && Object.keys(out[id].n).length > CONFIG.ACTION_CENTER.CHANGES_MAX_RECORDS) out[id] = {why: "it is too long to compare"};
@@ -245,7 +247,13 @@ function visitClean(value, now){
 function visitRead(now){
   var raw = null;
   try { raw = localStorage.getItem(VISIT_KEY); } catch (e) { return VISIT.data || visitEmpty(); }
-  if (!VISIT.saved && VISIT.data) return VISIT.data;          // this page's own, which could not be kept
+  // This page's own, which could not be kept, until another window keeps some:
+  // those are the ones to go on from, and what was marked here shows again.
+  if (!VISIT.saved && VISIT.data) {
+    if (raw === VISIT.raw) return VISIT.data;
+    VISIT.saved = true;
+    VISIT.notes.refused = "Another window saved its marks. The ones made here could not be saved, so those records show again.";
+  }
   if (VISIT.data && raw === VISIT.raw) return VISIT.data;     // another tab may have marked it since
   var value = null;
   try { value = JSON.parse(raw || "null"); } catch (e) {}
@@ -303,8 +311,18 @@ function visitTake(data, now, when){
       delete out[part][id]; moved = true;
     });
     if (!out.ack[id]) { out.ack[id] = copy; moved = true; }
+    // A record nobody could identify counts from the first load that can.
+    var known = visitOlder(out.ack[id], c) ? [] : Object.keys(out.ack[id].n).filter(function(r){ return out.ack[id].n[r] === VISIT_DOUBT && c.n[r] !== undefined && c.n[r] !== VISIT_DOUBT; });
+    if (known.length) {
+      out.ack[id] = Object.assign({}, out.ack[id], {n: Object.assign(Object.create(null), out.ack[id].n)});
+      known.forEach(function(r){ out.ack[id].n[r] = c.n[r]; });
+      moved = true;
+    }
+    // A sudden change of the list is withheld when it is compared; the load
+    // before moves on all the same, or it would stay behind for good.
+    var why = out.cur[id] ? visitApart(out.cur[id], c) : "";
     if (!out.cur[id]) { out.cur[id] = copy; moved = true; }
-    else if (out.cur[id].at !== c.at && !visitApart(out.cur[id], c)) { out.prev[id] = out.cur[id]; out.cur[id] = copy; moved = true; }
+    else if (out.cur[id].at !== c.at && (!why || why === visitPopulation(out.cur[id], c))) { out.prev[id] = out.cur[id]; out.cur[id] = copy; moved = true; }
   });
   return {data: out, moved: moved, again: again};
 }
@@ -432,7 +450,7 @@ function visitMark(rows, whole, when){
   function mark(id, ids, seen){
     var was = data.ack[id], n = Object.assign(Object.create(null), out.ack[id].n), u = undo[id] = undo[id] || {seen: [was.seen, seen || was.seen], n: Object.create(null)};
     ids.forEach(function(r){
-      if (n[r] === now[id].n[r]) return;
+      if (n[r] === now[id].n[r] || now[id].n[r] === VISIT_DOUBT) return;
       u.n[r] = [n[r], now[id].n[r]];
       if (now[id].n[r] === undefined) delete n[r]; else n[r] = now[id].n[r];
     });
@@ -514,11 +532,12 @@ function actionChangeKindsHtml(result, x){
 }
 // --- The daily briefing (PI10) ----------------------------------------------
 // One line on top of the section: the few numbers worth a look now, for the
-// work chosen above it (My Work, or everyone's). Each number is counted by
+// work chosen above it (Assigned To Me, or everyone's). Each number is counted by
 // the list it opens. What is zero is not said. Hidden for a day, or a number
 // at a time, on this computer.
 var BRIEF_ITEMS = [
   {id: "late",     label: "near or past a limit",        choose: {group: "attention", kind: "deadline"}},
+  {id: "waitlate", label: "waiting, near or past a limit", choose: {group: "waiting", kind: "deadline"}},
   {id: "ready",    label: "ready to advance",            choose: {group: "ready", kind: ""}},
   {id: "verify",   label: "to check in Accela",          choose: {group: "attention", kind: "verify"}},
   {id: "nowready", label: "became ready",                choose: {group: "changed", kind: "ready"}},
@@ -530,7 +549,7 @@ var BRIEF_ITEMS = [
 ];
 function briefCounts(result, changed){
   return BRIEF_ITEMS.map(function(b){
-    var n = b.choose.group === "changed" ? (b.choose.kind ? changed.kinds[b.choose.kind] : changed.total) : b.choose.kind ? result.kinds[b.choose.kind] : result.groups[b.choose.group];
+    var n = b.choose.group === "changed" ? (b.choose.kind ? changed.kinds[b.choose.kind] : changed.total) : b.choose.kind ? (result.inGroup[b.choose.group] || {})[b.choose.kind] : result.groups[b.choose.group];
     return {item: b, n: n || 0};
   });
 }
@@ -549,8 +568,8 @@ function briefHtml(counts, x, prefs, since, today, apart, coverage, first){
   // "Nothing" and "no change" only when that is so, not when a number is not chosen.
   function none(changed){ return counts.every(function(c){ return !c.n || (c.item.choose.group === "changed") !== changed; }); }
   var now = part(false) || (none(false) ? '<span>' + (coverage.loading ? 'Still loading.' : !coverage.whole || x.scope !== "all" && !coverage.staffKnown ? 'Nothing found in the lists available now.' : 'Nothing is late, ready or to check' + (coverage.onRequest ? ' in the lists loaded.' : '.')) + '</span>' : ''), later = part(true) || (none(true) ? '<span>no change' + (apart ? ' in the lists compared' : '') + '</span>' : '');
-  return '<h3 class="act-brief-t">Daily Briefing' + {mine: ", My Work", department: ", My Department", all: x.staff ? "" : ", All Work"}[x.scope] + '</h3>' + now +
-    (first ? '<span>No comparison is available yet.</span>' : since && later ? '<span class="act-brief-s">Since my last check:</span>' + later : '') +
+  return '<h3 class="act-brief-t">Daily Briefing' + {mine: ", Assigned To Me", department: ", My Department", all: x.staff ? "" : ", All Work"}[x.scope] + '</h3>' + now +
+    (first ? '<span>No comparison is available yet.</span>' : since && later ? '<span class="act-brief-s">' + (x.since === "prev" ? 'Since the load before:' : 'Since my last check:') + '</span>' + later : '') +
     (apart ? '<button type="button" class="fb-link act-brief-n act-brief-apart" data-act-brief="changes">' + (apart === 1 ? "1 list" : fmtCount(apart) + " lists") + ' not compared</button>' : '') +
     '<details class="act-brief-c"><summary>Choose</summary><div class="act-brief-m">' + BRIEF_ITEMS.map(function(b){
       return '<label class="arr-check"><input type="checkbox" data-act-brief-item="' + b.id + '"' + (prefs.briefSkip.indexOf(b.id) < 0 ? " checked" : "") + '> ' + esc(b.label.charAt(0).toUpperCase() + b.label.slice(1)) + '</label>';

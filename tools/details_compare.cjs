@@ -165,6 +165,9 @@ function compareDetails(a, b) {
           if (word && word[1] === "review done" && num && !/review done/.test(now)) add("reworded", what, "(review done …)", "the number of days: the task is still open in accela");
           else if ((n ? num : x === "—" || /no start date/i.test(now)) && (!word || now.includes(word[1]))) add("reworded", what, x, "age, in words");
           else add("lost", what, x);
+        // 7.92 (R1): the reports disagree on the record, so the name is what was reported, not who has it.
+        } else if (k === "assigned to" && here.v.concat(place).includes("check assignment in accela") && here.v.concat(place).some(y => y.startsWith("reported: ") && y.includes(x))) {
+          add("reworded", what, x, "check assignment in accela; reported");
         } else if (x === "—") {
           if (k === "latest comment" && b.comment.includes("no comment reported.")) add("reworded", what, x, "no comment reported.");
           else if (k === "latest comment" && t.track === "iss") add("reworded", what, x, "a blank comment has no line");

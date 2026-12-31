@@ -135,7 +135,9 @@ load, so it is added when you select **Load Issued Permits**.
 
 ![The Action Center](images/action-center.png "The cards count records. Each row gives the next action and the reason.")
 
-- **My Work** shows records assigned to the name you choose. **All Work** shows
+- **Assigned To Me** shows records assigned to the name you choose. That name
+  belongs to the Action Center; the one of [My Work & Team](#my-work-and-team) is
+  marked in the list of names and is not changed. **All Work** shows
   everyone's, or one person's under **Staff**. **My Department** can be used only
   when Accela names a department for your work. When the assignment is not
   known, **Staff** says **Not Reported**, with the last person who acted in its
@@ -150,7 +152,11 @@ load, so it is added when you select **Load Issued Permits**.
   the other things that are open on the same record.
 - **Priority** is High when the record can move or is past a limit the dashboard
   already uses. Normal is work staff can do now. Low waits for somebody else.
-- **Full Details** opens the record here. The link beside it opens the list the
+  The card says what a record needs; the priority says how soon to look at it.
+- **Days** counts from the date its own list uses, such as intake, the last status
+  or the issue date. Hover the number, or open **Full Details**, to see which.
+- **Full Details** opens the record here. **Record Progress** shows what is met (✓),
+  still needed (!) or cannot be confirmed (?), and when its reports were loaded. The link beside it opens the list the
   record is in. When you come back, your choices are still there.
 - A yellow line names each list that is **not included**, or whose data is
   missing or old, and says why. Check it before you rely on a zero.

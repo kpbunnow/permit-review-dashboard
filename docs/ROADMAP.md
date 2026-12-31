@@ -32,8 +32,7 @@ The maintainer's directive of December 30, 2026; [plan, rule catalog and coverag
 | PI5 Full Details, PI7 related permits | done (7.90) |
 | PI6 what changed, PI10 daily briefing | done (7.91) |
 | PI8 verification, PI9 speed | done with synthetic data (7.91); the [checks on a City computer](acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md) are not started |
-| Reliability review R1 to R6: ownership, identity and old data, coverage, windows, comparison, counts | done (7.92) |
-| R7 evidence in Full Details, R8 labels, R9 accessibility, rest of R10 | next (TRIAL-171-P) |
+| Reliability review R1 to R10: ownership, identity and old data, coverage, windows, comparison, counts, evidence, labels, accessibility, tests | done with synthetic data (7.92) |
 
 The Changed card and the Daily Briefing stay on trial, and the dashboard still opens where it did, until the City computer checks are signed.
 

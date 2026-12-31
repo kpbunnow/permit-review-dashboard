@@ -8,7 +8,7 @@ module.exports = async function (scenario, origin) {
   // The manual's synthetic City on its own day; `answers` replaces or fails a report.
   const start = async (p, answers) => {
     const main = D.mainReport(), iss = D.issued();
-    p.answers = Object.assign({"ssrs": [main.xml], "historic": [D.fixture("historic_report.xml")], "landuse": [D.fixture("land_use_report.xml")],
+    p.answers = Object.assign({"ssrs": [main.xml], "historic": [D.fixture("historic_report.xml")], "landuse": [D.fixture("land_use_report.xml").replace("<Report ", '<Report DashboardSource="database" ')],
       "site_approvals": [D.fixture("site_approvals.xml"), 1], "db/tasks": [main.tasksXml, 2], "db/issuance": [D.issuance(), 7],
       "db/issued": [iss.issued, 3], "db/issued_contacts": [iss.contacts, 1], "db/issued_inspections": [iss.inspections, 1],
       "db/intake": [D.intake(), 2], "db/certificates": [D.fixture("co_cases_answer.xml"), 3]}, answers);

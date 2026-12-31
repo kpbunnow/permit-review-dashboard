@@ -237,7 +237,12 @@ test('PI6: each report a list reads can stop its comparison, and a doubted recor
   const p = s.D.STATE.byId.get('BLDRES-2099-00002');
   assert.ok(s.now.issue.n['BLDRES-2099-00002']);
   p.identity_conflicts = [{source: 'main', keptFrom: 'issuance'}];
-  assert.equal(s.D.visitNow(s.records, s.D.intelContext(new Date(), s.D.STATE.reports)).issue.n['BLDRES-2099-00002'], undefined);
+  assert.equal(s.D.visitNow(s.records, s.D.intelContext(new Date(), s.D.STATE.reports)).issue.n['BLDRES-2099-00002'], '?');
+  // In doubt, and then known: it never left, so it is not new; from then on it counts.
+  const D = s.D, doubt = D.visitNow(s.records, D.intelContext(new Date(), D.STATE.reports)), kept = D.visitTake(D.visitEmpty(), doubt, s.at).data;
+  assert.equal(D.visitChanges(s.records, s.now, kept.ack, D.visitListed).rows.length, 0);
+  assert.equal(D.visitChanges(s.records, doubt, D.visitTake(D.visitEmpty(), s.now, s.at).data.ack, D.visitListed).rows.length, 0);
+  assert.equal(D.visitTake(plain(kept), s.now, new Date()).data.ack.issue.n['BLDRES-2099-00002'], s.now.issue.n['BLDRES-2099-00002']);
 });
 
 test('PI6: an agency review completed and a certificate fee are said only from the reports\' own words', () => {
@@ -405,4 +410,34 @@ test('R8: a review confirmed as nobody\'s is said; a report of assignments that 
   // Two people the short code cannot tell apart are named.
   const f = staff => ({findings: [{owner: 'assigned', staff}]});
   assert.deepEqual(plain(s.D.staffAlike([f('Pat Example'), f('Paul Example'), f('Sam Test')])), ['Pat Example and Paul Example']);
+});
+test('R8: a name that was only not reported before is no assignment', () => {
+  const s = visit(null, null), D = s.D, zon = D.reviewTypeDef('zon');
+  const f = [{staff: 'Sam Test', ruleId: 'PI-ZON-REVIEW', destination: 'zon', explanation: ''}], code = D.staffCode('Sam Test');
+  const said = was => plain(D.visitDiff('ZON-REVIEW~A~' + was + '~~', 'ZON-REVIEW~A~' + code + '~~', f, zon).map(c => c.text));
+  assert.deepEqual(said('?'), []);
+  assert.deepEqual(said('-'), ['Assigned to Sam Test']);
+  assert.deepEqual(plain(D.visitDiff('ZON-REVIEW~A~?~~', 'ZON-UNASSIGNED~A~-~~', f, zon).map(c => c.kind)), []);
+});
+test('R5: the load before moves on after a sudden change, which is not compared', () => {
+  const D = load(), list = n => Object.fromEntries(Array.from({length: n}, (_, i) => ['R' + i, 'x']));
+  let data = D.visitEmpty();
+  [18, 40, 18, 17].forEach((n, i) => { data = D.visitTake(data, {zon: {at: '2099-03-18T0' + i + ':00:00.000Z', via: 'v', rules: 'r', n: list(n)}}, new Date(2099, 2, 18, i)).data; });
+  assert.equal(Object.keys(data.cur.zon.n).length, 17);
+  assert.equal(Object.keys(data.prev.zon.n).length, 18);
+});
+test('R4: marks that could not be saved give way to those another window saved', () => {
+  const kept = store(), edit = {issuance: x => PAID2(PROF(x))}; openWindow(kept);
+  const a = openWindow(kept, edit), b = openWindow(kept, edit), write = kept.setItem;
+  b.now = a.now; b.D.VISIT.taken = {now: a.now};
+  kept.setItem = () => { throw new Error('full'); };
+  a.mark(['BLDRES-2099-00220']);
+  assert.equal(a.D.VISIT.saved, false);
+  assert.deepEqual(a.ids(), ['BLDRES-2099-00002'], 'kept while the page is open');
+  kept.setItem = write;
+  b.mark(['BLDRES-2099-00002']);
+  assert.deepEqual(a.ids(), ['BLDRES-2099-00220']);
+  assert.match(a.D.visitNotes().join(' '), /show again/);
+  a.mark(['BLDRES-2099-00220']);
+  assert.deepEqual(b.ids(), [], 'both are kept');
 });

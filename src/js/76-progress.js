@@ -97,6 +97,17 @@ function landProgress(p){
 var PROGRESS_MARKS = {done: ["\u2713", "Done"], aside: ["\u2013", "Set aside"], now: ["\u25cf", "Open now"], next: ["\u25cb", "Comes next"]};
 var PROGRESS_FACT_MARKS = {"true": ["\u2713", "Met", "is-met"], "false": ["!", "Still needed", "is-open"], "null": ["?", "Cannot be confirmed", "is-unsure"]};
 function progressMark(m, cls){ return '<span class="pg-mark' + (cls ? " " + cls : "") + '"><span aria-hidden="true">' + m[0] + '</span><span class="visually-hidden">' + m[1] + ': </span></span>'; }
+// Where it comes from (R7): the reports that have this record, when they were
+// loaded (the oldest; no report says how old its data is), and any that is not
+// current now.
+function progressSourceText(p, ctx){
+  var from = recordSources(p).filter(function(s){ return REPORT_SOURCES[s] && ctx.reports[s] && ctx.reports[s].at; });
+  if (!from.length) return "Accela has the full history.";
+  var old = from.filter(function(s){ return intelSourceState(s, ctx) !== "current"; });
+  function names(list){ return list.map(function(s){ return REPORT_SOURCES[s].label; }).join(", "); }
+  return "Loaded " + freshTime(new Date(Math.min.apply(null, from.map(function(s){ return +new Date(ctx.reports[s].at); }))), ctx.now ? new Date(ctx.now) : new Date()) +
+    " from " + names(from) + "." + (old.length ? " Not current: " + names(old) + "." : "") + " Accela has the full history.";
+}
 function progressHtml(p){
   return '<ol class="pg-list">' + recordProgress(p).map(function(s){
     return '<li class="pg-step is-' + s.state + '">' + progressMark(PROGRESS_MARKS[s.state]) + '<div><strong>' + esc(s.label) + '</strong>' +
@@ -105,7 +116,7 @@ function progressHtml(p){
         var m = PROGRESS_FACT_MARKS[String(f.ok)];
         return '<li>' + progressMark(m, m[2]) + issuanceTextHtml(p, f.text) + '</li>';
       }).join("") + '</ul>' : '') + '</div></li>';
-  }).join("") + '</ol><p class="rd-note">From the loaded reports. Accela has the full history.</p>';
+  }).join("") + '</ol><p class="rd-note">' + esc(progressSourceText(p, intelContext(new Date(), STATE.reports || {}))) + '</p>';
 }
 
 // --- Related records (PI7) --------------------------------------------------

@@ -93,9 +93,9 @@ Expected: each number equals the records it opens. Your choice is kept, and the 
 Result: ______  Findings: ______________________________
 
 ### A10. Your own work, and a second person
-1. Select **My Work** and choose your name.
+1. Select **Assigned To Me** and choose your name.
 2. A second staff member does the same on their own computer and account.
-3. Compare **My Work** with your task list in Accela. Then choose **All Work** and, under **Staff**, **Assignment Not Reported** and **Unassigned**. Check 5 of each in Accela.
+3. Compare **Assigned To Me** with your task list in Accela. Then choose **All Work** and, under **Staff**, **Assignment Not Reported** and **Unassigned**. Check 5 of each in Accela.
 
 Expected: each sees their own work, and nothing that Accela assigns to somebody else. Unassigned permits have nobody in Accela. Marking changes as seen on one computer changes nothing on the other.
 Result, person 1: ______  Result, person 2: ______  Findings: ______________________________

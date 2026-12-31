@@ -2,11 +2,12 @@
 
 ## 7.92
 
-- **Action Center: who has the work.** My Work, Unassigned and My Review Queue now follow the assignment in Accela only. Before, the last person who acted could be shown as the reviewer when no assignment was reported. If the data does not say who has a review, it reads Not Reported and is listed under Staff, Assignment Not Reported. The reviewer table in Metrics counts it as Unassigned / not reported.
+- **Action Center: who has the work.** Your own work, Unassigned and My Review Queue now follow the assignment in Accela only. Before, the last person who acted could be shown as the reviewer when no assignment was reported. If the data does not say who has a review, it reads Not Reported and is listed under Staff, Assignment Not Reported. The reviewer table in Metrics counts it as Unassigned / not reported.
 - **Records in doubt.** If two reports disagree about which Accela record a number is, every list now says Check record identity and nothing else for it. The record stays in the list.
 - **Old data.** A report that is old or failed no longer gives a second reason beside the notice to refresh. Work from the other reports stays.
 - **Missing data is named first.** The notice stands above the Daily Briefing and also names a report that only adds to a list, such as Assignments. Cards do not show 0 while a list is loading. "Nothing is late" is said only when every list is there.
 - **Changed.** Marks made in two windows no longer undo each other. A list that is suddenly empty, much longer, or full of other records is not compared until you say so. A permit that became ready and was paid is counted under both. A review whose assignment was removed shows as No Longer Assigned. Your last check starts again once with this version.
+- **Clearer words.** My Work in the Action Center is now Assigned To Me, so it is not mistaken for My Work & Team. Hover a number of days to see what it counts from. Record Progress in Full Details says which reports it comes from, when they were loaded, and which are not current. Work that waits for somebody else and is near or past a limit has its own number in the Daily Briefing.
 
 ## 7.91
 

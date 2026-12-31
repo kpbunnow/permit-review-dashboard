@@ -396,12 +396,14 @@ function taskMatchesQueue(task, preset, reviewer){
   var ours = stageOwner(task.cat, task.sub, task.track) === "ours", owner = taskOwner(task);
   // Names on tasks are already one per person (33-staff-names.js); a saved
   // "my name" from before 6.34 is resolved the same way.
-  if (preset === "mine") return !!reviewer && !!owner.name && owner.name === staffName(reviewer) && ours;
+  // Assigned, never only credited with an approval (7.92).
+  var theirs = !!reviewer && owner.state === "assigned" && owner.name === staffName(reviewer);
+  if (preset === "mine") return theirs && ours;
   if (preset === "online-unassigned") return owner.state === "unassigned";
   // The queues of Online Permits have no "ours": what is assigned to you there
   // is yours, also while it waits for a payment or an answer (7.84). With the
   // rule above a person with ten permits at issuance read "0 permits".
-  if (preset === "online-mine") return !!reviewer && !!owner.name && owner.name === staffName(reviewer);
+  if (preset === "online-mine") return theirs;
   if (preset === "unassigned") return owner.state === "unassigned" && (ours || task.track === "iss");
   if (preset === "overdue") return taskColour(task) === "red";
   if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";
