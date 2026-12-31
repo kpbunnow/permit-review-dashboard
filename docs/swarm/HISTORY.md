@@ -587,6 +587,12 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
 
+## 7.88 Intake filters and All Views
+
+- [#451](https://github.com/kpbunnow/permit-review-dashboard/pull/451), December 31, 2026. Under D-73 and D-74, keep the chosen reviewers when switching Intake queues, including an empty result (TRIAL-162-P). Show the All Views suggestion only while the option is off (TRIAL-163-P). No eligibility change.
+- [#450](https://github.com/kpbunnow/permit-review-dashboard/pull/450) added browser progress, timeout and replay diagnostics and reconciled release records. It changed no shipping files.
+- Synthetic regression coverage in `tools/smoke/filters.cjs`. Staff handoff and deployment are separate.
+
 ## 7.87 Needs Professional, and permits issued again
 
 - [#449](https://github.com/kpbunnow/permit-review-dashboard/pull/449) merged at `717ad63`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/52843517242/job/163587238789). The PR records that the new queries still need a city PC. Handoff and publication are unconfirmed.

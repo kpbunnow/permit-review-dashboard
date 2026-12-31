@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.88
+
+- **Online Permits.** When you change the Intake queue, your reviewer choices stay selected. If no records match, clear the reviewer filter to see the whole queue.
+- **Search.** When a search has no matches, the page stops suggesting All Views as soon as you select it.
+
 ## 7.87
 
 - **Needs Professional.** A building permit at issuance with no licensed professional on its Accela record is no longer Ready To Issue. It has its own card in Online Permits, At Permit Issuance, and its own choice under At Permit Issuance in Building Code. A balance still shows beside the status. Once the professional is in Accela, Refresh Data moves the permit on. A permit that also waits for its building permit, or needs a check, stays there and names both. Sign permits are not held for this.
