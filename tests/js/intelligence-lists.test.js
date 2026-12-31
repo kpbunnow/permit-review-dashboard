@@ -391,6 +391,11 @@ test('D-132: a certificate is the work of the clerical staff', () => {
   assert.equal(D.findingIsOf(f, 'Clerical Staff'), true); assert.equal(D.findingIsOf(f, 'Sam Test'), false);
   assert.equal(D.actionStaffText(f), 'Clerical Staff');
   assert.equal(D.taskOwner({track: 'isd'}).state, 'none');
+  assert.ok(D.isTeamName('Clerical Staff') && !D.isTeamName('Sam Test') && !D.isTeamName(''));
+  // One that left the list still shows for the group.
+  const view = D.reviewTypeDef('co'), part = {view, staffBefore: [], changes: [{kind: 'gone', text: 'x'}]};
+  const listed = x => D.actionChangeRows({rows: [{id: 'BLDNRC-2099-00001', parts: [part], changes: part.changes, view}]}, Object.assign({}, REV, x), []).rows.length;
+  assert.deepEqual([listed({scope: 'mine', me: 'Clerical Staff'}), listed({staff: 'Clerical Staff'}), listed({staff: 'Sam Test'})], [1, 1, 0]);
 });
 test('D-134: an overdue applicant is staff work, and the calendar alone is no change', () => {
   const s = reviews(), all = Array.from(s.found.values()).flat(), late = all.filter(f => /-FOLLOWUP$/.test(f.ruleId));
@@ -401,8 +406,14 @@ test('D-134: an overdue applicant is staff work, and the calendar alone is no ch
     assert.ok(!s.found.get(f.recordId).some(o => o.ruleId === f.rule.comparedAs && o.task.id === f.task.id));
   }
   assert.ok(all.some(f => /-APPLICANT$/.test(f.ruleId) && f.group === 'waiting'), 'in time, it still waits');
-  const f = late[0], view = s.D.reviewTypeDef(f.destination), before = Object.assign({}, f, {rule: s.D.INTEL_RULES.find(r => r.id === f.rule.comparedAs), ruleId: f.rule.comparedAs});
+  const f = late[0], view = s.D.reviewTypeDef(f.destination), before = Object.assign({}, f, {rule: s.D.INTEL_RULES.find(r => r.id === f.rule.comparedAs), ruleId: f.rule.comparedAs, priority: 3, category: 'applicant'});
   assert.equal(s.D.visitState(f.p, view, [f]), s.D.visitState(f.p, view, [before]));
+  // Beside a review the City can do now, the late request does not make it a record that waits.
+  const work = Object.assign({}, f, {ruleId: 'PI-HIS-REVIEW', rule: s.D.INTEL_RULES.find(r => r.id === 'PI-HIS-REVIEW'), priority: 2, days: 1, task: Object.assign({}, f.task, {id: 'other', cat: 'Needs Review', sub: ''})});
+  const both = s.D.visitState(f.p, view, [f, work]), renewed = s.D.visitState(f.p, view, [work, before]);
+  assert.equal(both.split('~')[0].split(',')[0], 'HIS-REVIEW');
+  assert.equal(both, renewed);
+  assert.deepEqual(plain(s.D.visitDiff(both, s.D.visitState(f.p, view, [work]), [work], view).filter(c => c.kind === 'again')), []);
 });
 test('R10: each of these mistakes shows', () => {
   const owned = s => Array.from(s.found.values()).flat().filter(f => f.owner === 'assigned');

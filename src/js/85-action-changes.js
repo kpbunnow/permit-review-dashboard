@@ -89,7 +89,12 @@ function visitRuleId(f){ return (f.rule && f.rule.comparedAs || f.ruleId).slice(
 var VISIT_DOUBT = "?";           // in the list, and nothing can be said of it
 function visitState(p, view, findings){
   var rules = [], words = [], staff = [], tasks = {};
-  findings.filter(visitRule).forEach(function(f){
+  // In the order the followed rules give, too: the first decides whether the
+  // record waits, so an overdue request must not come before other work here.
+  findings.filter(visitRule).map(function(f){
+    var base = f.rule && f.rule.comparedAs && visitRuleOf(visitRuleId(f));
+    return base ? Object.assign({}, f, {ruleId: base.id, rule: base, category: base.kind, priority: base.priority}) : f;
+  }).sort(compareFindings).forEach(function(f){
     var id = visitRuleId(f);
     if (rules.indexOf(id) < 0) rules.push(id);
     // "-": the report of assignments has it, and names nobody.
@@ -429,7 +434,7 @@ function actionChangeRows(changes, x, records){
     var mine = all.filter(function(f){ return actionFindingPasses(f, x, departments); });
     var parts = c.parts.filter(function(part){
       return mine.some(function(f){ return f.destination === part.view.id; }) ||
-        (!x.view || part.view.id === x.view) && (who ? hasStaff(part.staffBefore, staffCode(who)) : x.scope === "all" && !x.staff);
+        (!x.view || part.view.id === x.view) && (who ? isTeamName(who) && REVIEW_TRACKS[part.view.track].team === who || hasStaff(part.staffBefore, staffCode(who)) : x.scope === "all" && !x.staff);
     }).map(function(part){
       return !who ? part : Object.assign({}, part, {changes: part.changes.map(function(o){
         return o.kind === "assigned" && !hasStaff(o.staff, staffCode(who)) ? Object.assign({}, o, {kind: "left"}) : o; })});

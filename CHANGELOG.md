@@ -6,7 +6,7 @@
 - **Overdue applicants.** When revisions or information asked of an applicant are past the Overdue limit, the Action Center puts the permit under Needs Attention with Follow up with the applicant. Full Details says the same. Before the limit it still waits for the applicant. The limits did not change.
 - **Certificates belong to the clerical staff.** The Action Center shows Clerical Staff for every certificate, in place of Not Available. Choose Clerical Staff as the name under Assigned To Me to see them together.
 - **Online Permits.** An empty My Review Queue also counts permits whose record is in doubt.
-- The comparison under Changed starts again once for Building Code, Zoning, Sign/Letter and Historic, because their checks changed.
+- The comparison under Changed starts again once for the review lists and the intake lists of Online Permits, because their checks changed.
 
 ## 7.92
 

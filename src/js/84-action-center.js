@@ -363,7 +363,7 @@ function renderActions(){
   if (!actionsOpen()) return;
   var x = ACT.f, snap = actionSnapshot(), now = new Date();
   // One display name for each person (33-staff-names.js), also for a saved one.
-  if (x.me) x.me = staffName(x.me);
+  if (x.me && !isTeamName(x.me)) x.me = staffName(x.me);
   var coverage = actionCoverageNow(now), all = actionRows(snap.records, x);
   // Nothing loaded is nothing to compare, and must not start a first copy.
   var changes = coverage.lists ? actionChangesNow(snap) : null;

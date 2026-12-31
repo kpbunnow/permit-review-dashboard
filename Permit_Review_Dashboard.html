@@ -6536,6 +6536,7 @@ function taskStaff(t){
 //   conflict    the reports disagree on which record this is
 //   team        its list is one group's shared work (`team` of the track)
 //   none        its list has no assignee (Issued Permits)
+function isTeamName(name){ return Object.keys(REVIEW_TRACKS).some(function(k){ return !!name && REVIEW_TRACKS[k].team === name; }); }
 function taskOwner(t){
   var team = (REVIEW_TRACKS[t.track] || {}).team;
   if (team) return {state: "team", name: team, actor: t.actionBy || ""};
@@ -20019,6 +20020,10 @@ function drawerBalances(p, t){
 
 // {label, html}: the next step in the words the page already uses and what holds
 // it up; else the applicant or the other review this one waits on; else null.
+function followUpNow(p, t){
+  var f = drawerFinding(p, {track: ""}, t);
+  return !!f && f.action === FOLLOW_UP_ACTION;
+}
 var DRAWER_WAITING = { applicant: "The applicant", pickup: "The applicant" };
 function decisionNext(p, t){
   var verdict = issuanceVerdict(p), label = "Next Step", next, more = "";
@@ -20040,7 +20045,8 @@ function decisionNext(p, t){
     more = drawerSub(wait.join("; "));
     // The City's own work is not said to wait on the City (staff, 5.47).
     // An overdue applicant is staff work: the same words as the Action Center.
-    if (owner === "applicant" && applicantLate(t)) next = FOLLOW_UP_ACTION;
+    // Like it, only while the review's report is current.
+    if (owner === "applicant" && applicantLate(t) && followUpNow(p, t)) next = FOLLOW_UP_ACTION;
     else if (next) label = "Waiting On"; else if (!verdict) return null;
   }
   return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '') + more + (verdict ? drawerIssuanceSub(p, verdict.text) : '')};
@@ -23319,7 +23325,7 @@ function renderActions(){
   if (!actionsOpen()) return;
   var x = ACT.f, snap = actionSnapshot(), now = new Date();
   // One display name for each person (33-staff-names.js), also for a saved one.
-  if (x.me) x.me = staffName(x.me);
+  if (x.me && !isTeamName(x.me)) x.me = staffName(x.me);
   var coverage = actionCoverageNow(now), all = actionRows(snap.records, x);
   // Nothing loaded is nothing to compare, and must not start a first copy.
   var changes = coverage.lists ? actionChangesNow(snap) : null;
@@ -23625,7 +23631,12 @@ function visitRuleId(f){ return (f.rule && f.rule.comparedAs || f.ruleId).slice(
 var VISIT_DOUBT = "?";           // in the list, and nothing can be said of it
 function visitState(p, view, findings){
   var rules = [], words = [], staff = [], tasks = {};
-  findings.filter(visitRule).forEach(function(f){
+  // In the order the followed rules give, too: the first decides whether the
+  // record waits, so an overdue request must not come before other work here.
+  findings.filter(visitRule).map(function(f){
+    var base = f.rule && f.rule.comparedAs && visitRuleOf(visitRuleId(f));
+    return base ? Object.assign({}, f, {ruleId: base.id, rule: base, category: base.kind, priority: base.priority}) : f;
+  }).sort(compareFindings).forEach(function(f){
     var id = visitRuleId(f);
     if (rules.indexOf(id) < 0) rules.push(id);
     // "-": the report of assignments has it, and names nobody.
@@ -23965,7 +23976,7 @@ function actionChangeRows(changes, x, records){
     var mine = all.filter(function(f){ return actionFindingPasses(f, x, departments); });
     var parts = c.parts.filter(function(part){
       return mine.some(function(f){ return f.destination === part.view.id; }) ||
-        (!x.view || part.view.id === x.view) && (who ? hasStaff(part.staffBefore, staffCode(who)) : x.scope === "all" && !x.staff);
+        (!x.view || part.view.id === x.view) && (who ? isTeamName(who) && REVIEW_TRACKS[part.view.track].team === who || hasStaff(part.staffBefore, staffCode(who)) : x.scope === "all" && !x.staff);
     }).map(function(part){
       return !who ? part : Object.assign({}, part, {changes: part.changes.map(function(o){
         return o.kind === "assigned" && !hasStaff(o.staff, staffCode(who)) ? Object.assign({}, o, {kind: "left"}) : o; })});

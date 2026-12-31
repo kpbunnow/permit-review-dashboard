@@ -153,6 +153,8 @@ function compareDetails(a, b) {
         } else if (k === "status" && x === "this review is done" && (t.track === "isd" || t.track === "itk" || /complete: (no|not reported)/.test(was.v.join(" ")) || here.v.includes("task still open in accela") || place.includes("task still open in accela")))
           add("reworded", what, x, t.track === "isd" ? "left out: an issued permit is no review" : "task still open in accela");
         else if (k === "status" && x === "with the applicant" && next[0] === "the applicant") add("reworded", what, x, "waiting on: the applicant");
+        // 7.93 (D-134): overdue, it is staff who follow up; the sentence still names the applicant.
+        else if (k === "status" && x === "with the applicant" && next[0] === "follow up with the applicant") add("reworded", what, x, "next step: follow up with the applicant");
         else if (k === "status" && x === "ready for the applicant" && here.v.concat(place).includes("task still open in accela")) add("reworded", what, x, "task still open in accela");
         // 7.66 (D-97): not said while Permit Issuance, in sight, reports something else than Ready To Issue.
         else if (k === "status" && x === "ready for the applicant" && (next.concat(seen).some(y => /^at permit issuance; /.test(y)) ||
