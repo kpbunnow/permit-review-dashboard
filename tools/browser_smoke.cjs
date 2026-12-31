@@ -91,6 +91,19 @@ async function main() {
       if (process.env.SMOKE_ONLY && !new RegExp(process.env.SMOKE_ONLY, "i").test(name)) return;
       const start = performance.now();
       console.log("START " + activeArea + " / " + name);
+      try {
+        await runScenario(name, run);
+      } catch (cause) {
+        const elapsed = Math.round(performance.now() - start);
+        throw new Error(activeArea + " / " + name + " failed after " + elapsed +
+          " ms. Replay with node tools/browser_smoke.cjs " + activeArea, {cause});
+      }
+      passed++;
+      console.log("PASS " + name);
+      console.log("END " + activeArea + " / " + name + " in " + Math.round(performance.now()-start) + " ms");
+    }
+
+    async function runScenario(name, run) {
       const context = await browser.newContext();
       // A link-handler regression must never reach city Accela. Specific
       // synthetic routes can fulfill fake external pages; any other request
@@ -143,9 +156,6 @@ async function main() {
         if (outside.length) console.error("REFUSED in \"" + name + "\": " + Array.from(new Set(outside)).join(", "));
       }
       assert.deepEqual(outside, [], '"' + name + '" tried to reach an outside address');
-      passed++;
-      console.log("PASS " + name);
-      console.log("END " + activeArea + " / " + name + " in " + Math.round(performance.now()-start) + " ms");
     }
 
     for (const area of (chosen.length ? chosen : AREAS)) {
