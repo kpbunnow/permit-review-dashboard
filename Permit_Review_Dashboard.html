@@ -23848,10 +23848,10 @@ function visitPopulation(before, now){
 function visitEmpty(){ return {v: VISIT_VERSION, ack: {}, prev: {}, cur: {}}; }
 // Anything unreadable, of another version or too old starts again: a copy is a
 // convenience, and the only honest answer to a damaged one is a new start.
-// A time ahead of this computer's clock was written by one that is wrong: it
-// counts as now, and what was kept with it stays (7.95).
+// A time more than ten minutes ahead of this computer's clock was written by one
+// that is wrong: it counts as now, and what was kept with it stays (7.95).
 function visitClean(value, now){
-  var out = visitEmpty(), ahead = now.getTime() + 864e5;
+  var out = visitEmpty(), ahead = now.getTime() + 6e5;
   function time(t){ return Date.parse(t) > ahead ? now.toISOString() : t; }
   if (!value || typeof value !== "object" || value.v !== VISIT_VERSION) return out;
   ["ack", "prev", "cur"].forEach(function(part){
@@ -23939,12 +23939,13 @@ function visitLearnedOne(was, is){
 // no page, so what was known before (one state or several) goes on counting (7.95).
 function visitCarry(was, now){
   if (was === undefined || now === undefined) return now;
+  if (now === VISIT_DOUBT) return visitAny(visitStates(was).filter(Boolean)) || now;    // that it is new here was on the page
   return visitAny(visitStates(was).map(function(s){
     if (!s || s === VISIT_DOUBT) return now;
     var a = visitParts(s), b = visitParts(now), f = now.split("~");
     if (visitGroup(b) === "unchecked") return visitGroup(a) === "unchecked" ? now : s;
     if (b.staff.indexOf("?") >= 0 && a.staff.length && a.staff.indexOf("?") < 0)
-      f[2] = a.staff.concat(b.staff).filter(function(c, i, all){ return c !== "?" && all.indexOf(c) === i; }).sort().join(",");
+      f[2] = a.staff.concat(b.staff).filter(function(c, i, all){ return c !== "?" && (c !== "-" || b.staff.length < 2) && all.indexOf(c) === i; }).sort().join(",");
     if (f.length > 4 && !b.money) f[4] = a.money;
     return f.join("~");
   }));
@@ -24312,15 +24313,16 @@ function visitMark(rows, whole, when, shown){
     return out.ack[id].rules === now[id].rules;
   }
   // Not in the list, with no line that says so: it is in another list now, which
-  // counts it from here on, or it stays in this copy.
+  // counts it from this mark on or did before, or it stays in this copy.
+  var lists = whole ? Object.keys(now).filter(function(id){ return open(id) && !visitApart(out.ack[id], now[id]); }) : [];
   function leaves(id, r){
     return rows.some(function(c){ return c.id === r && c.change.views.indexOf(id) >= 0; }) ||
-      Object.keys(now).some(function(o){ return o !== id && now[o].n && now[o].n[r] !== undefined && out.ack[o] && out.ack[o].n[r] !== undefined; });
+      Object.keys(now).some(function(o){ return o !== id && now[o].n && now[o].n[r] !== undefined && (lists.indexOf(o) >= 0 || data.ack[o] && data.ack[o].n[r] !== undefined); });
   }
   function mark(id, ids, seen){
-    var was = data.ack[id], n = Object.assign(Object.create(null), out.ack[id].n), u = undo[id] = undo[id] || {seen: [was.seen, seen || was.seen], n: Object.create(null)}, left = false;
+    var was = data.ack[id], n = Object.assign(Object.create(null), out.ack[id].n), u = undo[id] = undo[id] || {rules: was.rules, seen: [was.seen, seen || was.seen], n: Object.create(null)}, left = false;
     ids.forEach(function(r){
-      if (n[r] === now[id].n[r] || now[id].n[r] === VISIT_DOUBT && n[r] !== undefined) return;
+      if (n[r] === now[id].n[r]) return;
       if (shown && (!shown[id] || shown[id].n[r] !== n[r])) { other[r] = left = true; return; }
       var v = visitCarry(n[r], now[id].n[r]);
       if (v === n[r] || v === undefined && !leaves(id, r)) return;
@@ -24331,8 +24333,8 @@ function visitMark(rows, whole, when, shown){
     if (left) u.seen[1] = seen = was.seen;         // not all of it was seen now
     out.ack[id] = Object.assign({}, was, {at: now[id].at, seen: seen || was.seen, n: n});
   }
-  if (whole) Object.keys(now).forEach(function(id){
-    if (open(id) && !visitApart(out.ack[id], now[id])) mark(id, Object.keys(Object.assign({}, out.ack[id].n, now[id].n)), when.toISOString());
+  if (whole) lists.forEach(function(id){
+    mark(id, Object.keys(Object.assign({}, out.ack[id].n, now[id].n)), when.toISOString());
   });
   else rows.forEach(function(r){ r.change.views.forEach(function(id){ if (open(id)) mark(id, [r.id]); }); });
   var kept = Object.keys(other).length;
@@ -24366,13 +24368,15 @@ function visitStillMarked(left, now){
   return a.every(function(part, i){ return part === b[i] || i === 2 && part.split(",").indexOf("?") >= 0 || i === 4 && !part; });
 }
 function visitUndo(when){
-  var undo = VISIT.undo, data = visitRead(when || new Date()), kept = 0;
+  var undo = VISIT.undo, data = visitRead(when || new Date()), kept = 0, anew = false;
   VISIT.undo = null;
   if (!undo) return;
   var out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: data.prev, cur: data.cur};
   Object.keys(undo).forEach(function(id){
     var u = undo[id], c = out.ack[id];
     if (!c) return;
+    // Another version of the dashboard has started this list again since.
+    if (c.rules !== u.rules) { anew = true; return; }
     var n = Object.assign(Object.create(null), c.n);
     Object.keys(u.n).forEach(function(r){
       var was = u.n[r][0], left = u.n[r][1];
@@ -24386,7 +24390,7 @@ function visitUndo(when){
     });
     out.ack[id] = Object.assign({}, c, {seen: c.seen === u.seen[1] ? u.seen[0] : c.seen, n: n});
   });
-  VISIT.notes.refused = kept ? fmtCount(kept) + (kept === 1 ? " record was" : " records were") + " marked again in another window and stay as seen." : "";
+  VISIT.notes.refused = kept ? fmtCount(kept) + (kept === 1 ? " record was" : " records were") + " marked again in another window and stay as seen." : anew ? "A list was started again since, after an update of the dashboard, so its marks were not taken back." : "";
   visitSharedChanged([], true);
   visitWrite(out);
 }

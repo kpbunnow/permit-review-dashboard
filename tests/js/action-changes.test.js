@@ -262,6 +262,22 @@ test('V794-02: a record that is gone without a line stays in the copy; a balance
   const moved = {plan: list(1, other), issue: list(1, {'BLD-2099-003': st, [P]: st})}, has = kept();
   has.ack.issue = Object.assign({}, has.ack.issue, {n: moved.issue.n});
   assert.equal(mark(has, moved, 1).ack.plan.n[P], undefined);
+  // Moved to a list that this same mark covers, in either order of the two: not
+  // kept here, or this list would soon look much shorter than its copy.
+  const many = (from, to) => { const n = {}; for (let i = from; i < to; i++) n['BLD-2099-' + (100 + i)] = st; return n; };
+  for (const [a, b] of [['plan', 'issue'], ['issue', 'plan']]) {
+    const start = {[a]: list(0, many(0, 40)), [b]: list(0, many(40, 90))}, then = {[a]: list(30240, Object.assign(many(0, 10), many(100, 120))), [b]: list(30240, many(10, 90))};
+    const after = mark(D.visitTake(D.visitEmpty(), start, at(0)).data, then, 30240);
+    assert.equal(Object.keys(after.ack[a].n).length, 30, a);
+    for (const id of [a, b]) assert.equal(D.visitApart(after.ack[id], then[id]), '', id);
+  }
+  // New here, and which record it is, is not known: marked, it is new no longer.
+  for (const [was, left] of [['|?', '?'], ['|' + st, st], [st, st], ['?', '?']]) {
+    const doubt = kept(); doubt.ack.plan.n = Object.assign({}, doubt.ack.plan.n, {[P]: was});
+    assert.equal(mark(doubt, {plan: list(1, Object.assign({[P]: '?'}, other))}, 1).ack.plan.n[P], left);
+  }
+  // A person beside one not reported; later nobody.
+  assert.equal(D.visitCarry('ISS-VERIFY~h~-~~d', 'ISS-VERIFY~h~?,s.b~~d'), 'ISS-VERIFY~h~s.b~~d');
   let data = D.visitEmpty();
   ['', 'd', 'z'].forEach((money, i) => { data = D.visitTake(data, {plan: list(i, {[P]: 'ISS-VERIFY~h~p.a~~' + money})}, at(i)).data; });
   assert.deepEqual(plain(D.visitSince(data.ack.plan.n[P], 'ISS-VERIFY~h~p.a~~z', [], V)).map(c => c.kind), ['paid']);

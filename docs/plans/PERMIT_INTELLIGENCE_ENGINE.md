@@ -189,9 +189,9 @@ Personal (D-136, December 31, 2026): it follows the person, and nobody's mark hi
 - Only `ack` travels; the load before stays on each computer. The kept fields are those of the copy on the computer, checked by the server on every read and save.
 - The page names no file and no folder. The server makes the file name from the Windows sign-in; the service, which runs for everybody, has it off.
 - A save names the copy it started from and is refused if the file has changed. The page then joins the two record by record. With the copy both started from, a mark, or one taken back, counts for the state it was made on, and a state the other side added stays. Without one, the record keeps the states of both, because a new computer's first load is no check. It then shows what changed since either. No clock and no order decides between two states (7.95: until then one state was chosen, and what had changed since the other could be lost). A save whose answer never came is remembered, so the page does not take its own save for another computer's.
-- Times count only for how old a copy is: after 90 days a list starts again. A time ahead of this computer's clock counts as now.
+- Times count only for how old a copy is: after 90 days a list starts again. A time more than ten minutes ahead of this computer's clock counts as now; one **Refresh Data** may then be needed.
 - A list of more than 8,000 records is not compared.
-- Known limit: marked as paid on a computer without the folder, due again, and paid again before the two join, the second payment is taken for the first.
+- Known limit: a change marked on one computer (paid, or no longer listed), taken back in Accela and made again before the computers join: the second time is taken for the first, because the record is just as it was when it was marked.
 - Six states of a record are kept. With more, it shows as New until it is marked.
 - A state that was not known never stands against one that is. The rule for every doubt: a record may show again, and none is hidden that was not marked.
 - The [form of the file](../DESKTOP_APP.md#one-last-check-on-every-computer-794) is one pattern in the page (`VISIT_STATE`, `VISIT_RECORD`) and one in the server (`LAST_CHECK_STATE`, `LAST_CHECK_RECORD`). `tests/fixtures/last_check_states.json`, made from every decision case, holds both to it.

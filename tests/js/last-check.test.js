@@ -131,6 +131,11 @@ test('V794-06: a page of an older version never clears what a newer one keeps', 
   // After an update, and back on the newer version: its own list is still there.
   assert.deepEqual(plain(D.visitTake(kept, load('newest', 4), new Date(LATE)).again), ['plan']);
   assert.equal(D.visitTake(old.data, load('new', 3), new Date(LATE)).data.ack.plan.n.A, '1');
+  // Nor does the Undo of a window from before the update write into it.
+  const page = require('./harness').load({localStorage: store()}), now = new Date(LATE);
+  page.visitWrite(kept); page.VISIT.undo = {plan: {rules: 'old', seen: [T, T], n: {A: ['0', '1']}}}; page.visitUndo(now);
+  assert.equal(page.visitRead(now).ack.plan.n.A, '1');
+  assert.match(page.VISIT.notes.refused, /started again since/);
 });
 
 test('V794-01: a computer whose clock is days ahead keeps its check, and changes that of no other', () => {
@@ -156,7 +161,7 @@ test('a save whose answer never came is not taken for another computer, and a ma
   assert.equal(D.visitRound(file('1', was), list(left), sent.rec, {rev: '1', base: null}, now).rec.sent, '?');
   // Undo, after a join with another computer that had never seen it: shows again.
   const page = load({localStorage: store()});
-  const undo = kept => { page.visitWrite({v: 2, ack: list(kept), prev: {}, cur: {}}); page.VISIT.undo = {plan: {seen: [T, T], n: {[P]: [was, left]}}}; page.visitUndo(now); return page.visitRead(now).ack.plan.n[P]; };
+  const undo = kept => { page.visitWrite({v: 2, ack: list(kept), prev: {}, cur: {}}); page.VISIT.undo = {plan: {rules, seen: [T, T], n: {[P]: [was, left]}}}; page.visitUndo(now); return page.visitRead(now).ack.plan.n[P]; };
   assert.equal(undo(left), was);
   assert.equal(undo('|' + left), D.visitAny(['', left, was]));
   assert.equal(undo(state('hold', 'pj.aa', 'z')), state('hold', 'pj.aa', 'z'), 'marked further in another window: stays');
@@ -179,7 +184,7 @@ const POOL = [0, 1, 2].map(() => { const local = store(), page = inject => load(
   return {local, pages: [0, 1].map(() => [page(), page('VISIT_RULES = 999; VISIT_ORDER = 1000;')])}; });
 function history(seed) {
   let x = seed * 7919, clock = Date.parse(T), file = null, made = 0;
-  const flying = [], same = (a, b) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
+  const said = [], flying = [], same = (a, b) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
   const rnd = n => (x = (x * 48271) % 2147483647) % n, pick = a => a[rnd(a.length)], tick = () => { clock += 1000 + rnd(60) * 60000; };
   const RECORDS = ['BLD-2099-001', 'BLD-2099-002'], updates = seed % 3 === 0, real = {}, full = {}, doubt = {}, asks = Object.keys(ASKS).filter(a => a !== 'old');
   RECORDS.forEach(r => { real[r] = {ask: 'pay', staff: 'pj.aa', money: 'd', done: 1}; doubt[r] = Math.max(0, rnd(9) - 4); });
@@ -228,6 +233,7 @@ function history(seed) {
       ids.forEach(r => { const s = w.now.plan.n[r];
         if (before.plan.n[r] === after.plan.n[r]) return;
         w.took.n[r] = [before.plan.n[r], after.plan.n[r]];
+        said.push({id, r, now: s, shown: shown[r]});
         pcs.forEach(p => { if (!p.own.plan) return; const old = p.good[r] = p.good[r] || [];
           old.push({id, now: s, state: after.plan.n[r], shown: shown[r]}); }); }); }
     draw(c, w);
@@ -238,6 +244,7 @@ function history(seed) {
     tick();
     const before = w.D.VISIT.undo && w.undo ? plain(w.D.visitRead(at(c)).ack).plan : null;
     w.D.visitUndo(at(c));
+    if (before) said.splice(0, said.length, ...said.filter(m => m.id !== w.undo));
     if (before) for (const r in w.took.n) {
       const [was, left] = w.took.n[r];
       const still = D.visitStates(before.n[r]);
@@ -306,7 +313,11 @@ function history(seed) {
           if (later(first, t) || says(shows, t)) continue;
           // Too many states to keep: the record says New, whatever else it says.
           if (full[r] && shows[0] === 'New in Building Code') out.full = 1;
-          else if (covered(good, t, now)) marked++; else bad = t;
+          else if (covered(good, t, now)) marked++;
+          // Seen and marked, and not there any more since: between, it was taken
+          // back and made again. That it did so twice cannot be known (the plan says so).
+          else if (said.some(m => m.r === r && says(m.shown, t) && !says(since(D, m.now, now), t))) out.twice = 1;
+          else bad = t;
         }
         return {bad, marked}; };
       const all = [lost(p.own.plan.n[r], p.first[r] || '')].concat((p.back[r] || []).map(was => lost(was, was || ''))), fine = all.filter(l => !l.bad)[0];
@@ -318,8 +329,8 @@ function history(seed) {
   return out;
 }
 test('whatever three computers do, no change is hidden that was not marked', () => {
-  const sum = {must: 0, covered: 0, shown: 0, full: 0};
+  const sum = {must: 0, covered: 0, shown: 0, full: 0, twice: 0};
   const from = Number(process.env.LAST_CHECK_FROM || 1), count = Number(process.env.LAST_CHECK_RUNS || 800);
   for (let seed = from; seed < from + count; seed++) { const out = history(seed); for (const k in sum) sum[k] += out[k] || 0; }
-  assert.ok(sum.must > count && sum.covered > count / 4 && sum.shown > count && sum.full <= count / 100, JSON.stringify(sum));
+  assert.ok(sum.must > count && sum.covered > count / 4 && sum.shown > count && sum.full <= count / 100 && sum.twice <= count / 100, JSON.stringify(sum));
 });
