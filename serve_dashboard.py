@@ -444,9 +444,10 @@ LAST_CHECK_FILE_VERSION = 1
 LAST_CHECK_MAX_BYTES = 12 * 1024 * 1024   # ten lists of 8,000 records
 LAST_CHECK_WAIT_SECONDS = 60
 LAST_CHECK_LOCK_SECONDS = 30          # a computer that stopped while saving
+LAST_CHECK_TIME = re.compile(r"[0-9]{4}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\.[0-9]{3}Z")
 LAST_CHECK_FIELDS = {"view": re.compile(r"[a-z]{1,20}"), "at": re.compile(r"[0-9TZ:.,-]{1,600}"),
                      "via": re.compile(r"[A-Za-z0-9 _./,-]{0,600}"), "rules": re.compile(r"[A-Za-z0-9.]{1,60}"),
-                     "seen": re.compile(r"[0-9TZ:.-]{1,40}"), "last": re.compile(r"[0-9TZ:.-]{1,40}")}
+                     "seen": LAST_CHECK_TIME, "last": LAST_CHECK_TIME}
 LAST_CHECK_RECORD = re.compile(r"[^\x00-\x1f\x7f@]{1,60}")
 LAST_CHECK_STATE = re.compile(r"[^\x00-\x1f\x7f@]{0,600}")
 LAST_CHECK_FOLDER = ""

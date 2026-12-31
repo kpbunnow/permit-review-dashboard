@@ -69,10 +69,27 @@ test('data that cannot tell the two apart, or is older than this copy, decides n
   assert.deepEqual(Object.keys(both({plan: copy({P: st('b')}, {last: '2099-01-05T19:00:00.000Z'})}, s, {now: loaded({P: st('b')})}, '2099-01-05T20:00:00.000Z').open), ['plan']);
   // One record waits: the copies still hold what the file's later load gave.
   const some = both({plan: copy({P: '1', Q: '1'})}, {plan: copy({P: '2', Q: '2'}, {last: '2099-01-05T20:00:00.000Z'})},
-    {open: {plan: {P: ['2', T], Q: ['2', T]}}, now: loaded({P: '2', Q: '?'})});
+    {open: {plan: {P: ['2', T], Q: ['2', T]}}, now: loaded({P: '2', Q: '?'})}, '2099-01-05T21:00:00.000Z');
   assert.deepEqual([Object.keys(some.open.plan), some.there.plan.last], [['Q'], '2099-01-05T20:00:00.000Z']);
+  // Decided by an older load than the file's newest: the file is no older for it.
+  const kept = both({plan: copy({P: '1', Q: '1'})}, {plan: copy({P: '2', Q: '2'}, {last: '2099-01-05T20:00:00.000Z'})},
+    {open: {plan: {P: ['2', T]}}, base: {plan: copy({P: '2', Q: '1'})}, now: loaded({P: '2', Q: '1'})}, '2099-01-05T21:00:00.000Z');
+  assert.deepEqual([kept.open, kept.here.plan.n.Q, kept.there.plan.last], [{}, '2', '2099-01-05T20:00:00.000Z']);
   // A time to come is a clock set wrong, and must not hold it for ever.
   assert.equal(join({plan: copy({P: st('b')}, {last: '2199-01-01T00:00:00.000Z'})}, s, {now: loaded({P: st('b')})}).plan.n.P, st('a'));
+});
+
+test('a file or a note damaged by hand counts as not there, and never stops the rest', () => {
+  const now = new Date('2099-01-06T10:00:00.000Z'), rules = D.visitRulesOf(D.reviewTypeDef('plan'), D.visitSources(D.reviewTypeDef('plan')));
+  const mine = {plan: copy({P: '1'}, {rules})}, rec = {id: 'f', rev: 'r', fresh: [], open: {}, dirty: false};
+  for (const last of ['-', '2099-99-99T00:00:00.000Z', 7]) {
+    const step = plain(D.visitRound({id: 'f', rev: 'r', lists: [Object.assign({view: 'plan'}, copy({P: '2'}, {rules, last}))]}, mine, rec, {rev: '', base: null}, {}, now));
+    assert.deepEqual([step.ack.plan.n, step.send.lists[0].last], [{P: '1'}, T]);
+  }
+  for (const [open, id] of [[{}, 'f'], [{plan: {P: ['2', T]}}, 'f'], [{plan: ['2', T]}, ''], [{plan: {}}, ''], [{plan: {P: [2, T]}}, ''], [{plan: null}, '']]) {
+    D.VISIT.saved = false; D.SHARE.rec = Object.assign({}, rec, {open});
+    assert.equal(D.visitSharedNote().id, id);
+  }
 });
 
 test('two versions of the dashboard on one computer leave each other alone', () => {

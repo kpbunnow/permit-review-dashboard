@@ -142,7 +142,8 @@ class LastCheck(unittest.TestCase):
 
     def test_a_damaged_file_starts_again_and_a_newer_one_is_left(self):
         path = sd.last_check_file()
-        for raw in (b"", b"not json", b"[]", b'{"v": 1, "lists": [{"view": "plan"}]}'):
+        for raw in (b"", b"not json", b"[]", b'{"v": 1, "lists": [{"view": "plan"}]}',
+                    json.dumps({"v": 1, "id": "0" * 32, "lists": [one(last="-")]}).encode()):
             with open(path, "wb") as fh:
                 fh.write(raw)
             code, got = sd.last_check_answer()

@@ -384,7 +384,12 @@ function visitSharedNote(){
   var rec = SHARE.rec;
   if (VISIT.saved) try { rec = JSON.parse(localStorage.getItem(VISIT_REV_KEY) || "null"); } catch (e) { rec = null; }
   SHARE.rec = rec;                                 // cleared in the browser is cleared here
-  return rec && typeof rec.id === "string" && typeof rec.rev === "string" && Array.isArray(rec.fresh) && rec.open && typeof rec.open === "object" ? rec : {id: "", rev: "", fresh: [], open: {}, dirty: false};
+  if (rec && typeof rec.id === "string" && typeof rec.rev === "string" && Array.isArray(rec.fresh) && rec.open && typeof rec.open === "object" &&
+      Object.keys(rec.open).every(function(id){
+        var one = rec.open[id], ids = one && typeof one === "object" && !Array.isArray(one) ? Object.keys(one) : [];
+        return ids.length && ids.every(function(r){ return Array.isArray(one[r]) && typeof one[r][0] === "string" && typeof one[r][1] === "string"; });
+      })) return rec;
+  return {id: "", rev: "", fresh: [], open: {}, dirty: false};
 }
 function visitSharedKeep(rec){
   SHARE.rec = rec;
@@ -419,7 +424,7 @@ function visitJoin(here, there, m, when){
     if (take) { out.here[id] = out.there[id] = take; return; }
     // Another window may have taken in a newer load than this one.
     if (load && l.last <= when && load[load.length - 1] < l.last) load = null;
-    var sure = new Date(Date.parse(s.last) + 6e5).toISOString(), used = false, mineN = Object.create(null), fileN = Object.create(null), left = {};
+    var sure = new Date(Date.parse(s.last) + 6e5).toISOString(), used = "", mineN = Object.create(null), fileN = Object.create(null), left = {};
     Object.keys(Object.assign({}, l.n, s.n, b ? b.n : {})).forEach(function(r){
       // A state that was not known says nothing against one that is.
       var mine = visitKnown(l.n[r], s.n[r]), v = visitKnown(s.n[r], l.n[r]), wait = open[r], is = load ? c.n[r] : undefined;
@@ -434,17 +439,18 @@ function visitJoin(here, there, m, when){
             if (s.n[r] !== undefined) fileN[r] = s.n[r];
             return;
           }
-          used = true;
+          used = load[load.length - 1];
           if (visitMay(v, is)) v = mine;
         }
       }
       if (v !== undefined) mineN[r] = fileN[r] = v;
     });
-    var waiting = Object.keys(left).length;
-    if (waiting) out.open[id] = left;
+    if (Object.keys(left).length) out.open[id] = left;
     var made = {at: visitOlder(s, l) ? s.at : l.at, via: s.via, rules: s.rules,
       seen: b && s.seen === b.seen ? l.seen : b || s.seen > l.seen ? s.seen : l.seen,
-      last: used && !waiting ? load[load.length - 1] : l.last > s.last ? l.last : s.last};
+      // The newest of both, or a record of the newer one would count as old. A
+      // time to come is a clock set wrong: nothing here was loaded after now.
+      last: [used, [when, l.last > s.last ? l.last : s.last].sort()[0]].sort()[1]};
     out.here[id] = Object.assign({n: mineN}, made);
     out.there[id] = Object.assign({n: fileN}, made);
   });
@@ -476,7 +482,10 @@ function visitFromShared(lists, now){
   var ack = {}, other = {};
   (Array.isArray(lists) ? lists : []).forEach(function(c){
     var view = c && visitViews().filter(function(v){ return v.id === c.view; })[0];
-    if (view && c.rules === visitRulesOf(view, visitSources(view))) ack[c.view] = c;
+    if (view && c.rules === visitRulesOf(view, visitSources(view))) {
+      // One damaged by hand is as good as not there: the one here replaces it.
+      if (typeof c.last === "string" && !isNaN(Date.parse(c.last))) ack[c.view] = c;
+    }
     else if (c && now.getTime() - Date.parse(c.seen) < CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS * 864e5 &&
              (!other[c.view] || other[c.view].seen < c.seen)) other[c.view] = c;
   });
@@ -506,7 +515,12 @@ function visitShare(){
       if (a.state !== "ok") return a.state === "off" ? "off" : "away";
       return new Promise(function(done){
         var step = null;
-        visitLocked(function(){
+        visitLocked(function(){ try { take(); } catch (e) { step = null; } }, function(){
+          if (!step) { done("away"); return; }        // never without an answer
+          if (!step.send) { done("on"); return; }
+          send();
+        });
+        function take(){
           var now = new Date(), data = visitRead(now);
           step = visitRound(a, data.ack, visitSharedNote(), {rev: SHARE.rev, base: SHARE.base}, VISIT.taken ? VISIT.taken.now : {}, now);
           if (Object.keys(step.ack).some(function(id){ return !data.ack[id] || !visitSame(step.ack[id], data.ack[id]); })) {
@@ -515,8 +529,8 @@ function visitShare(){
           }
           visitSharedKeep(step.rec);
           SHARE.rev = a.rev; SHARE.base = step.base;
-        }, function(){
-          if (!step.send) { done("on"); return; }
+        }
+        function send(){
           ask(step.send).then(function(b){
             if (b.state === "changed") { done(left ? round(left - 1) : "away"); return; }
             if (b.state !== "ok") { done("away"); return; }
@@ -530,7 +544,7 @@ function visitShare(){
               SHARE.rev = b.rev; SHARE.base = step.there;
             }, function(){ done("on"); });
           });
-        });
+        }
       });
     });
   }
