@@ -408,15 +408,13 @@ function visitSame(a, b){
 // open: lists that wait, {view id: [code of the file's copy, when it was first
 // read]}, base: the copy both started from or null, now: this load}. Gives
 // `here` and `there`: what each side then has. They differ for the lists in
-// `open`, which wait for newer data, and in `apart`, which this page cannot
-// compare: another version of the dashboard keeps them here. Pure.
+// `open`, which wait for newer data. Pure.
 function visitJoin(here, there, m, when){
-  var out = {here: {}, there: {}, open: {}, apart: []};
+  var out = {here: {}, there: {}, open: {}};
   Object.keys(Object.assign({}, here, there)).forEach(function(id){
     var l = here[id], s = there[id], open = m.open && m.open[id], b = !open && m.base && m.base[id];
     function both(c){ out.here[id] = out.there[id] = c; }
     if (!l || !s) { both(l || s); return; }
-    if (l.rules !== s.rules) { out.here[id] = l; out.there[id] = s; out.apart.push(id); return; }
     if (visitSame(l, s)) { both(s); return; }
     var known = m.line && m.fresh.indexOf(id) < 0;
     if (!known) b = null;
@@ -426,32 +424,42 @@ function visitJoin(here, there, m, when){
     var n = Object.create(null), c = m.now[id], code = shortCode(JSON.stringify(s)), wait = false;
     var read = open && open[0] === code ? open[1] : "", sure = new Date(Date.parse(s.last || VISIT_UNKNOWN_TIME) + 6e5).toISOString();
     var late = c && c.n && c.at.split(",").every(function(at){ return read && at > read || at > sure; });
+    // Another window may have taken in a newer load than this one.
+    if (late && visitLast(c) < (l.last || VISIT_UNKNOWN_TIME)) late = false;
     Object.keys(Object.assign({}, l.n, s.n, b ? b.n : {})).forEach(function(r){
       // A state that was not known says nothing against one that is.
       var mine = visitKnown(l.n[r], s.n[r]), v = visitKnown(s.n[r], l.n[r]);
       if (v !== mine && !(b && mine === b.n[r])) {
         if (b && v === b.n[r]) v = mine;
-        else if (!late || c.n[r] === VISIT_DOUBT) wait = true;
-        else if (visitKnown(v, c.n[r]) === visitKnown(c.n[r], v)) v = mine;
+        else if (!late || visitMay(v, c.n[r]) && visitMay(mine, c.n[r])) wait = true;
+        else if (visitMay(v, c.n[r])) v = mine;
       }
       if (v !== undefined) n[r] = v;
     });
     if (wait) { out.here[id] = l; out.there[id] = s; out.open[id] = [code, read || when]; return; }
     var last = late ? c.at.split(",").sort() : [l.last || VISIT_UNKNOWN_TIME, s.last || VISIT_UNKNOWN_TIME].sort();
     both({at: visitOlder(s, l) ? s.at : l.at, via: s.via, rules: s.rules,
-      seen: b ? s.seen === b.seen ? l.seen : s.seen : l.seen < s.seen ? l.seen : s.seen, last: last[last.length - 1], n: n});
+      seen: b ? s.seen === b.seen ? l.seen : s.seen : l.seen > s.seen ? l.seen : s.seen, last: last[last.length - 1], n: n});
   });
   return out;
 }
+// May the two be the same state, as far as both are known?
+function visitMay(a, b){ return a === VISIT_DOUBT || b === VISIT_DOUBT || visitKnown(a, b) === visitKnown(b, a); }
 function visitKnown(a, b){ return a === undefined ? a : visitLearned(a, b); }
 // One round with the file's answer. Pure: what to keep here, what the file has
 // then, what to note about it, and what to send (or null).
 function visitRound(a, ack, rec, mem, loaded, now){
-  var got = visitFromShared(a.lists, now), line = !!a.id && rec.id === a.id;
-  var j = visitJoin(ack, got.ack, {line: line, fresh: rec.fresh, dirty: rec.dirty, open: line ? rec.open : null, now: loaded,
+  var got = visitFromShared(a.lists, now), line = !!a.id && rec.id === a.id, mine = {}, apart = {};
+  // Another version of the dashboard keeps lists here, too: this page neither
+  // sends nor replaces them, and that version joins them as new to the file.
+  Object.keys(ack).forEach(function(id){
+    var view = reviewTypeDef(id);
+    (ack[id].rules === visitRulesOf(view, visitSources(view)) ? mine : apart)[id] = ack[id];
+  });
+  var j = visitJoin(mine, got.ack, {line: line, fresh: rec.fresh, dirty: rec.dirty, open: line ? rec.open : null, now: loaded,
     base: !line ? null : rec.rev === a.rev ? got.ack : mem.base && mem.rev === rec.rev ? mem.base : null}, now.toISOString());
   var send = Object.keys(j.there).some(function(id){ return !got.ack[id] || !visitSame(j.there[id], got.ack[id]); });
-  return {ack: j.here, there: j.there, base: got.ack, rec: {id: a.id, rev: a.rev, fresh: j.apart, open: j.open, dirty: send},
+  return {ack: Object.assign(j.here, apart), there: j.there, base: got.ack, rec: {id: a.id, rev: a.rev, fresh: Object.keys(apart), open: j.open, dirty: send},
     send: send ? {rev: a.rev, lists: visitToShared(j.there, got.other)} : null};
 }
 // The file's lists: `ack`, those this dashboard can compare, and `other`, the
@@ -656,8 +664,10 @@ function visitMark(rows, whole, when){
     var was = data.ack[id], n = Object.assign(Object.create(null), out.ack[id].n), u = undo[id] = undo[id] || {seen: [was.seen, seen || was.seen], n: Object.create(null)};
     ids.forEach(function(r){
       if (n[r] === now[id].n[r] || now[id].n[r] === VISIT_DOUBT && n[r] !== undefined) return;
-      u.n[r] = [n[r], now[id].n[r]];
-      if (now[id].n[r] === undefined) delete n[r]; else n[r] = now[id].n[r];
+      // Who has it may be unknown now: the person known before stays.
+      var v = n[r] === undefined ? now[id].n[r] : visitKnown(now[id].n[r], n[r]);
+      u.n[r] = [n[r], v];
+      if (v === undefined) delete n[r]; else n[r] = v;
     });
     out.ack[id] = {at: now[id].at, via: was.via, rules: was.rules, seen: seen || was.seen, last: visitLast(now[id], out.ack[id]), n: n};
   }
