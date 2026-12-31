@@ -2439,7 +2439,7 @@ module.exports = async function (scenario, origin) {
       for(const [n,status,copy,action] of [
         [0,'Balance Due','Balance Due $120','Check payment'],
         [1,'Ready To Issue','Ready To Issue','Confirm in Accela'],
-        [-1,'Needs Verification','Needs Verification — Refresh required','Refresh issuance'],
+        [-1,'Needs Verification','Needs Verification — Refresh required','Refresh Data, or check Accela'],
         [2,'Needs Verification','Needs Verification — Hold or lock','Check hold or lock']
       ]){
         step=n;if(n!==0)await dvRefresh(p);

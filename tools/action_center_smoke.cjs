@@ -86,6 +86,28 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.evaluate(() => document.activeElement.dataset.actKey), "d:" + id);
   });
 
+  await scenario("Action Center: Full Details gives the row's own next action, its progress and the linked permits", async p => {
+    await start(p); await open(p);
+    await p.waitForFunction(() => document.querySelectorAll("#actBody tr").length > 20);
+    while (await p.locator(".act-more").count()) await p.locator(".act-more").click();
+    // The first row of each list and action, one window each.
+    const picks = await p.evaluate(() => { const o = {}; document.querySelectorAll("#actBody tr[data-view]").forEach(r => {
+      const act = r.querySelector(".act-next strong"); if (act) o[r.dataset.view + "|" + act.textContent.trim()] = o[r.dataset.view + "|" + act.textContent.trim()] || r.querySelector(".act-details").dataset.actKey; }); return o; });
+    let linked = 0, said = 0;
+    for (const k of Object.keys(picks)) {
+      const [view, action] = k.split("|");
+      await p.locator(`[data-act-key="${picks[k]}"]`).click(); await p.waitForSelector("#drawer:not(.hidden)");
+      const w = await p.evaluate(() => ({step: [...document.querySelectorAll("#drawer .dd-cell.dd-next")].map(e => e.textContent).join(" "),
+        progress: document.querySelectorAll("#drawer .pg-step").length, related: [...document.querySelectorAll("#drawer .related-records tbody tr")].map(e => e.textContent).join(" "),
+        folded: !!document.querySelector("#drawer details .pg-step")}));
+      assert.ok(w.progress > 0 && !w.folded, k + ": progress in sight");
+      if (/^Next Step/.test(w.step) && !["lu", "co", "issued"].includes(view) && !/readiness not verified/.test(w.step)) { said++; assert.ok(w.step.includes(action), k + " / " + w.step); }
+      if (/Linked in Accela/.test(w.related)) linked++;
+      await p.keyboard.press("Escape");
+    }
+    assert.ok(said >= 5 && linked >= 1, said + " / " + linked);
+  });
+
   await scenario("Action Center: a row opens its list on that record, and the choices are kept for the way back", async p => {
     await start(p); await open(p);
     await card(p, "waiting").click();

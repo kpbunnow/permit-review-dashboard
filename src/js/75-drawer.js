@@ -381,6 +381,13 @@ function drawerClock(p, view, t){
   return recordClock(p, !t || view.track === t.track ? view.id : (REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0] || view).id);
 }
 
+// The Action Center's recommendation for the task the window leads with, so
+// the two never say different things.
+function drawerFinding(p, view, t){
+  var of = view.track === t.track ? view : REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0];
+  return !of ? null : recordFindings(p, [of], intelContext(new Date(), STATE.reports || {})).filter(function(f){ return f.leads && f.task.id === t.id; })[0] || null;
+}
+
 // "Where it stands": the same answers in the same places for every
 // record; one that has nothing to say is left out.
 function drawerDecisionHtml(p, view, t, tasks, lead){
@@ -403,6 +410,9 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
   } else {
     var lm = landUseReadyHtml(p, true), left = landRemaining(p, tasks);
     var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t), said = cells.length;
+    // Two records under one number: which one it is comes before any other step.
+    var clash = next && t.track !== "iss" && identityConflict(p) ? drawerFinding(p, view, t) : null;
+    if (clash) next = {label: "Next Step", html: '<strong>' + esc(clash.action) + '</strong>'};
     // My work's sentence: under the next step, or beside the person without one.
     var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
     // A Site Plan record's next step is what its LM workflow says; where it
@@ -411,6 +421,11 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     else if (lm) cell("Next Step", lm + (!next ? '' : next.label === "Next Step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>') + mine, "dd-next");
     else if (next) cell(next.label, next.html + mine, "dd-next");
     else if (issuance) cell("Next Step", issuanceTextHtml(p, issuance.text), "dd-next");
+    // The City's own open review: what the Action Center says to do (PI5).
+    else if (t) {
+      var own = drawerFinding(p, view, t);
+      if (own) cell("Next Step", '<strong>' + esc(own.action) + '</strong>' + mine, "dd-next");
+    }
     if (cells.length > said) mine = '';
     if (left.all.length && (lm || left.rows.length) && (!t || t.track === "lu")) {
       // Their names stand in the table right below, unless one has no row there.

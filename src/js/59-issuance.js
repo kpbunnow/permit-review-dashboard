@@ -482,7 +482,7 @@ function issuanceDecision(t, p, current){
   var reasons = (t.reasons || []).slice();
   if (p && p.iss_conflict) reasons = [{kind: "verify", label: "Conflicting evidence", action: "Compare issuance rows", text: "Issuance rows disagree. Check fees, holds and open tasks in Accela"}];
   if (identityConflict(p)) reasons.push({kind: "verify", label: "Record identity", action: "Check record identity", text: "Sources disagree on this record's Accela key; check the record identity in Accela"});
-  if (!current) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh issuance", text: "Issuance data is not current; refresh or check Accela"});
+  if (!current) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh Data, or check Accela", text: "Issuance data is not current; refresh or check Accela"});
   var cat = CAT_NEEDS_REV, sub = SUB_ISS_VERIFY;
   if (!reasons.length) { cat = CAT_READY; sub = SUB_ISS_READY; }
   else if (reasons.every(function(r){ return r.kind === "applicant"; })) { cat = CAT_ON_APPL; sub = SUB_ISS_BALANCE; }
@@ -491,9 +491,13 @@ function issuanceDecision(t, p, current){
     if (reasons.some(function(r){ return r.kind === "building"; })) { cat = CAT_IN_LINE; sub = SUB_ISS_BUILDING; }
     else { cat = CAT_NO_PROF; sub = SUB_ISS_PROFESSIONAL; }
   }
+  // What comes first where one thing must: data that can be judged, then the
+  // building permit, then the professional. The rest stay in the comments.
+  var first = !current || identityConflict(p) ? reasons[reasons.length - 1] : p && p.iss_conflict ? reasons[0] :
+    sub === SUB_ISS_VERIFY ? null : reasons.filter(function(r){ return r.kind === (sub === SUB_ISS_BUILDING ? "building" : "professional"); })[0];
   return {
     cat: cat, sub: sub,
-    nextAction: reasons.length === 1 ? reasons[0].action : reasons.length ? "Check all blockers" : "",
+    nextAction: reasons.length === 1 ? reasons[0].action : !reasons.length ? "" : first && first.action || "Check all blockers",
     blockers: reasons.map(function(r){ return r.label; }).join(", "),
     comments: reasons.length ? reasons.map(function(r){ return r.text; }).join("; ") + "." : ""
   };

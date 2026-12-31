@@ -1204,6 +1204,18 @@
   .dr-work, .dr-below { grid-column:1; min-width:0; }
   .dr-reviews { container-type:inline-size; container-name:detail-reviews; min-width:0; }
   .dr-side { position:sticky; top:0; grid-column:2; grid-row:1 / span 2; }
+  /* Record Progress (76-progress.js): the marks are words for a screen reader. */
+  .pg-list, .pg-facts { list-style:none; margin:0; padding:0; }
+  .pg-list { margin:0 0 6px; font-size:13px; }
+  .pg-step { display:flex; gap:8px; padding:3px 0; }
+  .pg-mark { flex:none; display:inline-block; width:14px; text-align:center; font-weight:700; color:var(--muted); }
+  .pg-step.is-now > .pg-mark { color:var(--accent); }
+  .pg-step.is-next strong { font-weight:400; }
+  .pg-date { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .pg-facts { margin:2px 0 0; }
+  .pg-facts li { padding:1px 0; }
+  .pg-mark.is-open { color:var(--warn-chip-ink); }
+  .pg-facts .pg-mark { margin-right:6px; }
   .dr-warnings p { margin:14px 0 0; padding:8px 12px; border-left:3px solid var(--warn-bd); background:var(--warn-bg); color:var(--warn-ink); font-size:13px; }
   .dr-sec-of { font-weight:400; font-size:13px; color:var(--muted); margin-left:4px; }
   .dr-work > .rd-note { margin-top:14px; }
@@ -5744,6 +5756,13 @@ function recordViewAttrs(p){
 // loaded lazily for that record only, when details open (92-scoped-sources.js). A section is
 // added with its view, never as a placeholder (FOUNDATION_PLAN F6).
 var DETAIL_SECTIONS = [
+  // PI5 and PI7 (7.90, 76-progress.js).
+  { id: "related", title: "Related Records",
+    applies: function(p){ return !!p && relatedRecords(p).length > 0; },
+    html: function(p){ return relatedRecordsHtml(p); } },
+  { id: "progress", title: "Record Progress",
+    applies: function(p){ return !!p && recordProgress(p).length > 0; },
+    html: function(p){ return progressHtml(p); } },
   // No-review issuance (5.95): Full details says why the permit has no review
   // and where that came from, so nobody takes a blank review as a skipped one.
   { id: "noreview", title: "Reviews",
@@ -10607,7 +10626,7 @@ function issuanceDecision(t, p, current){
   var reasons = (t.reasons || []).slice();
   if (p && p.iss_conflict) reasons = [{kind: "verify", label: "Conflicting evidence", action: "Compare issuance rows", text: "Issuance rows disagree. Check fees, holds and open tasks in Accela"}];
   if (identityConflict(p)) reasons.push({kind: "verify", label: "Record identity", action: "Check record identity", text: "Sources disagree on this record's Accela key; check the record identity in Accela"});
-  if (!current) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh issuance", text: "Issuance data is not current; refresh or check Accela"});
+  if (!current) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh Data, or check Accela", text: "Issuance data is not current; refresh or check Accela"});
   var cat = CAT_NEEDS_REV, sub = SUB_ISS_VERIFY;
   if (!reasons.length) { cat = CAT_READY; sub = SUB_ISS_READY; }
   else if (reasons.every(function(r){ return r.kind === "applicant"; })) { cat = CAT_ON_APPL; sub = SUB_ISS_BALANCE; }
@@ -10616,9 +10635,13 @@ function issuanceDecision(t, p, current){
     if (reasons.some(function(r){ return r.kind === "building"; })) { cat = CAT_IN_LINE; sub = SUB_ISS_BUILDING; }
     else { cat = CAT_NO_PROF; sub = SUB_ISS_PROFESSIONAL; }
   }
+  // What comes first where one thing must: data that can be judged, then the
+  // building permit, then the professional. The rest stay in the comments.
+  var first = !current || identityConflict(p) ? reasons[reasons.length - 1] : p && p.iss_conflict ? reasons[0] :
+    sub === SUB_ISS_VERIFY ? null : reasons.filter(function(r){ return r.kind === (sub === SUB_ISS_BUILDING ? "building" : "professional"); })[0];
   return {
     cat: cat, sub: sub,
-    nextAction: reasons.length === 1 ? reasons[0].action : reasons.length ? "Check all blockers" : "",
+    nextAction: reasons.length === 1 ? reasons[0].action : !reasons.length ? "" : first && first.action || "Check all blockers",
     blockers: reasons.map(function(r){ return r.label; }).join(", "),
     comments: reasons.length ? reasons.map(function(r){ return r.text; }).join("; ") + "." : ""
   };
@@ -19993,6 +20016,13 @@ function drawerClock(p, view, t){
   return recordClock(p, !t || view.track === t.track ? view.id : (REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0] || view).id);
 }
 
+// The Action Center's recommendation for the task the window leads with, so
+// the two never say different things.
+function drawerFinding(p, view, t){
+  var of = view.track === t.track ? view : REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0];
+  return !of ? null : recordFindings(p, [of], intelContext(new Date(), STATE.reports || {})).filter(function(f){ return f.leads && f.task.id === t.id; })[0] || null;
+}
+
 // "Where it stands": the same answers in the same places for every
 // record; one that has nothing to say is left out.
 function drawerDecisionHtml(p, view, t, tasks, lead){
@@ -20015,6 +20045,9 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
   } else {
     var lm = landUseReadyHtml(p, true), left = landRemaining(p, tasks);
     var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t), said = cells.length;
+    // Two records under one number: which one it is comes before any other step.
+    var clash = next && t.track !== "iss" && identityConflict(p) ? drawerFinding(p, view, t) : null;
+    if (clash) next = {label: "Next Step", html: '<strong>' + esc(clash.action) + '</strong>'};
     // My work's sentence: under the next step, or beside the person without one.
     var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
     // A Site Plan record's next step is what its LM workflow says; where it
@@ -20023,6 +20056,11 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     else if (lm) cell("Next Step", lm + (!next ? '' : next.label === "Next Step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>') + mine, "dd-next");
     else if (next) cell(next.label, next.html + mine, "dd-next");
     else if (issuance) cell("Next Step", issuanceTextHtml(p, issuance.text), "dd-next");
+    // The City's own open review: what the Action Center says to do (PI5).
+    else if (t) {
+      var own = drawerFinding(p, view, t);
+      if (own) cell("Next Step", '<strong>' + esc(own.action) + '</strong>' + mine, "dd-next");
+    }
     if (cells.length > said) mine = '';
     if (left.all.length && (lm || left.rows.length) && (!t || t.track === "lu")) {
       // Their names stand in the table right below, unless one has no row there.
@@ -20356,6 +20394,175 @@ function wireDrawer(){
     var id = btn.closest(".rec").getAttribute("data-record-id");
     openDrawer(id, btn);
   });
+}
+// ============================================================================
+// FULL DETAILS: RECORD PROGRESS AND RELATED RECORDS (PI5, PI7)
+// ============================================================================
+// Progress is what the loaded reports say happened, what is open now with the
+// evidence for it, and the one step that follows by the permit's workflow.
+// Accela keeps more history than these reports send, so the section says it is
+// not complete: a date that is not reported is said to be missing, never worked
+// out, and a step nobody reported is left out, never called done.
+
+// {state: "done" | "aside" | "now" | "next", label, date, text, facts: [{ok, text}]}.
+// ok: true (met), false (still in the way) or null (cannot be relied on now).
+function progressStep(state, label, date, text, facts){
+  return {state: state, label: label, date: date || null, text: text || "", facts: facts || []};
+}
+
+// The evidence at Permit Issuance: every reason still in the way, in the
+// decision's own words (issuanceReasons), and what is met.
+function issuanceProgressFacts(p){
+  var t = p.iss_tasks[0], e = t.evidence, unsure = p.iss_conflict || identityConflict(p);
+  if (unsure) return [{ok: null, text: "The reports disagree on this record. Verify in Accela"}];
+  if (!issuanceDataCurrent()) return [{ok: null, text: "The issuance data is not current"}];
+  var against = t.reasons.map(function(r){ return {ok: false, text: r.text}; });
+  if (t.reasons.some(function(r){ return r.label === "Inconsistent data"; })) return against;
+  return against.concat([
+    [e.balance === 0, "Balance $0"], [e.feeNew === 0, "Every fee is invoiced"], [e.holds === 0, "No holds"],
+    [e.otherOpenCount === 0, "No other open tasks"], [e.needsProfessional && e.professionals > 0, "Licensed professional listed"],
+    [e.buildingCount > 0 && !issuanceBuildingReasons(e).length, "Linked building permit issued"]
+  ].filter(function(f){ return f[0]; }).map(function(f){ return {ok: true, text: f[1]}; }));
+}
+
+// A review's step, from its own status: what the card at issuance is called
+// says nothing of the review.
+function reviewStep(p, track, spec){
+  var status = clean(p[spec.prefix + "_status"]), date = p[spec.prefix + "_status_date"], label = spec.label;
+  if (!p[spec.present] || (track === "plan" && suppressesPlanTrack(p.record_id))) return null;
+  if (!status) return tasksFor(p, track).length && !p.ready ? progressStep("now", label, null, "Not started") : null;
+  var cat = taskCategory(status, track)[0], task = tasksFor(p, track).filter(function(t){ return t.id === spec.id; })[0];
+  // Accela still has the task open: not done, whatever its status says.
+  if ((cat === null || cat === CAT_REV_DONE) && task && reviewTaskOpen(p, task))
+    return progressStep("now", label, date, status + ", task still open in Accela");
+  if (cat === CAT_REV_DONE) return progressStep("done", label, date, status + (date ? "" : ", date not reported"));
+  // Withdrawn or Not Required: nothing was done, and nothing is waited for.
+  if (cat === null) return progressStep("aside", label, null, status);
+  return progressStep("now", label, date, status);
+}
+
+function recordProgress(p){
+  var out = [], item = p.isd_item, cof = p.cof_item, now = STATE.today;
+  function add(s){ if (s) out.push(s); }
+  var filed = p.has_itk && p.itk_item ? p.itk_item.filed : p.iss_filed;
+  var received = filed || (p.from_task_list ? null : p.intake_date);
+  if (received) add(progressStep("done", filed ? "Filed" : p.has_lu && !p.main_intake ? "Opened" : "Intake", received));
+  if (p.has_itk && p.itk_item) add(progressStep("now", "Intake", p.itk_item.date, p.itk_item.status || "No status set"));
+  ["plan", "zon", "hist"].forEach(function(track){
+    REVIEW_TRACKS[track].tasks.forEach(function(spec){ add(reviewStep(p, track, spec)); });
+  });
+  if (p.has_lu) landProgress(p).forEach(add);
+  if (p.has_iss && p.iss_tasks && p.iss_tasks[0])
+    add(progressStep("now", p.iss_tasks[0].label, p.iss_tasks[0].date, "", issuanceProgressFacts(p)));
+  else if (p.ready) add(progressStep("now", "Permit Issuance", null, "", [{ok: null, text: "No issuance information for this permit"}]));
+  var issued = item && item.date || cof && cof.issued;
+  if (issued) add(progressStep("done", "Issued", issued));
+  if (item) {
+    var f = issuedInspectionFacts(item, now), last = f.known && issuedLastParts(f);
+    if (last) add(progressStep("done", "Latest Inspection", f.last.date, [last.type, last.result].filter(Boolean).join(": ") + (f.last.date ? "" : ", date not reported")));
+    else if (f.known) add(progressStep("now", "Inspections", null, "None completed"));
+    if (f.known && f.next && f.next.booked) add(progressStep("next", "Next Inspection", f.next.date, f.next.date ? "Scheduled" : "Scheduled, date not reported"));
+  }
+  if (cof) add(progressStep("now", "Certificate Of Occupancy", cof.coTask.start, "", !certificateDataCurrent(STATE.reports || {}, new Date()) ?
+    [{ok: null, text: "The certificate data is not current"}] :
+    cof.openItems.map(function(text){ return {ok: false, text: text}; }).concat(cof.manualChecks.map(function(text){ return {ok: null, text: "Check by hand: " + text}; }))));
+  // The step that always follows these reviews (Accela's own workflow).
+  if (!issued && !p.ready && !p.has_iss && ((p.has_plan && !suppressesPlanTrack(p.record_id)) || (p.has_zon && !isLetterPermit(p.record_id))))
+    add(progressStep("next", "Permit Issuance", null, ""));
+  // What is done, what is open, what comes next; each in the order above.
+  return ["done", "aside", "now", "next"].reduce(function(all, state){ return all.concat(out.filter(function(s){ return s.state === state; })); }, []);
+}
+
+// A Site Plan record: its agencies in one step, its other tasks one by one.
+function landProgress(p){
+  var r = landReadinessFor(p), parent = CONFIG.LAND_USE.AGENCY_PARENT_TASK, name = collapse(parent), done = [], open = [];
+  (p.lu_tasks || []).forEach(function(t){
+    if (collapse(t.parent) === name || collapse(t.task) === name) return;
+    if (taskCompleted(t)) done.push(progressStep("done", t.task || "Task without a name", t.date, (t.status || "Complete") + (t.date ? "" : ", date not reported")));
+    else if (landUseTaskOpen(t)) open.push(progressStep("now", t.task || "Task without a name", t.date, t.status || "Not started"));
+  });
+  done.sort(function(a, b){ return (a.date || 0) - (b.date || 0); });
+  if (r.total) open.push(progressStep(!r.unfinished.length && !r.parentId && !r.check ? "done" : "now", parent, r.since, r.completed + " of " + r.total + " agency reviews complete",
+    r.check ? r.problems.map(function(text){ return {ok: null, text: text.replace(/\.$/, "")}; }) : []));
+  return done.concat(open);
+}
+
+var PROGRESS_MARKS = {done: ["\u2713", "Done"], aside: ["\u2013", "Set aside"], now: ["\u25cf", "Open now"], next: ["\u25cb", "Comes next"]};
+var PROGRESS_FACT_MARKS = {"true": ["\u2713", "Met", "is-met"], "false": ["!", "Still needed", "is-open"], "null": ["?", "Cannot be confirmed", "is-unsure"]};
+function progressMark(m, cls){ return '<span class="pg-mark' + (cls ? " " + cls : "") + '"><span aria-hidden="true">' + m[0] + '</span><span class="visually-hidden">' + m[1] + ': </span></span>'; }
+function progressHtml(p){
+  return '<ol class="pg-list">' + recordProgress(p).map(function(s){
+    return '<li class="pg-step is-' + s.state + '">' + progressMark(PROGRESS_MARKS[s.state]) + '<div><strong>' + esc(s.label) + '</strong>' +
+      (s.text ? ' <span class="pg-text">' + esc(s.text) + '</span>' : '') + (s.date ? ' <span class="pg-date">' + esc(fmtDate(s.date)) + '</span>' : '') +
+      (s.facts.length ? '<ul class="pg-facts">' + s.facts.map(function(f){
+        var m = PROGRESS_FACT_MARKS[String(f.ok)];
+        return '<li>' + progressMark(m, m[2]) + issuanceTextHtml(p, f.text) + '</li>';
+      }).join("") + '</ul>' : '') + '</div></li>';
+  }).join("") + '</ol><p class="rd-note">From the loaded reports. Accela has the full history.</p>';
+}
+
+// --- Related records (PI7) --------------------------------------------------
+// Six kinds of relationship, by evidence, never a percentage. Only the first is
+// a fact of Accela; no other completes a requirement or says "its permit".
+var RELATION_KINDS = {
+  linked:       "Linked in Accela",
+  place:        "Same parcel and address",
+  parcel:       "Same parcel only",
+  address:      "Same address only",
+  conflicting:  "Parcel and address disagree",
+  insufficient: "Location not certain"
+};
+// The place words of the 7.59 match (SITE_APPROVAL_PLACES), as one of the six.
+function relationOfPlace(place){
+  var P = SITE_APPROVAL_PLACES;
+  return place === P["parcel and address"] ? "place" : place === P["parcel, address unclear"] ? "parcel" :
+    place === P["address, no parcel to compare"] ? "address" :
+    place === P["parcel, another address"] || place === P["address, another parcel"] ? "conflicting" : "insufficient";
+}
+// The Site Plan records at a building permit's location: the same answer the
+// Site Plan side shows, read from the permit. Built once for each snapshot.
+var _sitePlansOf = {permits: null, index: null};
+function sitePlansAt(p){
+  if (_sitePlansOf.permits !== STATE.permits) {
+    var index = new Map();
+    (STATE.permits || []).forEach(function(s){
+      if (!s.site_approvals) return;
+      ["approved", "check", "older"].forEach(function(kind){
+        s.site_approvals[kind].forEach(function(a){
+          if (!index.has(a.id)) index.set(a.id, []);
+          index.get(a.id).push({site: s, key: a.key, relation: relationOfPlace(a.place)});
+        });
+      });
+    });
+    _sitePlansOf = {permits: STATE.permits, index: index};
+  }
+  if (identityConflict(p)) return [];
+  // The number alone is not the permit: every reported part of its key must agree.
+  return (_sitePlansOf.index.get(p.record_id) || []).filter(function(x){
+    return [p.accela_id1, p.accela_id2, p.accela_id3].every(function(part, i){ return !part || part === x.key[i]; });
+  });
+}
+// [{html, id, relation, status, about}] : linked building permits first, then the inferred ones.
+function relatedRecords(p){
+  var seen = {}, out = [], iss = issuanceFactTask(p);
+  (iss && issuanceBuildings(iss.evidence.buildings) || []).concat(p.has_itk && p.itk_item && p.itk_item.buildings || []).forEach(function(b){
+    if (seen[b.id]) return;
+    seen[b.id] = true;
+    out.push({id: b.id, link: relatedPermitLinkHtml(b), relation: "linked", status: b.status, about: "Building permit"});
+  });
+  sitePlansAt(p).forEach(function(x){
+    out.push({id: x.site.record_id, link: permitNumberHtml(x.site.record_id, x.site), relation: x.relation, status: x.site.lu_record_status || "", about: x.site.description || "Site Plan"});
+  });
+  return out;
+}
+function relatedRecordsHtml(p){
+  var list = relatedRecords(p), inferred = list.some(function(r){ return r.relation !== "linked"; });
+  return (inferred ? '<p class="dr-note">The same place is not always the same project. Confirm in Accela.</p>' : '') +
+    '<div class="rd-wrap"><table class="rd-table related-records"><thead><tr><th scope="col">Record</th><th scope="col">Description</th><th scope="col">Record Status</th><th scope="col">Relationship</th></tr></thead><tbody>' +
+    list.map(function(r){
+      return '<tr><th scope="row">' + r.link + '</th><td data-label="Description">' + esc(r.about) + '</td><td data-label="Record Status">' + esc(r.status || "Not reported") +
+        '</td><td data-label="Relationship">' + (r.relation === "linked" ? '<strong>' + esc(RELATION_KINDS.linked) + '</strong>' : esc(RELATION_KINDS[r.relation]) + ', not linked in Accela') + '</td></tr>';
+    }).join("") + '</tbody></table></div>';
 }
 // ============================================================================
 // FILTERING / SORTING / SEARCH HIGHLIGHT
@@ -22185,7 +22392,8 @@ function issuanceUnsure(x){ return !!x.p.iss_conflict || identityConflict(x.p); 
     when: "At Permit Issuance with a fee, hold, open task, record status or missing value that somebody must check",
     applies: function(x){ return issuanceReasonsOf(x, "verify").length > 0; },
     leads: function(x){ return x.t.sub === SUB_ISS_VERIFY && !issuanceStale(x); },
-    action: function(x){ var r = issuanceReasonsOf(x, "verify"); return r.length === 1 && r[0].action ? r[0].action : r.length > 1 ? "Check all blockers" : "Verify in Accela"; },
+    // As its own advice, the queue's own next action, which counts every blocker.
+    action: function(x){ var r = issuanceReasonsOf(x, "verify"); return x.t.sub === SUB_ISS_VERIFY ? onlineAction(x.t) : r.length === 1 && r[0].action ? r[0].action : r.length > 1 ? "Check all blockers" : "Verify in Accela"; },
     why: function(x){ return reasonsText(issuanceReasonsOf(x, "verify")); },
     facts: ["issuanceTask", "balance", "feesNew", "holds", "otherOpen", "professionals", "buildingLinks", "recordStatus"]},
   {id: "PI-ISS-BUILDING", exception: "", name: "Waiting on a building permit", kind: "permit", priority: 3,

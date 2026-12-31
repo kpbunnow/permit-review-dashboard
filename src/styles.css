@@ -1196,6 +1196,18 @@
   .dr-work, .dr-below { grid-column:1; min-width:0; }
   .dr-reviews { container-type:inline-size; container-name:detail-reviews; min-width:0; }
   .dr-side { position:sticky; top:0; grid-column:2; grid-row:1 / span 2; }
+  /* Record Progress (76-progress.js): the marks are words for a screen reader. */
+  .pg-list, .pg-facts { list-style:none; margin:0; padding:0; }
+  .pg-list { margin:0 0 6px; font-size:13px; }
+  .pg-step { display:flex; gap:8px; padding:3px 0; }
+  .pg-mark { flex:none; display:inline-block; width:14px; text-align:center; font-weight:700; color:var(--muted); }
+  .pg-step.is-now > .pg-mark { color:var(--accent); }
+  .pg-step.is-next strong { font-weight:400; }
+  .pg-date { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .pg-facts { margin:2px 0 0; }
+  .pg-facts li { padding:1px 0; }
+  .pg-mark.is-open { color:var(--warn-chip-ink); }
+  .pg-facts .pg-mark { margin-right:6px; }
   .dr-warnings p { margin:14px 0 0; padding:8px 12px; border-left:3px solid var(--warn-bd); background:var(--warn-bg); color:var(--warn-ink); font-size:13px; }
   .dr-sec-of { font-weight:400; font-size:13px; color:var(--muted); margin-left:4px; }
   .dr-work > .rd-note { margin-top:14px; }

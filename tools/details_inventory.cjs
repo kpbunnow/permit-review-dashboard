@@ -288,20 +288,20 @@ module.exports = async function (scenario, origin) {
     assert.deepEqual(Object.keys(wanted), CASES.map(c => c[0]));
     // The comparison itself notices each kind of loss.
     await open(p, CASES[0]);
-    // The City's own work waits on nobody else: no such item (staff, 5.47),
-    // and the other three share the line without a gap, at any width.
+    // The City's own work waits on nobody else: no "Waiting On" (staff, 5.47).
+    // Its next step is the Action Center's (7.90); no gap, at any width.
     for (const width of [1536, 960, 768, 390]) {
       await p.setViewportSize({width, height: 864});
       const line = await p.locator("#drawer .dr-decision").evaluate(e => ({names: [...e.querySelectorAll("dt")].map(x => x.textContent),
         first: e.getBoundingClientRect(), cells: [...e.children].map(x => x.getBoundingClientRect().toJSON())}));
-      assert.deepEqual(line.names, ["Building Code Review", "Assigned To", "Age"]);
+      assert.deepEqual(line.names, ["Building Code Review", "Next Step", "Assigned To", "Age"]);
       if (width > 400) {
         assert.equal(new Set(line.cells.map(c => c.top)).size, 1, "one line at " + width);
-        line.cells.forEach((c, i) => assert.ok(Math.abs((i < 2 ? line.cells[i + 1].left - 28 : line.first.right) - c.right) < 2, "a gap at " + width + ": " + JSON.stringify(line)));
+        line.cells.forEach((c, i) => assert.ok(Math.abs((i < line.cells.length - 1 ? line.cells[i + 1].left - 28 : line.first.right) - c.right) < 2, "a gap at " + width + ": " + JSON.stringify(line)));
       }
     }
     await p.setViewportSize({width: 1536, height: 864});
-    for (const [sel, place] of [[".pick", "controls"], [".dr-comment", "work"], [".dd-cell:nth-child(3)", "first line"], [".dr-work tbody tr", "work"], ["#drawerActions a", "controls"]]) {
+    for (const [sel, place] of [[".pick", "controls"], [".dr-comment", "work"], [".dd-cell:nth-child(4)", "first line"], [".dr-work tbody tr", "work"], ["#drawerActions a", "controls"]]) {
       const gone = await p.evaluate(sel => { const e = document.querySelector("#drawer " + sel), at = document.createComment(""); e.replaceWith(at); window.__back = () => at.replaceWith(e); }, sel);
       const missed = lost(wanted[CASES[0][0]], await p.evaluate(readWindow));
       assert.ok(missed.some(x => x.startsWith(place)), sel + " removed unnoticed");

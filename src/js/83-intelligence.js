@@ -189,7 +189,8 @@ function issuanceUnsure(x){ return !!x.p.iss_conflict || identityConflict(x.p); 
     when: "At Permit Issuance with a fee, hold, open task, record status or missing value that somebody must check",
     applies: function(x){ return issuanceReasonsOf(x, "verify").length > 0; },
     leads: function(x){ return x.t.sub === SUB_ISS_VERIFY && !issuanceStale(x); },
-    action: function(x){ var r = issuanceReasonsOf(x, "verify"); return r.length === 1 && r[0].action ? r[0].action : r.length > 1 ? "Check all blockers" : "Verify in Accela"; },
+    // As its own advice, the queue's own next action, which counts every blocker.
+    action: function(x){ var r = issuanceReasonsOf(x, "verify"); return x.t.sub === SUB_ISS_VERIFY ? onlineAction(x.t) : r.length === 1 && r[0].action ? r[0].action : r.length > 1 ? "Check all blockers" : "Verify in Accela"; },
     why: function(x){ return reasonsText(issuanceReasonsOf(x, "verify")); },
     facts: ["issuanceTask", "balance", "feesNew", "holds", "otherOpen", "professionals", "buildingLinks", "recordStatus"]},
   {id: "PI-ISS-BUILDING", exception: "", name: "Waiting on a building permit", kind: "permit", priority: 3,

@@ -40,10 +40,8 @@ The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). Firs
 
 | ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
 |---|---|---|---|---|
-| TRIAL-164-P | P / V | PI3, PI4: rules for Building Code, Zoning, Sign/Letter, Historic, Issued Permits, certificates and today's Site Plan rules. Benefit: one place for all work | 7.89 | the hand-written cases of each list give their recommendation |
-| TRIAL-165-G | G / V | PI5, PI7: recommendation, evidence and related permits in Full Details. Benefit: staff see why, not only what | TRIAL-164-P | no fact lost ([inventory](../../tests/fixtures/details_inventory.json)); screenshots |
-| TRIAL-166-P | P / V | PI6, PI10: what changed since the last visit, and a daily briefing. Benefit: staff start with what is new | TRIAL-164-P | a failed refresh never makes a change; no personal data stored |
-| TRIAL-167-S | S / V | PI8, PI9: final adversarial review, speed against 7.88, workstation checklist. Benefit: trust before staff use | the three above | the measured numbers and the checklist |
+| TRIAL-166-P | P / V | PI6, PI10: what changed since the last visit, and a daily briefing. Benefit: staff start with what is new | 7.90 | a failed refresh never makes a change; no personal data stored |
+| TRIAL-167-S | S / V | PI8, PI9: final adversarial review, speed against 7.88, workstation checklist. Benefit: trust before staff use | TRIAL-166-P | the measured numbers and the checklist |
 
 ## Then
 

@@ -517,6 +517,13 @@ function recordViewAttrs(p){
 // loaded lazily for that record only, when details open (92-scoped-sources.js). A section is
 // added with its view, never as a placeholder (FOUNDATION_PLAN F6).
 var DETAIL_SECTIONS = [
+  // PI5 and PI7 (7.90, 76-progress.js).
+  { id: "related", title: "Related Records",
+    applies: function(p){ return !!p && relatedRecords(p).length > 0; },
+    html: function(p){ return relatedRecordsHtml(p); } },
+  { id: "progress", title: "Record Progress",
+    applies: function(p){ return !!p && recordProgress(p).length > 0; },
+    html: function(p){ return progressHtml(p); } },
   // No-review issuance (5.95): Full details says why the permit has no review
   // and where that came from, so nobody takes a blank review as a skipped one.
   { id: "noreview", title: "Reviews",
