@@ -62,6 +62,7 @@ Made from the registry; a test fails when a rule is missing here.
 | `PI-INT-CONTINUE` | Building permit issued: continue the intake | Staff Action, Normal | A trade permit still at Intake whose linked building permit is now issued | intake, main | EX08 |
 | `PI-INT-LIMIT` | Intake near or past its limit | Near Or Past Its Limit, High | At Intake for as long as, or longer than, the existing Due Soon or Overdue limit | intake, main | EX04 |
 | `PI-INT-INFO` | Waiting for the applicant's information | Applicant Action, Low | At Intake with more information asked of the applicant | intake, main |  |
+| `PI-INT-FOLLOWUP` | The applicant's information is overdue | Staff Action, High | At Intake with more information asked of the applicant, past the existing Overdue limit | intake, main | EX04 |
 | `PI-INT-BUILDING` | Intake waits for a building permit | Waiting For Another Permit, Low | A trade permit at Intake linked in Accela to a building permit that is not issued | intake, main |  |
 | `PI-INT-OPEN` | Intake task still open | Verification Required, Low | The Intake task is open and the record is no longer an online submittal | intake, main | EX10 |
 | `PI-INT-PAYMENT` | Balance due at Intake | Waiting For Payment, Low | At Intake with a balance above $0 | intake, main |  |
@@ -73,6 +74,7 @@ Made from the registry; a test fails when a rule is missing here.
 | `PI-BLD-UNASSIGNED` | Building Code Review without a reviewer | Staff Action, Normal | An open Building Code Review that waits for the City and is reported as assigned to nobody | main | EX03 |
 | `PI-BLD-LIMIT` | Building Code Review near or past its limit | Near Or Past Its Limit, High | A Building Code Review as old as, or older than, its existing Due Soon or Overdue limit | main | EX04 |
 | `PI-BLD-APPLICANT` | Building Code Review waits for the applicant | Applicant Action, Low | A Building Code Review with revisions or information asked of the applicant | main |  |
+| `PI-BLD-FOLLOWUP` | Building Code Review: the applicant is overdue | Staff Action, High | A Building Code Review with revisions or information asked of the applicant, past the existing Overdue limit | main | EX04 |
 | `PI-BLD-OTHER` | Building Code Review done, another review open | Waiting For Another Review, Low | The Building Code Review is approved and another reported review is not | main |  |
 | `PI-BLD-NEXT` | Reviews done, not at Permit Issuance | Verification Required, Normal | Every reported Building Code and Zoning review is approved, and no loaded report has the permit at Permit Issuance | main, tasks, issuance | EX01 |
 | `PI-BLD-WAIT` | Reviews done, next step not known | Source Unavailable, Low | Every reported Building Code and Zoning review is approved, and the issuance data is missing or not current | main, issuance |  |
@@ -84,6 +86,7 @@ Made from the registry; a test fails when a rule is missing here.
 | `PI-ZON-UNASSIGNED` | Zoning Review without a reviewer | Staff Action, Normal | An open Zoning Review that waits for the City and is reported as assigned to nobody | main | EX03 |
 | `PI-ZON-LIMIT` | Zoning Review near or past its limit | Near Or Past Its Limit, High | A Zoning Review as old as, or older than, its existing Due Soon or Overdue limit | main | EX04 |
 | `PI-ZON-APPLICANT` | Zoning Review waits for the applicant | Applicant Action, Low | A Zoning Review with revisions or information asked of the applicant | main |  |
+| `PI-ZON-FOLLOWUP` | Zoning Review: the applicant is overdue | Staff Action, High | A Zoning Review with revisions or information asked of the applicant, past the existing Overdue limit | main | EX04 |
 | `PI-ZON-OTHER` | Zoning Review done, another review open | Waiting For Another Review, Low | The Zoning Review is approved and another reported review is not | main |  |
 | `PI-ZON-NEXT` | Reviews done, not at Permit Issuance | Verification Required, Normal | Every reported Building Code and Zoning review is approved, and no loaded report has the permit at Permit Issuance | main, tasks, issuance | EX01 |
 | `PI-ZON-WAIT` | Reviews done, next step not known | Source Unavailable, Low | Every reported Building Code and Zoning review is approved, and the issuance data is missing or not current | main, issuance |  |
@@ -95,6 +98,7 @@ Made from the registry; a test fails when a rule is missing here.
 | `PI-HIS-UNASSIGNED` | Historic review without a reviewer | Staff Action, Normal | An open Historic review that waits for the City and is reported as assigned to nobody | historic | EX03 |
 | `PI-HIS-LIMIT` | Historic review near or past its limit | Near Or Past Its Limit, High | A Historic review as old as, or older than, its existing Due Soon or Overdue limit | historic | EX04 |
 | `PI-HIS-APPLICANT` | Historic review waits for the applicant | Applicant Action, Low | A Historic review with revisions or information asked of the applicant | historic |  |
+| `PI-HIS-FOLLOWUP` | Historic review: the applicant is overdue | Staff Action, High | A Historic review with revisions or information asked of the applicant, past the existing Overdue limit | historic | EX04 |
 | `PI-HIS-STATUS` | Historic review with an unknown status | Verification Required, Low | A Historic review with a status the dashboard does not know | historic | EX10 |
 | `PI-SPR-IDENTITY` | Site Plan: conflicting record identity | Verification Required, Normal | The reports disagree on the Accela key of a record in Site Plan | landuse | EX10 |
 | `PI-SPR-OLD` | Site Plan: data is not current | Source Unavailable, Low | Something can be said of a record in Site Plan only from a report that is missing, old, downloaded or could not be refreshed | landuse |  |
@@ -165,6 +169,15 @@ does it by itself. Staff are told once that it started again.
 A list whose reports are all current is still not compared when it emptied (10 records or more), halved
 (20 or more), doubled (to 40 or more), or has mostly other records within 14 days (20 or more). These
 are questions to the person, never events: Count These Lists From Now answers them.
+
+### One last check for everyone
+
+Wanted if possible (D-135, December 31, 2026); the copy on each computer is accepted until then. Not started.
+
+- Staff can only read the shared folder of the updates, and it must stay so. This needs a second folder that the staff can write to, made by City IT.
+- Each person has a file there, with exactly what is kept on a computer now: record numbers, status words, short codes. No names, addresses, contacts, comments or amounts.
+- The page never reads a path: the local server reads and writes the one folder named in the settings. A folder that cannot be reached means the copy on the computer, and the page says so.
+- To decide: whether a mark is personal (the last check follows the person to any computer; recommended) or common (one person's mark clears it for all, and can hide a change from the person it matters to).
 
 ## Rounds and acceptance
 

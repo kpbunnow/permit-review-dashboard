@@ -83,11 +83,19 @@ function visitMoney(p, view){
   var n = issuanceNumber(view.track === "itk" ? p.itk_item && p.itk_item.balance : currentIssuanceBalance(p));
   return n === null ? "" : n > 0 && !underOneCent(n) ? "d" : "z";
 }
+// The rule kept of a finding. One that only says how late it is (comparedAs) is
+// kept as the rule it follows: the calendar is no change.
+function visitRuleId(f){ return (f.rule && f.rule.comparedAs || f.ruleId).slice(3); }
 var VISIT_DOUBT = "?";           // in the list, and nothing can be said of it
 function visitState(p, view, findings){
   var rules = [], words = [], staff = [], tasks = {};
-  findings.filter(visitRule).forEach(function(f){
-    var id = f.ruleId.slice(3);
+  // In the order the followed rules give, too: the first decides whether the
+  // record waits, so an overdue request must not come before other work here.
+  findings.filter(visitRule).map(function(f){
+    var base = f.rule && f.rule.comparedAs && visitRuleOf(visitRuleId(f));
+    return base ? Object.assign({}, f, {ruleId: base.id, rule: base, category: base.kind, priority: base.priority}) : f;
+  }).sort(compareFindings).forEach(function(f){
+    var id = visitRuleId(f);
     if (rules.indexOf(id) < 0) rules.push(id);
     // "-": the report of assignments has it, and names nobody.
     // "?": who has it was not reported, so a name later is no assignment.
@@ -144,7 +152,7 @@ function visitDiff(before, after, findings, view){
       var rule = visitRuleOf(r);
       return rule && a.rules.indexOf(r) < 0 && (actionGroupOf(rule.kind) === "waiting" || rule.kind === "verify");
     });
-    var why = findings.filter(function(f){ return held.indexOf(f.ruleId.slice(3)) >= 0; }).map(function(f){ return f.explanation; });
+    var why = findings.filter(function(f){ return held.indexOf(visitRuleId(f)) >= 0; }).map(function(f){ return f.explanation; });
     if (why.length) say("held", "Now held: " + why.join("; "));
   }
   if (!out.length && a.words !== b.words && b.words) say("status", searchAllViewName(view) + " status changed to " + visitWords(b.words) + (a.words ? ", from " + visitWords(a.words) : ""));
@@ -160,7 +168,7 @@ function staffFromTasks(view){ var def = REVIEW_TRACKS[view.track]; return !def.
 function visitSources(view){
   var out = [view.report || "main"];
   intelRulesFor(view.track).forEach(function(r){ r.sources.forEach(function(s){ if (out.indexOf(s) < 0) out.push(s); }); });
-  if (view.issuanceSubs && out.indexOf("issuance") < 0) out.push("issuance");
+  if ((view.issuanceSubs || view.issuanceHere) && out.indexOf("issuance") < 0) out.push("issuance");
   // Who a review is assigned to comes from the task list.
   if (staffFromTasks(view) && out.indexOf("tasks") < 0) out.push("tasks");
   return out;
@@ -189,7 +197,7 @@ function visitNow(records, ctx){
   return out;
 }
 function visitRulesOf(view, sources){
-  var rules = intelRulesFor(view.track).concat(view.issuanceSubs ? intelRulesFor("iss") : []);
+  var rules = intelRulesFor(view.track).concat(view.issuanceSubs || view.issuanceHere ? intelRulesFor("iss") : []);
   return VISIT_RULES + "." + shortCode(rules.map(function(r){ return r.id + ":" + (r.version || 1); }).join() + "|" + sources.map(function(id){
     var c = REPORT_SOURCES[id].contract || {}, b = c.bounds || {};
     return [id, c.schema || "", c.scope || "", b.window || "", b.limit || ""].join(":"); }).join());
@@ -426,7 +434,7 @@ function actionChangeRows(changes, x, records){
     var mine = all.filter(function(f){ return actionFindingPasses(f, x, departments); });
     var parts = c.parts.filter(function(part){
       return mine.some(function(f){ return f.destination === part.view.id; }) ||
-        (!x.view || part.view.id === x.view) && (who ? hasStaff(part.staffBefore, staffCode(who)) : x.scope === "all" && !x.staff);
+        (!x.view || part.view.id === x.view) && (who ? isTeamName(who) && REVIEW_TRACKS[part.view.track].team === who || hasStaff(part.staffBefore, staffCode(who)) : x.scope === "all" && !x.staff);
     }).map(function(part){
       return !who ? part : Object.assign({}, part, {changes: part.changes.map(function(o){
         return o.kind === "assigned" && !hasStaff(o.staff, staffCode(who)) ? Object.assign({}, o, {kind: "left"}) : o; })});

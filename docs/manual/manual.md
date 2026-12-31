@@ -142,8 +142,8 @@ load, so it is added when you select **Load Issued Permits**.
   when Accela names a department for your work. When the assignment is not
   known, **Staff** says **Not Reported**, with the last person who acted in its
   hover text. **Check In Accela** means that the reports disagree. **Not
-  Available** means that the list does not name anyone, as in Certificate Of
-  Occupancy. Confirm the responsible person in Accela. To see these records,
+  Available** means that the list does not name anyone, as in Issued Permits. Certificates Of
+  Occupancy belong to **Clerical Staff**; choose that name to see them. Confirm the responsible person in Accela. To see these records,
   choose **Assignment Not Reported** under **Staff**.
 - The cards count records: **Needs Attention**, **Ready** and **Waiting**. Select a
   card for its records and, beside it, for the kinds of action in it. A card
@@ -151,7 +151,8 @@ load, so it is added when you select **Load Issued Permits**.
 - Each row gives the **next action** in bold and the reason under it. "Also" names
   the other things that are open on the same record.
 - **Priority** is High when the record can move or is past a limit the dashboard
-  already uses. Normal is work staff can do now. Low waits for somebody else.
+  already uses. An applicant past that limit is High too: **Follow up with the
+  applicant**. Normal is work staff can do now. Low waits for somebody else.
   The card says what a record needs; the priority says how soon to look at it.
 - **Days** counts from the date its own list uses, such as intake, the last status
   or the issue date. Hover the number, or open **Full Details**, to see which.

@@ -383,8 +383,12 @@ function taskStaff(t){
 //   unknown     no source reports the assignment; `name` is empty and
 //               `actor` the last person who acted
 //   conflict    the reports disagree on which record this is
-//   none        its list has no assignee (Issued Permits, certificates)
+//   team        its list is one group's shared work (`team` of the track)
+//   none        its list has no assignee (Issued Permits)
+function isTeamName(name){ return Object.keys(REVIEW_TRACKS).some(function(k){ return !!name && REVIEW_TRACKS[k].team === name; }); }
 function taskOwner(t){
+  var team = (REVIEW_TRACKS[t.track] || {}).team;
+  if (team) return {state: "team", name: team, actor: t.actionBy || ""};
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return {state: "none", name: "", actor: t.actionBy || ""};
   if (t.assignment === "conflict") return {state: "conflict", name: "", actor: t.rev || t.actionBy || ""};
   if (t.assignment === "unknown") return {state: "unknown", name: "", actor: t.rev || t.actionBy || ""};

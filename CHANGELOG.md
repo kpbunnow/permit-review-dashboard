@@ -1,5 +1,13 @@
 # Changelog
 
+## 7.93
+
+- **Zoning-only permits at issuance.** A permit at Permit Issuance that is listed in Zoning and not in Building Code is now checked in the Action Center as Online Permits checks it: Ready To Issue, Balance Due, Needs Professional, Waiting On Building Permit or what to verify. Zoning still has no At Permit Issuance card.
+- **Overdue applicants.** When revisions or information asked of an applicant are past the Overdue limit, the Action Center puts the permit under Needs Attention with Follow up with the applicant. Full Details says the same. Before the limit it still waits for the applicant. The limits did not change.
+- **Certificates belong to the clerical staff.** The Action Center shows Clerical Staff for every certificate, in place of Not Available. Choose Clerical Staff as the name under Assigned To Me to see them together.
+- **Online Permits.** An empty My Review Queue also counts permits whose record is in doubt.
+- The comparison under Changed starts again once for the review lists and the intake lists of Online Permits, because their checks changed.
+
 ## 7.92
 
 - **Action Center: who has the work.** Your own work, Unassigned and My Review Queue now follow the assignment in Accela only. Before, the last person who acted could be shown as the reviewer when no assignment was reported. If the data does not say who has a review, it reads Not Reported and is listed under Staff, Assignment Not Reported. The reviewer table in Metrics counts it as Unassigned / not reported. When My Review Queue or Unassigned is chosen, the filter above the list says for how many permits the assignment is not reported, and an empty list says why.

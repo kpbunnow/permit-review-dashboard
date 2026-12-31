@@ -196,6 +196,7 @@ var REVIEW_TRACKS = {
   cof: { kind: "record", name: "Certificate Of Occupancy", otherName: "", others: [], present: "has_cof", pickup: false,
          namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate Of Occupancy", emptyStatus: "Not reported",
          taskList: function(p){ return p.cof_item ? [p.cof_item] : []; },
+         team: "Clerical Staff",   // 7.93 (D-132): theirs together, and no one person's
          showsActor: true,   // 7.78: the Staff column names who set the task's status
          categorize: function(t){ return certificateCategory(t); },
          taskOpen: function(){ return true; },
@@ -449,6 +450,10 @@ var REVIEW_TYPES = [
     requires: ["haszon"], excludes: ["sign"],
     // 6.45 (staff request): no At Permit Issuance card here.
     hideCategories: [CAT_READY],
+    // 7.93 (D-131): a permit at issuance that Building Code does not list has
+    // no other list to say whether it can be issued. It is judged here, as in
+    // Online Permits.
+    issuanceHere: function(p){ return !reviewTypeFlagsMatch(permitMembershipRow(p), reviewTypeDef("plan")); },
     approvedLabel: "Approved – Building Review Due" },
   { id: "sign", categoryNames: AT_ISSUANCE_NAMES, label: "Sign/Letter", track: "zon", report: "main", section: "bcr",
     // Sign permits are zoning reviews, so the view reads the zoning track.
@@ -689,7 +694,7 @@ var VIEW_FIELDS = {
   hideOverdue: ["filters", "boolean"],
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
-  hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"], todo: ["identity", "object"],
+  hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"], issuanceHere: ["categories", "function"], todo: ["identity", "object"],
   statusSubs: ["categories", "boolean"],
   sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],

@@ -97,7 +97,7 @@ function intakeProblem(D, s) {
     const r = found.get(c.record), e = c.expect;
     if (!e.listed || !e.views.length) { if (r) return c.id + ': listed'; continue; }
     if (!r) return c.id + ': missing';
-    const want = INTAKE_LEAD[e.queue] || INTAKE_CARD[e.card || 'New Submissions'], lead = r.findings.filter(f => f.leads).map(f => f.ruleId);
+    const want = e.queue === 'needinfo' && e.level === 'alert' ? 'PI-INT-FOLLOWUP' : INTAKE_LEAD[e.queue] || INTAKE_CARD[e.card || 'New Submissions'], lead = r.findings.filter(f => f.leads).map(f => f.ruleId);
     if (lead.indexOf(want) < 0) return c.id + ': ' + lead + ', expected ' + want;
     const limit = r.findings.filter(f => f.ruleId === 'PI-INT-LIMIT')[0], urgent = e.level === 'warn' || e.level === 'alert';
     if (!!limit !== urgent) return c.id + ': limit finding ' + !!limit + ' at level ' + e.level;
@@ -115,7 +115,7 @@ test('PI2: every rule is complete, and its id is permanent', () => {
   // Never remove or rename one: findings, notes and the catalog name them.
   const ids = D.INTEL_RULES.map(r => r.id);
   for (const id of ['PI-ISS-READY', 'PI-ISS-SOURCE', 'PI-ISS-CONFLICT', 'PI-ISS-VERIFY', 'PI-ISS-BUILDING', 'PI-ISS-PROFESSIONAL', 'PI-ISS-PAYMENT',
-    'PI-INT-REVIEW', 'PI-INT-CONTINUE', 'PI-INT-LIMIT', 'PI-INT-INFO', 'PI-INT-BUILDING', 'PI-INT-OPEN', 'PI-INT-PAYMENT', 'PI-INT-IDENTITY'])
+    'PI-INT-REVIEW', 'PI-INT-CONTINUE', 'PI-INT-LIMIT', 'PI-INT-INFO', 'PI-INT-FOLLOWUP', 'PI-INT-BUILDING', 'PI-INT-OPEN', 'PI-INT-PAYMENT', 'PI-INT-IDENTITY'])
     assert.ok(ids.includes(id), id);
   const ok = D.INTEL_RULES[0];
   assert.throws(() => D.registerIntelRule(Object.assign({}, ok)), /already used/);

@@ -69,7 +69,8 @@ const TASK = {plan: 'Plan Review', zon: 'Zoning Review', land: 'Landmark Review'
 function reviewRule(e, which, waits) {
   const [cat, sub] = e[which], code = 'PI-' + CODE[which] + '-', person = (e[which + '_rev'] || [])[0];
   if (cat === 'Permit Ready To Issue') return code + 'ISSUANCE';
-  if (cat === 'Revisions Needed') return code + 'APPLICANT';
+  // Overdue at the applicant is staff work (D-134).
+  if (cat === 'Revisions Needed') return code + (((e.ages || {})[which] || [])[1] === 'red' ? 'FOLLOWUP' : 'APPLICANT');
   if (cat === 'Other') return code + 'STATUS';
   if (cat.startsWith('Approved')) return CODE[which] === 'HIS' ? '' : waits && waits.length ? code + 'OTHER' : waits ? code + 'NEXT' : null;
   assert.ok(/^(In Line|Needs Review)/.test(cat), cat + sub);
@@ -280,7 +281,7 @@ test('R2: while the reports disagree on the record, every list says only that', 
     for (const r of got) for (const f of r.findings) {
       assert.match(f.ruleId, /-(IDENTITY|CONFLICT)$/, name + ' ' + r.p.record_id);
       assert.equal(f.action, 'Check record identity');
-      if (f.owner !== 'none') assert.deepEqual([f.owner, f.staff], ['conflict', '']);
+      if (f.owner !== 'none' && f.owner !== 'team') assert.deepEqual([f.owner, f.staff], ['conflict', '']);
       assert.equal(s.D.accelaLinkFor(r.p).url || '', '', 'no link is built from a doubted key');
     }
   }
@@ -365,6 +366,54 @@ test('R10: a zoning-only permit at issuance is in Zoning, and is not called read
   assert.ok(got && got.length);
   assert.deepEqual([...new Set(got.map(f => f.destination))], ['zon']);
   assert.ok(!got.some(f => f.category === 'ready'));
+});
+test('D-131: a zoning-only permit at issuance is judged as Online Permits judges it', () => {
+  const of = (id, plan, more) => '<Details RECORD_ID="' + id + '" ACTIVE_WORKFLOW="Permit Issuance" ZoningReview_STATUS="Approved" ' + (plan ? 'PlanReview_STATUS="' + plan + '" ' : '') + (more || '') + '/>';
+  const answer = fixture('issuance_cases_answer.xml'), rows = [...answer.matchAll(/<Details [^>]*>/g)].map(m => m[0]);
+  const pick = id => rows.find(r => r.includes('RecordID="' + id + '"'));
+  const seen = {}, wanted = {'Ready To Issue': 'PI-ISS-READY', 'Balance Due': 'PI-ISS-PAYMENT', 'Needs Professional': 'PI-ISS-PROFESSIONAL', 'Waiting On Building Permit': 'PI-ISS-BUILDING', 'Needs Verification': 'PI-ISS-VERIFY'};
+  for (const c of JSON.parse(fixture('issuance_cases.json')).cases) {
+    if (!wanted[c.expect.decision] || seen[c.expect.decision] || !pick(c.record) || !/^BLD/.test(c.record) || c.expect.rows !== 1 || rows.filter(r => r.includes('RecordID="' + c.record + '"')).length > 1) continue;
+    const s = page(SPRING, REVIEWS, (D, m) => { D.mergeMainSnapshot(m, D.parseReportXml('<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><T><Details_Collection>' + of(c.record) + '</Details_Collection></T></Report>'));
+      D.mergeIssuanceRows(m, D.parseIssuanceXml(answer.slice(0, answer.indexOf('<Details ')) + pick(c.record) + answer.slice(answer.lastIndexOf('/>') + 2))); });
+    const got = (s.found.get(c.record) || []).filter(f => f.destination === 'zon');
+    if (!s.permits.get(c.record) || !s.permits.get(c.record).ready) continue;
+    seen[c.expect.decision] = got.filter(f => f.leads).map(f => f.ruleId);
+    assert.ok(seen[c.expect.decision].includes(wanted[c.expect.decision]), c.id + ' ' + c.expect.decision + ': ' + ids(got));
+    assert.equal(unsound(s), null);
+  }
+  assert.ok(seen['Ready To Issue'] && Object.keys(seen).length >= 3, JSON.stringify(seen));
+});
+test('D-132: a certificate is the work of the clerical staff', () => {
+  const D = load(), o = D.taskOwner({track: 'cof', rev: '', actionBy: 'Sam Test'});
+  assert.deepEqual(plain(o), {state: 'team', name: 'Clerical Staff', actor: 'Sam Test'});
+  const f = {owner: o.state, staff: o.name};
+  assert.equal(D.findingIsOf(f, 'Clerical Staff'), true); assert.equal(D.findingIsOf(f, 'Sam Test'), false);
+  assert.equal(D.actionStaffText(f), 'Clerical Staff');
+  assert.equal(D.taskOwner({track: 'isd'}).state, 'none');
+  assert.ok(D.isTeamName('Clerical Staff') && !D.isTeamName('Sam Test') && !D.isTeamName(''));
+  // One that left the list still shows for the group.
+  const view = D.reviewTypeDef('co'), part = {view, staffBefore: [], changes: [{kind: 'gone', text: 'x'}]};
+  const listed = x => D.actionChangeRows({rows: [{id: 'BLDNRC-2099-00001', parts: [part], changes: part.changes, view}]}, Object.assign({}, REV, x), []).rows.length;
+  assert.deepEqual([listed({scope: 'mine', me: 'Clerical Staff'}), listed({staff: 'Clerical Staff'}), listed({staff: 'Sam Test'})], [1, 1, 0]);
+});
+test('D-134: an overdue applicant is staff work, and the calendar alone is no change', () => {
+  const s = reviews(), all = Array.from(s.found.values()).flat(), late = all.filter(f => /-FOLLOWUP$/.test(f.ruleId));
+  assert.ok(late.length > 0);
+  for (const f of late) {
+    assert.deepEqual([f.group, f.priority, f.action], ['attention', 1, 'Follow up with the applicant']);
+    assert.ok(s.found.get(f.recordId).some(o => /-LIMIT$/.test(o.ruleId) && o.priority === 1));
+    assert.ok(!s.found.get(f.recordId).some(o => o.ruleId === f.rule.comparedAs && o.task.id === f.task.id));
+  }
+  assert.ok(all.some(f => /-APPLICANT$/.test(f.ruleId) && f.group === 'waiting'), 'in time, it still waits');
+  const f = late[0], view = s.D.reviewTypeDef(f.destination), before = Object.assign({}, f, {rule: s.D.INTEL_RULES.find(r => r.id === f.rule.comparedAs), ruleId: f.rule.comparedAs, priority: 3, category: 'applicant'});
+  assert.equal(s.D.visitState(f.p, view, [f]), s.D.visitState(f.p, view, [before]));
+  // Beside a review the City can do now, the late request does not make it a record that waits.
+  const work = Object.assign({}, f, {ruleId: 'PI-HIS-REVIEW', rule: s.D.INTEL_RULES.find(r => r.id === 'PI-HIS-REVIEW'), priority: 2, days: 1, task: Object.assign({}, f.task, {id: 'other', cat: 'Needs Review', sub: ''})});
+  const both = s.D.visitState(f.p, view, [f, work]), renewed = s.D.visitState(f.p, view, [work, before]);
+  assert.equal(both.split('~')[0].split(',')[0], 'HIS-REVIEW');
+  assert.equal(both, renewed);
+  assert.deepEqual(plain(s.D.visitDiff(both, s.D.visitState(f.p, view, [work]), [work], view).filter(c => c.kind === 'again')), []);
 });
 test('R10: each of these mistakes shows', () => {
   const owned = s => Array.from(s.found.values()).flat().filter(f => f.owner === 'assigned');

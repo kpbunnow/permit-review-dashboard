@@ -332,6 +332,10 @@ function drawerBalances(p, t){
 
 // {label, html}: the next step in the words the page already uses and what holds
 // it up; else the applicant or the other review this one waits on; else null.
+function followUpNow(p, t){
+  var f = drawerFinding(p, {track: ""}, t);
+  return !!f && f.action === FOLLOW_UP_ACTION;
+}
 var DRAWER_WAITING = { applicant: "The applicant", pickup: "The applicant" };
 function decisionNext(p, t){
   var verdict = issuanceVerdict(p), label = "Next Step", next, more = "";
@@ -352,7 +356,10 @@ function decisionNext(p, t){
     next = DRAWER_WAITING[owner] || (wait.length ? "Other review" : "");
     more = drawerSub(wait.join("; "));
     // The City's own work is not said to wait on the City (staff, 5.47).
-    if (next) label = "Waiting On"; else if (!verdict) return null;
+    // An overdue applicant is staff work: the same words as the Action Center.
+    // Like it, only while the review's report is current.
+    if (owner === "applicant" && applicantLate(t) && followUpNow(p, t)) next = FOLLOW_UP_ACTION;
+    else if (next) label = "Waiting On"; else if (!verdict) return null;
   }
   return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '') + more + (verdict ? drawerIssuanceSub(p, verdict.text) : '')};
 }

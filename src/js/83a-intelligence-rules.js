@@ -78,8 +78,14 @@ function atIssuance(x){ return x.t.cat === CAT_READY; }
     why: function(x){ return x.t.label + ": " + intelLimitText(x.t); }});
   rule("APPLICANT", {name: area.what + " waits for the applicant", kind: "applicant", priority: 3,
     when: "A " + area.what + " with revisions or information asked of the applicant",
-    applies: function(x){ return !x.none && reviewOwner(x) === "applicant"; },
+    applies: function(x){ return !x.none && reviewOwner(x) === "applicant" && !(area.limits && applicantLate(x.t)); },
     action: function(){ return "Wait for the applicant"; },
+    why: reviewStatus});
+  // 7.93 (D-134): past the Overdue limit it is staff work again.
+  if (area.limits) rule("FOLLOWUP", {name: area.what + ": the applicant is overdue", exception: "EX04", kind: "staff", priority: 1, comparedAs: "PI-" + area.code + "-APPLICANT",
+    when: "A " + area.what + " with revisions or information asked of the applicant, past the existing Overdue limit",
+    applies: function(x){ return !x.none && applicantLate(x.t); },
+    action: function(){ return FOLLOW_UP_ACTION; },
     why: reviewStatus});
   if (area.pair) {
     rule("OTHER", {name: area.what + " done, another review open", kind: "review", priority: 3,

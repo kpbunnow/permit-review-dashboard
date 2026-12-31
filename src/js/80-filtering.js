@@ -609,11 +609,12 @@ function certificateReadyUnavailable(f){
 // reported (Assignments failed or does not have it) or is in doubt. My Review Queue and
 // Unassigned leave them out, so an empty one must not read as "no work".
 function assignmentsMissing(f){
-  if (f.preset !== "mine" && f.preset !== "unassigned") return 0;
+  if (["mine", "unassigned", "online-unassigned"].indexOf(f.preset) < 0) return 0;
   return STATE.permits.filter(function(p){
     return inReviewType(permitMembershipRow(p), f.rt) && tasksFor(p, f.track).some(function(t){
       var state = taskOwner(t).state;
-      return (state === "unknown" || state === "conflict") && stageOwner(t.cat, t.sub, t.track) === "ours";
+      // A queue of Online Permits lists everything assigned, also what waits.
+      return (state === "unknown" || state === "conflict") && (f.view.online || stageOwner(t.cat, t.sub, t.track) === "ours");
     });
   }).length;
 }
