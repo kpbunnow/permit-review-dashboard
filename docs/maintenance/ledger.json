@@ -88,6 +88,20 @@
    "result": "HOLD: a timing test unusable on Windows, reads after the faults not judged, run count in the report; corrected",
    "agent": "independent review",
    "valid": true
+  },
+  {
+   "id": "V2",
+   "purpose": "Recheck of the corrections, cf6e6fa",
+   "result": "PASS",
+   "agent": "independent review",
+   "valid": true
+  },
+  {
+   "id": "G1",
+   "purpose": "Full integration run on the final revision, cf6e6fa (GitHub Actions)",
+   "result": "PASSED: 1,117 JavaScript tests, 1,423 Python tests, 341 browser scenarios in Chromium and 341 in Edge on Windows. The run on the first revision failed on Windows and was replaced",
+   "agent": "GitHub Actions",
+   "valid": true
   }
  ]
 }

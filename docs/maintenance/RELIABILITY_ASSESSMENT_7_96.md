@@ -108,7 +108,7 @@ has it after going back); the email signature is not used since 7.72; what My Wo
 `tools/mutation_check.cjs` made 31 mistakes one at a time in copies: issuance 9, intake 2, reviews 2, certificates 7, issued 1,
 email 4, change tracking 4, SQL 2. Not noticed, each now tested: a `+` in an email address sent unencoded; the page ticking an address
 while two reports disagree about the record; a permit that moved to another list called gone. None was a defect in the page.
-One timing check (`test_work_states`) failed once on a busy computer with nothing wrong; it now measures its own work, and still fails on a slow rule.
+One timing check (`test_work_states`) failed once on a busy computer with nothing wrong; it now measures again when a reading looks slow, and still fails on a slow rule.
 
 ## Structure (M3)
 
@@ -139,7 +139,7 @@ The swarm's instructions were not changed.
 ## Use of computing
 
 Model use is not visible to the swarm, so no figure is given. One agent did the work, with one independent check; no specialist was started,
-because scripts answered the questions. Test runs are in [ledger.json](ledger.json). The full suites ran once, on the final revision, in GitHub Actions.
+because scripts answered the questions. Test runs are in [ledger.json](ledger.json). The full suites ran in GitHub Actions: once on the first revision, which failed one Windows timing test, and once on the final one.
 
 ## Next, in order of value
 
