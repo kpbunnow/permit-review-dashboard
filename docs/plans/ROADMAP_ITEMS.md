@@ -452,4 +452,3 @@ rules. Empty results do not prove no inspection is required. Elapsed time since
 issuance does not prove expiration. Any further Site Plan expansion and shared messaging
 remain separate maintainer decisions. Optimize large lists after measurement;
 keep search/count/print semantics honest.
-
