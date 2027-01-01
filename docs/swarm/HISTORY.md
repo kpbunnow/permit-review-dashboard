@@ -628,6 +628,12 @@ The maintainer's program of January 1, 2027: [#464](https://github.com/kpbunnow/
 | Kept: the page does not call them, tests and tools do | the 18 functions in [SAFEGUARDS.json](../SAFEGUARDS.json): registration checks, the record foundation F1 to F8 |
 | For the maintainer | none |
 
+**ARCH-07 (8.02)**, the maintainer's correction of January 1, 2027, and the end of the program. `workNext` asked no report whether it was current, and Full Details left its sentence out only when the open view's own step was in doubt: with a current Zoning and an old Historic report a person was still told to review Landmark Review, and the fold Reported Team Reviews always said it. `workAdvice` asks each task's own reports now (`taskSourcesLost`, which reads the Action Center's `intelSourceState`). Found by V before the merge, older than this change: a Zoning Letter was judged by Active Workflow, which never lists it (`recordSource`). The 17 situations of the directive are in `tests/js/personal-work.test.js`. #466 merged at `518ef33`. Pull request: [#467](https://github.com/kpbunnow/permit-review-dashboard/pull/467).
+
+**ARCH-08 (8.02)**, the last correction of the cycle, from the maintainer's final release directive of January 1, 2027. The general sentence "Review the reported open tasks and coordinate with the assigned staff" was also said where no task was open: Site Plan records listed for their LM workflow (first seen on LNDUSE-2099-00043 and 00045), finished reviews, and every issued, intake and certificate record. It is now said only of open tasks. Otherwise: "No open review tasks are reported.", the reports that are not current, and the record's own step from the Action Center's findings. No rule was added.
+
+**Development freeze**, declared by the maintainer in the same directive, from this release candidate on. Work is limited to confirmed release-blocking defects, findings of the City computer checks, deployment and installation problems, and explicit requests of the maintainer. The next cycle starts from real staff use.
+
 ## 7.99 Empty lists from old copies
 
 - [#464](https://github.com/kpbunnow/permit-review-dashboard/pull/464) merged at `d535379`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53181175653). ARCH-01 above. No staff package: 7.96 stays the approved production release.

@@ -26,7 +26,9 @@ made-up records in the states those counts show. Write no record numbers, names 
 
 ## Before the meeting
 
-1. Use a PC with the newest package (**7.60 or later**). To tell: choose **Waiting on Applicant** in Site Plan. If "Add'l Info Req'd"
+Run the [meeting counts](sql/Site_Plan_meeting_counts.sql) a day before: they give today's number for questions 1 to 5, 7 and 8, by record where a record is what counts.
+
+1. Use a PC with the newest package (**7.60 or later**; best 8.02). To tell: choose **Waiting on Applicant** in Site Plan. If "Add'l Info Req'd"
    work is listed there, it is.
 2. Open Site Plan a minute early, until no yellow notice says that the building plans are still loading.
 3. Write down the counts of LM ready, One agency remaining, Check LM workflow, Building plan approved here and

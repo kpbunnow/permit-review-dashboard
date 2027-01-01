@@ -11,6 +11,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 
 ## Now
 
+**Development freeze** since January 1, 2027 (the maintainer): only confirmed release-blocking defects, findings of the [City computer checks](../acceptance/RELEASE_CANDIDATE_ACCEPTANCE.md), deployment problems, and explicit requests. Every row below waits; none starts by itself.
+
 **Next: the maintainer's review of Site Plan Review with staff**, on January 5, 2027
 ([sheet, with the city counts of December 27](../SITE_PLAN_STAFF_REVIEW.md)). Its answers come before any other change to what
 Site Plan counts as ready, waiting or listed. Accela links no Site Plan record to a building permit, so building plans are found by location (TRIAL-96-G, in 7.59). Every permit
@@ -20,8 +22,8 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Latest development version | 8.01, in [#466](https://github.com/kpbunnow/permit-review-dashboard/pull/466) |
-| Latest merged revision | 8.00 at `378caff`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
+| Latest development version | 8.02, in review (ARCH-07, ARCH-08) |
+| Latest merged revision | 8.01 at `518ef33`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
 | Merged and built by CI | [7.99](HISTORY.md#799-empty-lists-from-old-copies) |
 | Staff package built | 7.96, from `f79cc50`, on December 31, 2026. No later version has one |
 | Package handed to maintainer | [7.96](HISTORY.md#796-counting-lists-from-now) on December 31, 2026, the approved production release. Its checks and publishing are not reported |
@@ -54,6 +56,7 @@ The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). Firs
 | TRIAL-181-P | P / V | Last check: the note after an Undo or a mark can name the wrong reason when another window identified or moved the record meanwhile (`85-action-changes.js`); it hides no change | 7.95 | The note gives the reason |
 | TRIAL-180-P | P / V | Two people with the same first initial and last name have one code: a change from one to the other is not under Changed, and the page names the pair only while both have work in the lists (`staffAlike`, `84-action-center.js`). No approved query returns a stable staff id (V794-05) | 7.95; a source with a stable id, or the maintainer's word to keep more about a person | Such a change is shown, or the warning no longer depends on the first person still having work |
 | TRIAL-178-P | P / V | With old intake data, Full Details names an action for an overdue applicant where the Action Center asks for a refresh | 7.93 | Both say the same |
+| TRIAL-187-P | P / V | Small words found in the walkthrough of 8.02: Assigned To Me in the Action Center says "under Staff" where the box is labelled My Name; with only Assignments old, one sentence says "Not current: Assignments" twice; My Work & Team is not in the header of the Action Center | the end of the freeze | The words match the screen |
 | TRIAL-179-S | S / V | GitHub's run on `main` failed when a runner could not reach packages.microsoft.com to install the browser (run 53022052111, no seed) | a second such failure | A failed install is named as one; a change of the workflow needs the maintainer |
 | TRIAL-175-C | maintainer and City IT | The [folder for the last check](../DESKTOP_APP.md#one-last-check-on-every-computer-794) (D-136; built in 7.94, off) | a folder staff can write to, beside the update folder: chosen by the maintainer on January 1, 2027, and given only when a package is built | On two City computers one person sees the same Changed list; a second person's marks do not touch it |
 ## Then
@@ -93,8 +96,7 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 
 ## City PC checks
 
-- 7.96, pending: one session, [the sheet](../acceptance/CITY_PC_SESSION_7_96.md) (steps N-1, N-2, N-4 and N-5 of the reliability assessment).
-- 7.89 to 7.91, pending: the [Action Center checks](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md), once a staff package has them.
+- 8.02, pending: [one checklist](../acceptance/RELEASE_CANDIDATE_ACCEPTANCE.md). It holds steps N-1, N-2, N-4 and N-5 of the reliability assessment and the [Action Center checks](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md), in order.
 - 7.87, pending. Compare a building permit without a professional, one with a professional, a sign permit and a trade waiting for its building permit. Check the card, balance and blockers against Accela. For a reissued permit verify the later issue date in Issued Permits and Certificate Of Occupancy and the trade dependency. Record counts and discrepancies only.
 
 - 7.66: `python tools/sql_dev.py check issuance --live`, and the two building permit counts of `--diagnose --database`.

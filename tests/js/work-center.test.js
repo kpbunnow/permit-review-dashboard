@@ -39,6 +39,7 @@ test('Sign and Zoning share one task rather than doubling the workload',()=>{
 test('team summary escapes text and next actions do not invent dependency blockers',()=>{
  const d=load(); const ts=[task({label:'<svg>',rev:'<b>Alex</b>',status:'<img>'})];
  const h=d.workTeamHtml(ts);assert.match(h,/&lt;svg&gt;/);assert.doesNotMatch(h,/<svg>/);
+ const now={at:new Date(),ok:true,source:'server'};d.STATE.reports={main:now,tasks:now};
  assert.match(d.workNext({},[task()],'Alex'),/Your next action/);
  assert.doesNotMatch(d.workNext({},[task({rev:'Sam'})],'Alex'),/blocked/i);
  assert.equal(d.workHandoffs({},[]).length,0);assert.equal(d.workHandoffs({ready:true},[]).length,0);assert.match(d.workNext({ready:true},[],''),/readiness not verified/);

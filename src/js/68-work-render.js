@@ -90,7 +90,9 @@ function workCardHtml(g){
           esc(h.type) +
           "</strong>: " +
           esc(h.reason) +
-          " Next owner: " +
+          " " +
+          esc(h.doubt) +
+          "Next owner: " +
           esc(h.owner) +
           ". First observed: " +
           esc(workFirstSeen(id, h.type)) +

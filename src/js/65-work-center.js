@@ -226,7 +226,7 @@ function calculateWorkTasks(p){
     if (REVIEW_TRACKS[track].kind === "record") return;
     var tasks = tasksFor(p, track);
     if (!tasks.length) return;
-    var source = (REVIEW_TYPES.filter(function(v){ return v.track === track; })[0] || {}).report || "main";
+    var source = trackReport(track);
     tasks.forEach(function(t){
       out.push(
         Object.assign({}, t, {
@@ -270,12 +270,16 @@ function workOpen(t){
 }
 // Evidence-based handoffs only: LM readiness (every reported subtask
 // explicitly complete) and Permit Issuance. Nothing is inferred from text.
+// `lost`: its reports that are not current; then it stays a reported fact and
+// `doubt` says what to check first. Issuance is never ready on an old copy.
 function workHandoffs(p, tasks){
   var out = [];
   var ready = landReadinessFor(p);
+  var lost = ready.ready ? taskSourcesLost(p, {track: "lu"}, false, intelContext(new Date(), STATE.reports || {})) : [];
   if (ready.ready)
     out.push({
-      type: "LM verification",
+      type: "LM verification", lost: lost,
+      doubt: identityConflict(p) ? INTEL_IDENTITY_ACTION + ". " : lost.length ? INTEL_SOURCE_ACTION + ". " + notCurrentText(lost) + ". " : "",
       reason: "Active LM parent; every reported subtask explicitly complete.",
       owner:
         (ready.parentId
@@ -288,7 +292,7 @@ function workHandoffs(p, tasks){
     });
   var verdict = issuanceVerdict(p);
   if (verdict && verdict.sub === SUB_ISS_READY)
-    out.push({type: "Permit issuance", reason: verdict.text,
+    out.push({type: "Permit issuance", lost: [], doubt: "", reason: verdict.text,
       owner: ((p.iss_tasks || [])[0] || {}).reviewer || "Next owner not reported"});
   return out;
 }
@@ -299,76 +303,95 @@ function workContextHtml(p){
   return (
     '<section class="work-context"><h3>Next Action And Team</h3><p>' +
     esc(workNext(p, tasks, WORK.person)) +
-    "</p><p>Other open reviews may run in parallel; they are not necessarily blockers.</p>" +
+    "</p>" + (tasks.some(workOpen) ? "<p>Other open reviews may run in parallel; they are not necessarily blockers.</p>" : "") +
     workTeamHtml(tasks) +
     "</section>"
   );
 }
-// One plain sentence: the person's own open work first, then handoffs, then
+// What the person should do next: their own open work first, then handoffs, then
 // what the record is waiting on. Parallel reviews are not called blockers.
+// Work is advised only where the reports that say so are current (ARCH-07):
+// each task's own, so another report being old takes nothing away. What an old
+// copy says stays named, with what to check first. `firm`: something in the
+// text may be acted on now.
+// `step`: the record's own next step where no review is open (ARCH-08); Full
+// Details has it in its first line, so only the other surfaces add it.
 function workNext(p, tasks, person){
-  var mine = tasks.filter(function(t){
-    return t.rev === person && workOpen(t) && workOwner(t) === "ours";
-  });
-  if (person && mine.length)
-    return (
-      "Your next action: review " +
-      mine
-        .map(function(t){
-          return t.label;
-        })
-        .join(", ") +
-      "."
-    );
+  var a = workAdvice(p, tasks, person);
+  return a.text + (a.step ? " Next step of the record: " + a.step + "." : "");
+}
+function workAdvice(p, tasks, person){
+  if (identityConflict(p)) return {text: INTEL_IDENTITY_ACTION + ". " + intelIdentityWhy() + ".", firm: false};
+  var ctx = intelContext(new Date(), STATE.reports || {}), said = [], unsure = null, firm = false, own = false, step = "";
+  function doubt(names, lost, yours){
+    unsure = unsure || (yours ? "Reported as yours: " + names + ". " : "") + INTEL_SOURCE_ACTION + ", before acting on " + (yours ? "it" : names) +
+      ". " + notCurrentText(lost) + ".";
+  }
+  function once(list){ return list.filter(function(x, i){ return list.indexOf(x) === i; }); }
+  function names(list){ return once(list.map(function(t){ return t.label; })).join(", "); }
+  // Says it of the tasks whose reports are current; `owner`: who has the task
+  // is part of what is said.
+  function ask(list, owner, yours, text){
+    var lost = [], open = list.filter(function(t){
+      var bad = taskSourcesLost(p, t, owner, ctx);
+      lost = lost.concat(bad);
+      return !bad.length;
+    });
+    if (open.length) { said.push(text(names(open), open.length < list.length)); firm = true; }
+    if (open.length < list.length) doubt(names(list.filter(function(t){ return open.indexOf(t) < 0; })), once(lost), yours);
+    return open.length > 0;
+  }
+  function done(){ return {text: (own ? said.concat(unsure || []) : [].concat(unsure || [], said)).join(" "), firm: firm, step: step}; }
+  var open = tasks.filter(workOpen);
+  own = ask(open.filter(function(t){ return !!person && t.rev === person && workOwner(t) === "ours"; }), true, true,
+    function(what){ return "Your next action: review " + what + "."; });
+  if (own) return done();
   // A task whose current assignment is not reported is never called "yours"
   // (A3); the last actor is told what is known instead.
-  var actedLast = tasks.filter(function(t){
-    return person && t.assignment === "unknown" && t.lastActor === person && workOpen(t) && workOwner(t) === "ours";
+  var actedLast = open.filter(function(t){
+    return person && t.assignment === "unknown" && t.lastActor === person && workOwner(t) === "ours";
   });
-  if (actedLast.length)
-    return (
-      "You acted last on " +
-      actedLast.map(function(t){ return t.label; }).join(", ") +
-      "; its current assignment is not reported. Check Accela before treating it as yours."
-    );
-  var handoffs = workHandoffs(p, tasks);
-  if (handoffs.length)
-    return (
-      "Ready for " +
-      handoffs
-        .map(function(h){
-          return h.type;
-        })
-        .join(", ") +
-      "; verify current workflow in Accela."
-    );
+  if (actedLast.length) {
+    said.push("You acted last on " + names(actedLast) + "; its current assignment is not reported. Check Accela before treating it as yours.");
+    return done();
+  }
+  var handoffs = workHandoffs(p, tasks), ready = handoffs.filter(function(h){ return !h.lost.length; });
+  if (ready.length) {
+    said.push("Ready for " + ready.map(function(h){ return h.type; }).join(", ") + "; verify current workflow in Accela.");
+    firm = true;
+    return done();
+  }
+  if (handoffs.length) doubt(handoffs[0].type, handoffs[0].lost);
+  // Says itself when its data is not current, and why it is not ready.
   var issuance = issuanceVerdict(p);
-  if (issuance) return issuance.text;
-  if (
-    tasks.some(function(t){
-      return workOpen(t) && workOwner(t) === "applicant";
-    })
-  )
-    return "Follow up on reported applicant revisions when appropriate.";
-  if (
-    tasks.some(function(t){
-      return workOpen(t) && taskOwner(t).state === "unassigned";
-    })
-  )
-    return "Review assignment needed for an open task.";
-  if (
-    tasks.some(function(t){
-      return workOpen(t) && t.assignment === "conflict";
-    })
-  )
-    return "The reports disagree on this record; check its assignment in Accela.";
-  if (
-    tasks.some(function(t){
-      return workOpen(t) && t.assignment === "unknown";
-    })
-  )
-    return "Current assignment is not reported for an open task; check Accela.";
-  return "Review the reported open tasks and coordinate with the assigned staff.";
+  if (issuance) { said.push(issuance.text); firm = ctx.issuance; return done(); }
+  if (ask(open.filter(function(t){ return workOwner(t) === "applicant"; }), false, false,
+    function(){ return "Follow up on reported applicant revisions when appropriate."; })) return done();
+  if (ask(open.filter(function(t){ return taskOwner(t).state === "unassigned"; }), true, false,
+    function(){ return "Review assignment needed for an open task."; })) return done();
+  if (open.some(function(t){ return t.assignment === "conflict"; }))
+    said.push("The reports disagree on this record; check its assignment in Accela.");
+  else if (open.some(function(t){ return t.assignment === "unknown"; }))
+    said.push("Current assignment is not reported for an open task; check Accela.");
+  else if (open.length && !unsure)
+    ask(open, true, false, function(what, some){ return "Review " + (some ? what : "the reported open tasks") + " and coordinate with the assigned staff."; });
+  else if (!unsure) {
+    // Nothing is open (ARCH-08). It rests on the reports of the finished tasks;
+    // without a task, on those that list the record; in no list, the main one.
+    var views = searchAllViewsFor(permitMembershipRow(p), p, REVIEW_TYPES);
+    var lost = once((tasks.length ? tasks : views.length ? views : REVIEW_TYPES.slice(0, 1)).reduce(function(ids, x){
+      return ids.concat(taskSourcesLost(p, {track: x.track}, false, ctx));
+    }, []));
+    if (lost.length) { doubt("this record", lost); return done(); }
+    said.push(landUseUnnamedTask(p) || landUseNoTaskWords(p) ? noOpenTasksText(p) : "No open review tasks are reported.");
+    // A review could be open in a report that is not here.
+    var missing = p.has_lu ? [] : ["main", "historic", "tasks"].filter(function(id){ return intelSourceState(id, ctx) !== "current"; });
+    if (missing.length) said.push(notCurrentText(missing) + ".");
+    var found = recordFindings(p, views, ctx).filter(function(f){ return f.leads; })[0];
+    if (decisionInDoubt(found)) said.push(found.action + ". " + found.explanation.replace(/\.$/, "") + ".");
+    else if (found) step = found.action;
+  }
+  return done();
 }
 // Called only for a successful server snapshot. Baselines are per source so
 // progressive loads, partial failures and downloaded files cannot remove work.

@@ -1140,7 +1140,10 @@ workspace.
 | All Reported Work | All tasks reported for your chosen name. |
 
 Use **Search Work** to find a task or person. **Record Display** changes between
-reading cards and compact rows. **Copy Coordination Summary** copies text you
+reading cards and compact rows. **Reported as yours** means that the report
+behind your task is not current: refresh the data, or check Accela, before you
+act. **No open review tasks are reported** means that nobody has a review to do;
+the record's own next step follows when there is one. **Copy Coordination Summary** copies text you
 can paste into an email; it does not notify a coworker. **Full Details** opens
 the same window as in the permit lists.
 

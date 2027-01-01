@@ -1,5 +1,7 @@
 # One session on a city PC: 7.96
 
+**Not used: replaced by [the checks of 8.02](../acceptance/RELEASE_CANDIDATE_ACCEPTANCE.md).**
+
 Steps N-1, N-2, N-4 and N-5 of the reliability assessment, in the order that saves time. Nothing here changes data. About an hour of your time; part 1 runs alone for some minutes. This replaces step 1 of the rollout sheet: one command in place of seven, and it also checks the other ten queries.
 
 ## 1. All queries, one command (N-1)
