@@ -54,10 +54,11 @@ Verified: ____ of 17  Failed: ____  Not run: ____  Slowest query and seconds: __
 ## 2. Install it on one computer
 
 1. In the dashboard you have now, open **More**, **Report A Problem** and read the version. Write it at the top of this page.
-2. Open **My Work & Team**, choose your name and select **Export Personal Backup**. Keep the file on this computer. It holds your own notes.
+2. Open **Building Code Review**, then **My Work & Team** in the header. Choose your name and select **Export Personal Backup**. Keep the file on this computer. It holds your own notes.
 3. Close every dashboard window. Press Windows+R, type `%LOCALAPPDATA%` and select OK. Copy the `PermitDashboard` folder there to a safe place on this computer. This keeps the old version, settings and saved filters.
 4. Unzip `PermitDashboard_TEST_UPDATE_8.02.zip` and follow its `README`. It uses the **test** update folder, so nobody else gets it.
-5. Open the dashboard from its shortcut.
+5. In the test update folder, run `Install\Install_Dashboard.bat` once. From now on this computer takes its versions from the test folder. Without this step it stays on the staff version.
+6. Open the dashboard from its shortcut.
 
 | Check | Expected | Result | Notes |
 |---|---|---|---|
@@ -110,7 +111,7 @@ Steps A1 to A14 of the [Action Center checks](PERMIT_INTELLIGENCE_ACCEPTANCE.md)
 | Check | How | Expected | Result | Notes |
 |---|---|---|---|---|
 | Applicant is late | Find a permit past its limit while waiting for the applicant | Next step: follow up with the applicant | | |
-| Your advice | In My Work & Team, choose your name and open **Full Details** of 3 of your records. Open **Reported Team Reviews** | Your next action names a review that Accela gives to you | | |
+| Your advice | Open Building Code Review, then My Work & Team. Choose your name and open **Full Details** of 3 of your records. Open **Reported Team Reviews** | Your next action names a review that Accela gives to you | | |
 | One report is old | Find a permit with an open Historic and an open Zoning review. Choose the Historic reviewer as the name. Disconnect from the network, use **Refresh One Source**, Historic, and open the permit in My Work & Team. Then choose the Zoning reviewer | For the first it says Reported as yours, and Refresh Data, or check Accela. For the second the advice stays | | |
 | It comes back | Connect and refresh Historic again | The advice is back | | |
 | No open review | Open a Site Plan record that says No Open Review, then **Reported Team Reviews** | It says that no open review is reported, and what to check. It never asks you to review open tasks | | |
@@ -131,7 +132,7 @@ Write what you see. There is no pass mark unless one is given. Use a clock.
 | A card or filter selected on the longest list | ____ |
 | **Full Details** opens | ____ |
 
-The seconds of each query are in the table of part 1. **More**, **Support Details** has Timing lines; they are safe to send.
+The seconds of each query are in the table of part 1. **Support Details**, at the bottom of the page, has Timing lines; they are safe to send.
 
 **Lost connection:** disconnect from the network, select **Refresh Data**, and read the page. Connect and refresh again. Expected: the page says what did not load, keeps the earlier list and marks it as old; then everything is back. Result: ________
 
@@ -149,7 +150,7 @@ $p = Get-CimInstance Win32_Process; $s = @($p | Where-Object { $_.CommandLine -l
 
 ## 6. A second staff member
 
-On their own computer, with their own sign-in and the test package:
+On their own computer, with their own sign-in. First do steps 1 to 6 of part 2 there, with `Install_Dashboard.bat` from the test update folder:
 
 | Check | Expected | Result | Notes |
 |---|---|---|---|
@@ -179,5 +180,6 @@ Decision: Try with a few staff / Give to everybody / Not yet: ____________  Sign
 4. Run `Install\Check_Update_Folder.bat`. It must list 8.02 as **Ready**.
 5. Last, change the one line of `latest.txt` to `8.02` and save. Run the check again.
 6. Ask staff to close every dashboard window and open it again.
+7. On each computer that used the test package, run `Install\Install_Dashboard.bat` from the **staff** update folder once, so that it gets the next versions with everybody else.
 
 **Going back for everybody:** change `latest.txt` to the old version, save, and ask staff to close and open the dashboard. Settings and notes stay. Leave the 8.02 folder where it is, and report what went wrong.
