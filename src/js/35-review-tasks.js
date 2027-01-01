@@ -304,7 +304,7 @@ function renderReviewBlocks(p){
       return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
         reviewer: asg.name, lastActor: raw && taskCategory(raw, track)[0] !== null ? asg.actionBy : "", status: raw, date: date, dateText: date ? fmtDate(date) : "",
         comments: clean(p[prefix + "_comments"]), cat: tr[0], sub: tr[1], dept: asg.dept,
-        reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Not Yet Assigned" : "Not reported",
+        reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Unassigned" : "Not reported",
         reviewerTitle: asg.known ? "" : "Current assignment not reported",
         variant: def.tasks.length > 1 ? spec.id : "", lead: leadId !== null && leadId === spec.id, several: shown > 1 });
     }).join("");

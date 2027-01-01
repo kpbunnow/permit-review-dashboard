@@ -1170,6 +1170,7 @@
   .dr-decision { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1.9fr) minmax(0,1.3fr) minmax(0,1.2fr); gap:10px 28px;
     margin:0; padding:12px 0 14px; border-bottom:1px solid var(--line); }
   /* Fewer answers share the line, at any width. */
+  .dr-decision.is-five { grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) repeat(3, minmax(0,1.2fr)); gap:10px 22px; }
   .dr-decision.is-short { grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); }
   .dd-cell { min-width:0; overflow-wrap:anywhere; }
   .dd-cell dt { font-size:12px; font-weight:600; color:var(--muted); margin-bottom:3px; }
@@ -1183,6 +1184,8 @@
   /* The LM answer keeps its colour here but not its box. */
   .dd-cell .land-ready-detail.land-ready-detail { padding:0; margin:0; border:0; background:none; }
   .dd-cell .land-ready-detail p { color:var(--body); }
+  /* Under the step itself the LM state is its reason, not a second step. */
+  .dd-cell > strong + .land-ready-detail strong { font-weight:400; }
   .dr-addr { margin:0; font-size:var(--fs-primary); font-weight:700; color:var(--ink); }
   .dr-desc { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .dr-actions { display:flex; flex-wrap:wrap; gap:8px; }
@@ -1227,7 +1230,7 @@
     .drawer { inset:0; max-height:none; border-radius:0; border:none; max-width:none; }
     .dr-main { grid-template-columns:minmax(0,1fr); }
     .dr-side { position:static; grid-column:1; grid-row:auto; }
-    .dr-decision { grid-template-columns:repeat(2, minmax(0,1fr)); }
+    .dr-decision, .dr-decision.is-five { grid-template-columns:repeat(2, minmax(0,1fr)); }
   }
   /* A narrow or low window (a phone, or 200% zoom): the head would take a
      quarter of it. Only the number and Close stay in sight; the address, the

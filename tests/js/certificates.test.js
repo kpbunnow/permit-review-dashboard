@@ -257,6 +257,8 @@ test('7.43: Full Details is one sign-off table: Building, Electric, Plumbing, HV
   assert.match(table, /Building<\/th><td data-label="Record">BLDNCC-2099-00009/);
   assert.match(table, /Alex Sample/);
   assert.match(table, /No plumbing permit linked/);
+  // 7.98: Fire is a task of the building permit, so its row names that permit.
+  assert.match(table, /Fire<\/th><td data-label="Record">BLDNCC-2099-00009<span class="rd-sub">Workflow Task<\/span>/);
   assert.match(table, /Fire<\/th>[\s\S]*Approved[\s\S]*Pat &lt;Example&gt;/);
   assert.doesNotMatch(table, /Early Start/);
   assert.match(html, /Other related records \(not counted\)[\s\S]*EAR-2099-9/);

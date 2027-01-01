@@ -185,9 +185,9 @@ function reviewPersonHtml(t){
     // marked as the last action; "(from approval)" is no longer shown.
     if (!t.rev && t.actionBy) {
       html = esc(t.actionBy) + '<span class="rd-sub">Last action' + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') +
-        '; not yet assigned' + (t.assignedDate ? ' since ' + esc(fmtDate(t.assignedDate)) : '') + '</span>';
+        '; unassigned' + (t.assignedDate ? ' since ' + esc(fmtDate(t.assignedDate)) : '') + '</span>';
     } else {
-      html = (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>') +
+      html = (t.rev ? esc(t.rev) : '<span class="kv-none">Unassigned</span>') +
         assignedSinceHtml(t);
     }
     if (t.rev && t.actionBy && t.actionBy !== t.rev) {
@@ -195,7 +195,7 @@ function reviewPersonHtml(t){
     }
   }
   if (t.others && t.others.length) html += '<span class="rd-sub">Also active: ' + t.others.map(function(o){
-    return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
+    return (o.name ? esc(o.name) : 'Unassigned') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
   }).join('; ') + '</span>';
   return html;
 }
@@ -391,16 +391,19 @@ function drawerClock(p, view, t){
 }
 
 // The Action Center's recommendation for the task the window leads with, so
-// the two never say different things.
+// the two never say different things. Without a task (a Site Plan record listed
+// for its LM workflow) the one for the record. Two records under one number
+// concern all its tasks, though the engine says so only at the first.
 function drawerFinding(p, view, t){
-  var of = view.track === t.track ? view : REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0];
-  return !of ? null : recordFindings(p, [of], intelContext(new Date(), STATE.reports || {})).filter(function(f){ return f.leads && f.task.id === t.id; })[0] || null;
+  var track = t ? t.track : "lu", of = view.track === track ? view : REVIEW_TYPES.filter(function(x){ return x.track === track; })[0];
+  var all = !of ? [] : recordFindings(p, [of], intelContext(new Date(), STATE.reports || {})).filter(function(f){ return f.leads; });
+  return all.filter(function(f){ return !t || f.task.id === t.id || f.action === INTEL_IDENTITY_ACTION; })[0] || null;
 }
 
 // "Where it stands": the same answers in the same places for every
 // record; one that has nothing to say is left out.
 function drawerDecisionHtml(p, view, t, tasks, lead){
-  var cells = [], v = t && t.track === "cof" ? p.cof_item.verdict : null;
+  var cells = [], v = t && t.track === "cof" ? p.cof_item.verdict : null, own;
   function cell(label, html, cls){ cells.push('<div class="dd-cell' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
   if (t) cell(t.label, decisionStatusHtml(p, t, view.track === t.track && t.track !== "lu" &&
     tasks.filter(function(x){ return x.track === t.track; }).length > 1));
@@ -414,6 +417,9 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
       '<span class="dr-muted">Nothing flagged</span>', checks.length ? "dd-warn" : "");
   } else if (t && t.track === "isd") {
     var insp = issuedDecision(p.isd_item, STATE.today);
+    // What its queue asks for, in the Action Center's words (FND-03).
+    own = drawerFinding(p, view, t);
+    if (own) cell("Next Step", '<strong>' + esc(own.action) + '</strong>', "dd-next");
     cell("Latest Inspection", insp.latest, "dd-next");
     cell("Next Inspection", insp.next);
   } else {
@@ -426,26 +432,34 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
     // A Site Plan record's next step is what its LM workflow says; where it
     // has no LM review, its own task's.
-    if (lm && (!t || t.track === "lu")) cell("Next Step", lm + mine, "dd-next");
+    // FND-03: first the step itself, in the Action Center's words, then how far
+    // the agencies are.
+    if (lm && (!t || t.track === "lu")) {
+      own = drawerFinding(p, view, t);
+      cell("Next Step", (own ? '<strong>' + esc(own.action) + '</strong>' : '') + lm + mine, "dd-next");
+    }
     else if (lm) cell("Next Step", lm + (!next ? '' : next.label === "Next Step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>') + mine, "dd-next");
     else if (next) cell(next.label, next.html + mine, "dd-next");
     else if (issuance) cell("Next Step", issuanceTextHtml(p, issuance.text), "dd-next");
     // The City's own open review: what the Action Center says to do (PI5).
-    else if (t) {
-      var own = drawerFinding(p, view, t);
+    else if (t || view.track === "lu") {
+      own = drawerFinding(p, view, t);
       if (own) cell("Next Step", '<strong>' + esc(own.action) + '</strong>' + mine, "dd-next");
     }
     if (cells.length > said) mine = '';
-    if (left.all.length && (lm || left.rows.length) && (!t || t.track === "lu")) {
+    var agencies = left.all.length && (lm || left.rows.length) && (!t || t.track === "lu");
+    if (agencies) {
       // Their names stand in the table right below, unless one has no row there.
       cell("Agencies Remaining", '<strong>' + left.all.length + ' of ' + left.total + '</strong>' +
         (lead || left.rows.length < left.all.length ? drawerSub(left.all.map(landUseRemainingName).join(", ")) : '') + mine);
-    } else if (t) cell("Assigned To", (t.track === "itk" ? esc(t.rev || (taskOwner(t).state === "unassigned" ? "Unassigned" : "Not Reported")) + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
+    }
+    // Beside LM Agency Verification another task of the record has its own person.
+    if (t && (!agencies || (t.track === "lu" && t.id !== landReadinessFor(p).parentId))) cell("Assigned To", (t.track === "itk" ? esc(t.rev || (taskOwner(t).state === "unassigned" ? "Unassigned" : "Not Reported")) + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + (agencies ? '' : mine));
   }
   var clock = drawerClock(p, view, t), age = drawerAge(p, t, clock.days, clock.cat, clock.sub, t ? t.track : view.track), u = age.u;
   cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(age.limit) + '">' + esc(u.text) + '</strong>' +
     (clock.days === null ? drawerSub(v ? certificateStartNote(p.cof_item) : "") : drawerSub("Counted from " + drawerClockBasis(p, t, clock))));
-  return '<dl class="dr-decision' + (cells.length < 4 ? ' is-short' : '') + '" aria-label="Where this record stands"' + (t ? ' data-track="' + esc(t.track) + '" data-task-id="' + esc(t.id) + '"' : '') + '>' + cells.join("") + '</dl>';
+  return '<dl class="dr-decision' + (cells.length < 4 ? ' is-short' : cells.length > 4 ? ' is-five' : '') + '" aria-label="Where this record stands"' + (t ? ' data-track="' + esc(t.track) + '" data-task-id="' + esc(t.id) + '"' : '') + '>' + cells.join("") + '</dl>';
 }
 
 // The record's few plain facts, on one quiet line. What the first line already

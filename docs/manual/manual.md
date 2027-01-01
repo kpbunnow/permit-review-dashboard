@@ -607,7 +607,8 @@ you issue a certificate or close a task.
 Full Details shows the inspections as one table in sign-off order:
 **Building** (the permit's own Final), **Electric**, **Plumbing**, **HVAC**
 and, when the permit has a Fire Inspection task, **Fire**. Each row gives the
-record, its status, the latest result and its date, and the inspector. A
+record, its status, the latest result and its date, and the inspector. Fire
+is a workflow task of the building permit, so its row shows that number. A
 trade with no linked permit says so. Related records that are not trade
 permits, such as an Early Start permit, are below the table: open
 **Other Related Records, Not Counted**.
@@ -763,7 +764,7 @@ information is read at most every ten minutes.
    to reverse the sort order.
 
 **Description** is the work description. **Staff** is the reported person for
-that work. “Not Yet Assigned,” “Not reported” or a dash means the source has
+that work. “Unassigned,” “Not reported” or a dash means the source has
 not named an assignee. Some completed tasks use the status actor as a fallback;
 labels such as **last action by** explain where a name came from.
 

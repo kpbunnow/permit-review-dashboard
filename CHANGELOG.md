@@ -1,5 +1,13 @@
 # Changelog
 
+## 7.98
+
+- **Full Details says the next step** for a permit in one of the Issued Permits queues, such as Follow up: no inspection yet, and for a Site Plan record, such as Wait for the agencies or Check the LM workflow in Accela. They are the words of the Action Center. A Site Plan task beside LM Agency Verification also shows who it is assigned to.
+- **Unassigned** is now the one wording for work that nobody has. The hover text and Full Details said Not Yet Assigned. A search for the old words still finds it.
+- **Certificate Of Occupancy.** In Full Details the Fire row of the sign-offs shows the permit number where the fire inspection is recorded: the building permit itself, as a workflow task.
+- A list that is empty without any filter says so, and no longer asks you to reset the filters.
+- No list, count, status, date or rule changed.
+
 ## 7.97
 
 - **Rows skipped.** The number of skipped rows beside the count is now always that of the open list. Before, after changing lists in one section, such as from Issued Permits to Building Code, it could stay at the number of the list before, or be missing, until the next refresh. No permit, count or status was wrong.

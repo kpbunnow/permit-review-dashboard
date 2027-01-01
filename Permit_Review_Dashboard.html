@@ -1178,6 +1178,7 @@
   .dr-decision { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1.9fr) minmax(0,1.3fr) minmax(0,1.2fr); gap:10px 28px;
     margin:0; padding:12px 0 14px; border-bottom:1px solid var(--line); }
   /* Fewer answers share the line, at any width. */
+  .dr-decision.is-five { grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) repeat(3, minmax(0,1.2fr)); gap:10px 22px; }
   .dr-decision.is-short { grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); }
   .dd-cell { min-width:0; overflow-wrap:anywhere; }
   .dd-cell dt { font-size:12px; font-weight:600; color:var(--muted); margin-bottom:3px; }
@@ -1191,6 +1192,8 @@
   /* The LM answer keeps its colour here but not its box. */
   .dd-cell .land-ready-detail.land-ready-detail { padding:0; margin:0; border:0; background:none; }
   .dd-cell .land-ready-detail p { color:var(--body); }
+  /* Under the step itself the LM state is its reason, not a second step. */
+  .dd-cell > strong + .land-ready-detail strong { font-weight:400; }
   .dr-addr { margin:0; font-size:var(--fs-primary); font-weight:700; color:var(--ink); }
   .dr-desc { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .dr-actions { display:flex; flex-wrap:wrap; gap:8px; }
@@ -1235,7 +1238,7 @@
     .drawer { inset:0; max-height:none; border-radius:0; border:none; max-width:none; }
     .dr-main { grid-template-columns:minmax(0,1fr); }
     .dr-side { position:static; grid-column:1; grid-row:auto; }
-    .dr-decision { grid-template-columns:repeat(2, minmax(0,1fr)); }
+    .dr-decision, .dr-decision.is-five { grid-template-columns:repeat(2, minmax(0,1fr)); }
   }
   /* A narrow or low window (a phone, or 200% zoom): the head would take a
      quarter of it. Only the number and Close stay in sight; the address, the
@@ -6455,7 +6458,7 @@ function renderReviewBlocks(p){
       return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
         reviewer: asg.name, lastActor: raw && taskCategory(raw, track)[0] !== null ? asg.actionBy : "", status: raw, date: date, dateText: date ? fmtDate(date) : "",
         comments: clean(p[prefix + "_comments"]), cat: tr[0], sub: tr[1], dept: asg.dept,
-        reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Not Yet Assigned" : "Not reported",
+        reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Unassigned" : "Not reported",
         reviewerTitle: asg.known ? "" : "Current assignment not reported",
         variant: def.tasks.length > 1 ? spec.id : "", lead: leadId !== null && leadId === spec.id, several: shown > 1 });
     }).join("");
@@ -15032,7 +15035,8 @@ function certificateSignoffHtml(p, t, finalText, inspectorText){
       '</td><td data-label="Record Status">' + status + '</td><td data-label="Latest Result">' + result +
       '</td><td data-label="Inspector">' + inspector + '</td></tr>';
   }
-  var rows = [row("Building", permitNumberHtml(p.record_id || "", p), t.recordStatus ? esc(t.recordStatus) : muted("Not reported"),
+  var permit = permitNumberHtml(p.record_id || "", p), permitStatus = t.recordStatus ? esc(t.recordStatus) : muted("Not reported");
+  var rows = [row("Building", permit, permitStatus,
     finalText(t.final.result, t.final.date), inspectorText(t.final.result, t.final.inspector))];
   ["electrical", "plumbing", "hvac"].forEach(function(key){
     var trade = CONFIG.CO.TRADES.filter(function(x){ return x.key === key; })[0];
@@ -15051,7 +15055,9 @@ function certificateSignoffHtml(p, t, finalText, inspectorText){
   if (t.commercial || t.fire.task || t.fire.taskStatus) {
     var fire = t.fire, status = fire.taskStatus ||
       (!fire.known ? "Unknown" : !fire.task ? "No Fire Inspection task" : fire.approved ? "Approved" : "Not approved");
-    rows.push(row("Fire", muted("Workflow Task"), "",
+    // Fire has no permit of its own: it is a workflow task of the building
+    // permit, so that is the number to open in Accela (7.98, staff request).
+    rows.push(row("Fire", permit + '<span class="rd-sub">Workflow Task</span>', permitStatus,
       esc(status) + (fire.date ? ' <span class="dr-muted">' + esc(fmtDate(fire.date)) + '</span>' : ''),
       fire.taskStatus ? (fire.inspector ? esc(fire.inspector) : muted("Not reported")) : ""));
   }
@@ -18829,11 +18835,11 @@ function trackRowHtml(b, def, iss, at, title){
 // person who acted), the text shown, the label read aloud and the hover text.
 function trackWho(b, def){
   var assigned = clean(b.reviewer), actor = assigned ? "" : clean(b.lastActor);
-  var name = assigned || actor, text = name || b.emptyReviewer || "Not Yet Assigned";
+  var name = assigned || actor, text = name || b.emptyReviewer || "Unassigned";
   var lastAction = !!actor || (name && b.reviewerLabel === "Last Action By");
   var label = lastAction ? "Last Action By" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
   var title = label + ": " + text + (b.dept ? " (" + b.dept + ")" : "") +
-    (actor ? " \u2014 " + (b.emptyReviewer || "Not Yet Assigned").toLowerCase()
+    (actor ? " \u2014 " + (b.emptyReviewer || "Unassigned").toLowerCase()
       : lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
   return {name: name, text: text, label: label, title: title};
 }
@@ -18910,7 +18916,7 @@ function buildSearchBlob(p, contacts, designers){
     (cached && cached[track] ? cached[track] : reviewTasks(p, track)).forEach(function(task){
       if (!def.searchInRecord) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
-      if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
+      if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the older wordings still find it; "unassigned" below
       // Site Plan only: a permit can be in Building Code and Online Permits at
       // once, so there "unassigned" would list some of the rows that say it,
       // and rows in the other view that do not. Their Queue list has the choice.
@@ -19873,9 +19879,9 @@ function reviewPersonHtml(t){
     // marked as the last action; "(from approval)" is no longer shown.
     if (!t.rev && t.actionBy) {
       html = esc(t.actionBy) + '<span class="rd-sub">Last action' + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') +
-        '; not yet assigned' + (t.assignedDate ? ' since ' + esc(fmtDate(t.assignedDate)) : '') + '</span>';
+        '; unassigned' + (t.assignedDate ? ' since ' + esc(fmtDate(t.assignedDate)) : '') + '</span>';
     } else {
-      html = (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>') +
+      html = (t.rev ? esc(t.rev) : '<span class="kv-none">Unassigned</span>') +
         assignedSinceHtml(t);
     }
     if (t.rev && t.actionBy && t.actionBy !== t.rev) {
@@ -19883,7 +19889,7 @@ function reviewPersonHtml(t){
     }
   }
   if (t.others && t.others.length) html += '<span class="rd-sub">Also active: ' + t.others.map(function(o){
-    return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
+    return (o.name ? esc(o.name) : 'Unassigned') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
   }).join('; ') + '</span>';
   return html;
 }
@@ -20079,16 +20085,19 @@ function drawerClock(p, view, t){
 }
 
 // The Action Center's recommendation for the task the window leads with, so
-// the two never say different things.
+// the two never say different things. Without a task (a Site Plan record listed
+// for its LM workflow) the one for the record. Two records under one number
+// concern all its tasks, though the engine says so only at the first.
 function drawerFinding(p, view, t){
-  var of = view.track === t.track ? view : REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0];
-  return !of ? null : recordFindings(p, [of], intelContext(new Date(), STATE.reports || {})).filter(function(f){ return f.leads && f.task.id === t.id; })[0] || null;
+  var track = t ? t.track : "lu", of = view.track === track ? view : REVIEW_TYPES.filter(function(x){ return x.track === track; })[0];
+  var all = !of ? [] : recordFindings(p, [of], intelContext(new Date(), STATE.reports || {})).filter(function(f){ return f.leads; });
+  return all.filter(function(f){ return !t || f.task.id === t.id || f.action === INTEL_IDENTITY_ACTION; })[0] || null;
 }
 
 // "Where it stands": the same answers in the same places for every
 // record; one that has nothing to say is left out.
 function drawerDecisionHtml(p, view, t, tasks, lead){
-  var cells = [], v = t && t.track === "cof" ? p.cof_item.verdict : null;
+  var cells = [], v = t && t.track === "cof" ? p.cof_item.verdict : null, own;
   function cell(label, html, cls){ cells.push('<div class="dd-cell' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
   if (t) cell(t.label, decisionStatusHtml(p, t, view.track === t.track && t.track !== "lu" &&
     tasks.filter(function(x){ return x.track === t.track; }).length > 1));
@@ -20102,6 +20111,9 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
       '<span class="dr-muted">Nothing flagged</span>', checks.length ? "dd-warn" : "");
   } else if (t && t.track === "isd") {
     var insp = issuedDecision(p.isd_item, STATE.today);
+    // What its queue asks for, in the Action Center's words (FND-03).
+    own = drawerFinding(p, view, t);
+    if (own) cell("Next Step", '<strong>' + esc(own.action) + '</strong>', "dd-next");
     cell("Latest Inspection", insp.latest, "dd-next");
     cell("Next Inspection", insp.next);
   } else {
@@ -20114,26 +20126,34 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
     // A Site Plan record's next step is what its LM workflow says; where it
     // has no LM review, its own task's.
-    if (lm && (!t || t.track === "lu")) cell("Next Step", lm + mine, "dd-next");
+    // FND-03: first the step itself, in the Action Center's words, then how far
+    // the agencies are.
+    if (lm && (!t || t.track === "lu")) {
+      own = drawerFinding(p, view, t);
+      cell("Next Step", (own ? '<strong>' + esc(own.action) + '</strong>' : '') + lm + mine, "dd-next");
+    }
     else if (lm) cell("Next Step", lm + (!next ? '' : next.label === "Next Step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>') + mine, "dd-next");
     else if (next) cell(next.label, next.html + mine, "dd-next");
     else if (issuance) cell("Next Step", issuanceTextHtml(p, issuance.text), "dd-next");
     // The City's own open review: what the Action Center says to do (PI5).
-    else if (t) {
-      var own = drawerFinding(p, view, t);
+    else if (t || view.track === "lu") {
+      own = drawerFinding(p, view, t);
       if (own) cell("Next Step", '<strong>' + esc(own.action) + '</strong>' + mine, "dd-next");
     }
     if (cells.length > said) mine = '';
-    if (left.all.length && (lm || left.rows.length) && (!t || t.track === "lu")) {
+    var agencies = left.all.length && (lm || left.rows.length) && (!t || t.track === "lu");
+    if (agencies) {
       // Their names stand in the table right below, unless one has no row there.
       cell("Agencies Remaining", '<strong>' + left.all.length + ' of ' + left.total + '</strong>' +
         (lead || left.rows.length < left.all.length ? drawerSub(left.all.map(landUseRemainingName).join(", ")) : '') + mine);
-    } else if (t) cell("Assigned To", (t.track === "itk" ? esc(t.rev || (taskOwner(t).state === "unassigned" ? "Unassigned" : "Not Reported")) + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
+    }
+    // Beside LM Agency Verification another task of the record has its own person.
+    if (t && (!agencies || (t.track === "lu" && t.id !== landReadinessFor(p).parentId))) cell("Assigned To", (t.track === "itk" ? esc(t.rev || (taskOwner(t).state === "unassigned" ? "Unassigned" : "Not Reported")) + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + (agencies ? '' : mine));
   }
   var clock = drawerClock(p, view, t), age = drawerAge(p, t, clock.days, clock.cat, clock.sub, t ? t.track : view.track), u = age.u;
   cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(age.limit) + '">' + esc(u.text) + '</strong>' +
     (clock.days === null ? drawerSub(v ? certificateStartNote(p.cof_item) : "") : drawerSub("Counted from " + drawerClockBasis(p, t, clock))));
-  return '<dl class="dr-decision' + (cells.length < 4 ? ' is-short' : '') + '" aria-label="Where this record stands"' + (t ? ' data-track="' + esc(t.track) + '" data-task-id="' + esc(t.id) + '"' : '') + '>' + cells.join("") + '</dl>';
+  return '<dl class="dr-decision' + (cells.length < 4 ? ' is-short' : cells.length > 4 ? ' is-five' : '') + '" aria-label="Where this record stands"' + (t ? ' data-track="' + esc(t.track) + '" data-task-id="' + esc(t.id) + '"' : '') + '>' + cells.join("") + '</dl>';
 }
 
 // The record's few plain facts, on one quiet line. What the first line already
@@ -21298,6 +21318,12 @@ function emptyStateText(f, inType){
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
   var noun = f.view.noun || (f.track === "lu" ? "records" : "permits");
   if (STATE.permits.length === 0) return "No " + noun + " in this report. Refresh Data to check again later.";
+  // Nothing is filtered away: there is nothing to reset (FND-03). An old or
+  // partial copy of a report that decides the list (not its contacts) cannot.
+  var decide = viewListSources(f.rt);
+  var gap = inType === 0 && viewCompleteness(f.rt, STATE.reports, new Date()).filter(function(c){ return decide.indexOf(c.id) >= 0; })[0];
+  if (gap) return "No " + noun + " are in the copy shown, but some may be missing: " + gap.detail + " Refresh Data to check again.";
+  if (inType === 0) return "No " + noun + " are in this view now." + (f.term && !f.allViews ? " To look through every loaded record, tick All Views beside the search." : "");
   return "No " + noun + " match this view and your filters. Reset Filters or open another view." +
     (f.term && !f.allViews ? " To look through every loaded record, tick All Views beside the search." : "");
 }
@@ -21313,7 +21339,7 @@ function renderEmptyState(f, shown, inType, wait){
   // Still coming: the yellow flag says so, and an empty list has no reason yet.
   document.getElementById("emptyState").classList.toggle("hidden", shown !== 0 || (wait === "loading" && !inType));
   document.getElementById("emptyStateText").textContent = emptyStateText(f, inType);
-  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
+  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || !inType || reportMissing);
 }
 
 // The review type changed: relayout the rows for its track and refresh

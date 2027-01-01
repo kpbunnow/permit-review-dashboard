@@ -1034,11 +1034,11 @@ function trackRowHtml(b, def, iss, at, title){
 // person who acted), the text shown, the label read aloud and the hover text.
 function trackWho(b, def){
   var assigned = clean(b.reviewer), actor = assigned ? "" : clean(b.lastActor);
-  var name = assigned || actor, text = name || b.emptyReviewer || "Not Yet Assigned";
+  var name = assigned || actor, text = name || b.emptyReviewer || "Unassigned";
   var lastAction = !!actor || (name && b.reviewerLabel === "Last Action By");
   var label = lastAction ? "Last Action By" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
   var title = label + ": " + text + (b.dept ? " (" + b.dept + ")" : "") +
-    (actor ? " \u2014 " + (b.emptyReviewer || "Not Yet Assigned").toLowerCase()
+    (actor ? " \u2014 " + (b.emptyReviewer || "Unassigned").toLowerCase()
       : lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
   return {name: name, text: text, label: label, title: title};
 }
@@ -1115,7 +1115,7 @@ function buildSearchBlob(p, contacts, designers){
     (cached && cached[track] ? cached[track] : reviewTasks(p, track)).forEach(function(task){
       if (!def.searchInRecord) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
-      if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
+      if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the older wordings still find it; "unassigned" below
       // Site Plan only: a permit can be in Building Code and Online Permits at
       // once, so there "unassigned" would list some of the rows that say it,
       // and rows in the other view that do not. Their Queue list has the choice.

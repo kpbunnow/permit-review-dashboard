@@ -348,7 +348,8 @@ function certificateSignoffHtml(p, t, finalText, inspectorText){
       '</td><td data-label="Record Status">' + status + '</td><td data-label="Latest Result">' + result +
       '</td><td data-label="Inspector">' + inspector + '</td></tr>';
   }
-  var rows = [row("Building", permitNumberHtml(p.record_id || "", p), t.recordStatus ? esc(t.recordStatus) : muted("Not reported"),
+  var permit = permitNumberHtml(p.record_id || "", p), permitStatus = t.recordStatus ? esc(t.recordStatus) : muted("Not reported");
+  var rows = [row("Building", permit, permitStatus,
     finalText(t.final.result, t.final.date), inspectorText(t.final.result, t.final.inspector))];
   ["electrical", "plumbing", "hvac"].forEach(function(key){
     var trade = CONFIG.CO.TRADES.filter(function(x){ return x.key === key; })[0];
@@ -367,7 +368,9 @@ function certificateSignoffHtml(p, t, finalText, inspectorText){
   if (t.commercial || t.fire.task || t.fire.taskStatus) {
     var fire = t.fire, status = fire.taskStatus ||
       (!fire.known ? "Unknown" : !fire.task ? "No Fire Inspection task" : fire.approved ? "Approved" : "Not approved");
-    rows.push(row("Fire", muted("Workflow Task"), "",
+    // Fire has no permit of its own: it is a workflow task of the building
+    // permit, so that is the number to open in Accela (7.98, staff request).
+    rows.push(row("Fire", permit + '<span class="rd-sub">Workflow Task</span>', permitStatus,
       esc(status) + (fire.date ? ' <span class="dr-muted">' + esc(fmtDate(fire.date)) + '</span>' : ''),
       fire.taskStatus ? (fire.inspector ? esc(fire.inspector) : muted("Not reported")) : ""));
   }

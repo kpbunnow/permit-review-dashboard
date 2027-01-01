@@ -198,7 +198,7 @@
    "Open Agencies Under LM Agency Verification (3)",
    "Other Open Tasks (1)",
    "Review: Fire Review | Status: Additional Info Required With the applicant {Task Active: Yes · complete: No} | Assigned To: Pat Example since 11/10/2026 | Department: Fire | Status Date: 11/20/2026 | Age: 12 {(12 business days)} | Latest Comment: Show the aerial access lane and hydrant spacing.",
-   "Review: Traffic Engineering Review | Status: Not Started {Task Active: Yes · complete: No} | Assigned To: Not Yet Assigned | Department: Traffic Engineering | Status Date: — | Age: 31 {(31 business days)} | Latest Comment: —",
+   "Review: Traffic Engineering Review | Status: Not Started {Task Active: Yes · complete: No} | Assigned To: Unassigned | Department: Traffic Engineering | Status Date: — | Age: 31 {(31 business days)} | Latest Comment: —",
    "Review: City Engineering Review | Status: Revision Received {Task Active: Yes · complete: No} | Assigned To: Alex Sample since 11/10/2026 | Department: Engineering | Status Date: 12/07/2026 | Age: 3 {(3 business days)} | Latest Comment: Revised storm water plan received.",
    "Review: LM Agency Verification Shown in the list | Status: In Review {Task Active: Yes · complete: No} | Assigned To: Lee Placeholder since 11/10/2026 | Department: Planning | Status Date: 11/10/2026 | Age: 20 {(20 business days)} | Latest Comment: —"
   ],
@@ -251,7 +251,7 @@
   ],
   "first line": [
    "LM Agency Verification: In Review",
-   "Next Step: LM Agency Verification not ready to advance 2 of 5 reported subtasks explicitly complete.",
+   "Next Step: Wait for the agencies LM Agency Verification not ready to advance 2 of 5 reported subtasks explicitly complete.",
    "Agencies Remaining: 3 of 5",
    "Age: 20 business days Counted from the review's status date, 11/10/2026"
   ],
@@ -413,7 +413,7 @@
    "Inspection: Electric | Record: ELE-2099-00511 | Record Status: Issued | Latest Result: Approved 11/20/2026 | Inspector: Pat Example",
    "Inspection: Plumbing | Record: No plumbing permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
    "Inspection: HVAC | Record: HVA-2099-00512 | Record Status: Withdrawn | Latest Result: No Final result yet | Inspector: (blank)",
-   "Inspection: Fire | Record: Workflow Task | Record Status: (blank) | Latest Result: Pending 11/29/2026 | Inspector: Lee Placeholder"
+   "Inspection: Fire | Record: BLDNCC-2099-00005 Workflow Task | Record Status: Issued | Latest Result: Pending 11/29/2026 | Inspector: Lee Placeholder"
   ],
   "side": [
    "Contacts And Email",
@@ -489,6 +489,7 @@
    "button 500 SAMPLE AVE Copy Address",
    "button Close permit details",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm BLDNCC-2099-00005",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm BLDNCC-2099-00005",
    "button 96085550107 (608) 555-0107",
    "checkbox pat@example.com",
    "button 96085550108 (608) 555-0108",
@@ -507,6 +508,7 @@
    "No time limit is set for Certificate Of Occupancy tasks yet, so this age is never flagged."
   ],
   "hover, work": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, side": [
@@ -535,7 +537,7 @@
    "Inspection: Electric | Record: ELE-2099-00711 | Record Status: Issued | Latest Result: Approved 11/20/2026 | Inspector: Pat Example",
    "Inspection: Plumbing | Record: No plumbing permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
    "Inspection: HVAC | Record: No HVAC permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
-   "Inspection: Fire | Record: Workflow Task | Record Status: (blank) | Latest Result: No Fire Inspection task | Inspector: (blank)"
+   "Inspection: Fire | Record: BLDNCC-2099-00007 Workflow Task | Record Status: Issued | Latest Result: No Fire Inspection task | Inspector: (blank)"
   ],
   "side": [
    "Contacts And Email",
@@ -589,6 +591,7 @@
    "button 700 SAMPLE AVE Copy Address",
    "button Close permit details",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm BLDNCC-2099-00007",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm BLDNCC-2099-00007",
    "button Email Templates ▾",
    "radio certificates_blank",
    "button Create Email",
@@ -602,6 +605,7 @@
    "No time limit is set for Certificate Of Occupancy tasks yet, so this age is never flagged."
   ],
   "hover, work": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ]
  },
@@ -1056,7 +1060,7 @@
    "Inspection: Electric | Record: ELE-2099-00711 | Record Status: Issued | Latest Result: Approved 11/20/2026 | Inspector: Pat Example",
    "Inspection: Plumbing | Record: No plumbing permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
    "Inspection: HVAC | Record: No HVAC permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
-   "Inspection: Fire | Record: Workflow Task | Record Status: (blank) | Latest Result: No Fire Inspection task | Inspector: (blank)"
+   "Inspection: Fire | Record: BLDNCC-2099-00010 Workflow Task | Record Status: Issued | Latest Result: No Fire Inspection task | Inspector: (blank)"
   ],
   "side": [
    "Contacts And Email",
@@ -1115,6 +1119,7 @@
    "button 1000 SAMPLE AVE Copy Address",
    "button Close permit details",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm BLDNCC-2099-00010",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm BLDNCC-2099-00010",
    "button Email Templates ▾",
    "radio certificates_blank",
    "button Create Email",
@@ -1128,6 +1133,7 @@
    "No time limit is set for Certificate Of Occupancy tasks yet, so this age is never flagged."
   ],
   "hover, work": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ]
  },
@@ -1710,7 +1716,7 @@
    "Inspection: Electric | Record: ELE-2099-00711 | Record Status: Issued | Latest Result: Approved 11/20/2026 | Inspector: Pat Example",
    "Inspection: Plumbing | Record: No plumbing permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
    "Inspection: HVAC | Record: No HVAC permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
-   "Inspection: Fire | Record: Workflow Task | Record Status: (blank) | Latest Result: No Fire Inspection task | Inspector: (blank)"
+   "Inspection: Fire | Record: BLDNCC-2099-00023 Workflow Task | Record Status: Issued | Latest Result: No Fire Inspection task | Inspector: (blank)"
   ],
   "side": [
    "Contacts And Email",
@@ -1783,6 +1789,7 @@
    "button 2300 MIXED ST Copy Address",
    "button Close permit details",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm BLDNCC-2099-00023",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm BLDNCC-2099-00023",
    "button Email Templates ▾",
    "radio certificates_blank",
    "button Create Email",
@@ -1796,6 +1803,7 @@
    "No time limit is set for Certificate Of Occupancy tasks yet, so this age is never flagged."
   ],
   "hover, work": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ]
  },
@@ -1863,7 +1871,7 @@
   ],
   "first line": [
    "LM Agency Verification: In Review",
-   "Next Step: LM Agency Verification not ready to advance 1 of 2 reported subtasks explicitly complete. Check completion for Fire Review.",
+   "Next Step: Check the LM workflow in Accela LM Agency Verification not ready to advance 1 of 2 reported subtasks explicitly complete. Check completion for Fire Review.",
    "Agencies Remaining: 1 of 2",
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
@@ -1956,7 +1964,7 @@
   ],
   "first line": [
    "LM Agency Verification: In Review",
-   "Next Step: LM Agency Verification not ready to advance 0 of 2 reported subtasks explicitly complete. Fire Review is still open with status \"Withdrawn\".",
+   "Next Step: Check the LM workflow in Accela LM Agency Verification not ready to advance 0 of 2 reported subtasks explicitly complete. Fire Review is still open with status \"Withdrawn\".",
    "Agencies Remaining: 2 of 2 Fire Review (Withdrawn), Traffic Engineering Review",
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
@@ -2050,7 +2058,7 @@
   ],
   "first line": [
    "LM Agency Verification: In Review",
-   "Next Step: LM Agency Verification not ready to advance 1 of 3 reported subtasks explicitly complete. Fire Review is still open with status \"Not Required\". Inactive unfinished subtasks: Parks Review (status \"In Review\").",
+   "Next Step: Check the LM workflow in Accela LM Agency Verification not ready to advance 1 of 3 reported subtasks explicitly complete. Fire Review is still open with status \"Not Required\". Inactive unfinished subtasks: Parks Review (status \"In Review\").",
    "Agencies Remaining: 2 of 3 Fire Review (Not Required), Parks Review (In Review)",
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
@@ -2402,7 +2410,7 @@
    "Zoning Review, status date 11/20/2026",
    "No comment reported.",
    "Other Open Work (1)",
-   "Review: Building Code Review | Status: Not Required Task still open in Accela | Assigned To: Not Yet Assigned since 11/25/2026 | Department: Example Section | Status Date: 11/20/2026 | Age: 12 {(12 business days)} | Latest Comment: —"
+   "Review: Building Code Review | Status: Not Required Task still open in Accela | Assigned To: Unassigned since 11/25/2026 | Department: Example Section | Status Date: 11/20/2026 | Age: 12 {(12 business days)} | Latest Comment: —"
   ],
   "side": [
    "Contacts And Email",

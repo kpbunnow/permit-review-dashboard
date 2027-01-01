@@ -72,7 +72,7 @@ page scrolls sideways, and each action is there once. What was found:
 
 | # | Found | Kind | What becomes of it |
 |---|---|---|---|
-| 1 | Full Details of a permit in an Issued Permits queue does not say the queue's step, which the Action Center does | missing information | corrected in the presentation pull request |
+| 1 | Full Details of a permit in an Issued Permits queue does not say the queue's step, which the Action Center does | missing information | corrected in 7.98 |
 | 2 | Full Details of a Site Plan record says how far the agencies are, not the step; a Planning Review beside LM Agency Verification shows neither its step nor its person at the top | missing information | the same |
 | 3 | "Unassigned" in the filter, Copy List and the Action Center, "Not Yet Assigned" in the row's hover text and Full Details | two words for one fact | the same |
 | 4 | An empty view without any filter says "match this view and your filters" and offers Reset | wrong reason | the same |

@@ -598,6 +598,13 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
 
+## 7.98 The next step in Full Details
+
+- FND-03, TRIAL-186-P. Full Details of the Issued Permits queues and of Site Plan records says the Action Center's step; "Unassigned" replaces "Not Yet Assigned"; an empty list without a filter says so.
+- The maintainer's request of January 1, 2027: the Fire row of the certificate sign-offs names the building permit its task is recorded on, with its status. How a certificate is judged did not change.
+- Found by the independent review and corrected before the merge: a search for "unassigned" would have listed nearly every issued permit; an empty list from an old copy said that there is nothing now; a Site Plan record listed without a task had no step.
+- D-94: staff benefit: the same record says the same next step wherever staff read it.
+
 ## Foundation program (January 1, 2027)
 
 The maintainer's program of January 1, 2027. No staff package, no version: nothing here ships except FND-03, which has its own pull request.
