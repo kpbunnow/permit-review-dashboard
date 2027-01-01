@@ -20,7 +20,7 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Merged and built by CI | [7.97](HISTORY.md#797-rows-skipped) |
+| Merged and built by CI | [7.96](HISTORY.md#796-counting-lists-from-now) |
 | Package handed to maintainer | [7.96](HISTORY.md#796-counting-lists-from-now) on December 31, 2026, the approved production release. Its checks and publishing are not reported |
 | Staff use confirmed | 7.58 on December 26, 2026. No later publication confirmed |
 
@@ -88,6 +88,7 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 
 ## City PC checks
 
+- 7.96, pending: one session, [the sheet](../acceptance/CITY_PC_SESSION_7_96.md) (steps N-1, N-2, N-4 and N-5 of the reliability assessment).
 - 7.89 to 7.91, pending: the [Action Center checks](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md), once a staff package has them.
 - 7.87, pending. Compare a building permit without a professional, one with a professional, a sign permit and a trade waiting for its building permit. Check the card, balance and blockers against Accela. For a reissued permit verify the later issue date in Issued Permits and Certificate Of Occupancy and the trade dependency. Record counts and discrepancies only.
 

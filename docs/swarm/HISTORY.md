@@ -606,6 +606,9 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 ## 7.96 Counting lists from now
 
+- [#459](https://github.com/kpbunnow/permit-review-dashboard/pull/459) merged at `f79cc50`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53066512466/job/164327666773).
+- The production package (SHA-256 `221380ae081b126fec89267b0cf94a6afd6c9690460ecb7cddd1b0a44b4758d7`) was handed to the maintainer on December 31, 2026, with the maintainer's authorization. Sharing of the last check is off. Publishing is not reported.
+
 The maintainer's directive of December 31, 2026: V795-01 and V795-02, both with sharing off, too. Reproduced on 08edfac in the browser and with the page's functions before the change. No feature, no staff package.
 
 | Finding | On 7.95 | Now |
