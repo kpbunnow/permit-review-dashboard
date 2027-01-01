@@ -22,8 +22,8 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Latest development version | 8.03, Site Plan (D-138 to D-140). 8.02 stays the release candidate under test |
-| Latest merged revision | 8.02 at `53e1b08`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
+| Latest development version | 8.04, Issued Permits without Withdrawn and Revoked (D-141). 8.02 stays the release candidate under test |
+| Latest merged revision | 8.03 at `b11f7cf`, January 1, 2027, Site Plan (D-138 to D-140) (`git log -1 origin/main` tells a later one) |
 | Merged and built by CI | [8.02](HISTORY.md#802-the-release-candidate) |
 | Staff package built | 8.02, from `53e1b08`, on January 1, 2027 |
 | Package handed to maintainer | [8.02](HISTORY.md#802-the-release-candidate) on January 1, 2027, for the City computer checks. It takes the place of 7.96, whose publishing was never reported |

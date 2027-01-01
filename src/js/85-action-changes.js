@@ -36,7 +36,7 @@ var VISIT_RULES = 3;
 // Raise this whenever the rules of any list change in one of these ways (a test
 // compares tests/fixtures/visit_rules.json). An older page that is still open,
 // or was rolled back to, then never clears what a newer one keeps.
-var VISIT_ORDER = 2;
+var VISIT_ORDER = 3;
 var VISIT_STATE = /^([A-Z]{2,4}(-[A-Z]{2,14}){1,2}(,[A-Z]{2,4}(-[A-Z]{2,14}){1,2})*)?~\^?[0-9a-z]{0,7}(\/[0-9a-z]{1,7})?(;\^?[0-9a-z]{0,7}(\/[0-9a-z]{1,7})?)*~(([a-z]{1,6}\.[0-9a-z]{0,7}|-|\?)(,([a-z]{1,6}\.[0-9a-z]{0,7}|-|\?))*)?~[0-9]{0,3}~[dz]?$/;
 var VISIT_RECORD = /^[A-Za-z]{2,10}-[0-9]{4}-[0-9]{3,7}(-[A-Z0-9]{1,6})?$/;
 var VISIT_STATES_MAX = 6;
