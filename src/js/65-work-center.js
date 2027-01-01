@@ -275,7 +275,7 @@ function workOpen(t){
 function workHandoffs(p, tasks){
   var out = [];
   var ready = landReadinessFor(p);
-  var lost = ready.ready ? taskSourcesLost({track: "lu"}, false, intelContext(new Date(), STATE.reports || {})) : [];
+  var lost = ready.ready ? taskSourcesLost(p, {track: "lu"}, false, intelContext(new Date(), STATE.reports || {})) : [];
   if (ready.ready)
     out.push({
       type: "LM verification", lost: lost,
@@ -328,11 +328,11 @@ function workAdvice(p, tasks, person){
   // is part of what is said.
   function ask(list, owner, yours, text){
     var lost = [], open = list.filter(function(t){
-      var bad = taskSourcesLost(t, owner, ctx);
+      var bad = taskSourcesLost(p, t, owner, ctx);
       lost = lost.concat(bad);
       return !bad.length;
     });
-    if (open.length) { said.push(text(names(open))); firm = true; }
+    if (open.length) { said.push(text(names(open), open.length < list.length)); firm = true; }
     if (open.length < list.length) doubt(names(list.filter(function(t){ return open.indexOf(t) < 0; })), once(lost), yours);
     return open.length > 0;
   }
@@ -369,13 +369,13 @@ function workAdvice(p, tasks, person){
   else if (open.some(function(t){ return t.assignment === "unknown"; }))
     said.push("Current assignment is not reported for an open task; check Accela.");
   else if (!unsure) {
-    var general = function(){ return "Review the reported open tasks and coordinate with the assigned staff."; };
+    var general = function(what, some){ return "Review " + (some ? what : "the reported open tasks") + " and coordinate with the assigned staff."; };
     // Without a task, the reports that list the record; in no list, the main one.
     var views = tasks.length ? [] : searchAllViewsFor(permitMembershipRow(p), p, REVIEW_TYPES);
     var lost = tasks.length ? [] : once((views.length ? views : REVIEW_TYPES.slice(0, 1)).reduce(function(ids, v){
-      return ids.concat(taskSourcesLost({track: v.track}, false, ctx));
+      return ids.concat(taskSourcesLost(p, {track: v.track}, false, ctx));
     }, []));
-    if (tasks.length) ask(open.length ? open : tasks, false, false, general);
+    if (tasks.length) ask(open.length ? open : tasks, open.length > 0, false, general);
     else if (lost.length) doubt("this record", lost);
     else { said.push(general()); firm = true; }
   }

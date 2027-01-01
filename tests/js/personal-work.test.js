@@ -84,6 +84,32 @@ test('an unrelated report takes nothing away; the list of assignments does', () 
   assert.match(x.next, /^Reported as yours: Landmark Review\..*Not current: Assignments\.$/);
 });
 
+test('a Zoning Letter rests on the list of assignments alone, in My Work and in the shared decision', () => {
+  const MINE = 'ZONZL-2099-00030', WAITS = 'ZONZL-2099-00033';
+  // Its own list is old: nothing is advised.
+  for (const change of [OLD, { ok: false, stale: true }, { partial: true }, { source: 'file' }]) {
+    const s = open('reviews', 'Lee Placeholder', { tasks: change }), x = s.say(MINE, 'sign');
+    assert.match(x.primary, CHECK);
+    for (const t of everywhere(x)) { assert.doesNotMatch(t, GO); assert.match(t, /Reported as yours: Zoning Review\..*Not current: Assignments\./); }
+    s.D.WORK.person = 'Pat Example';
+    for (const id of [MINE, WAITS]) { const p = s.records.find(r => r.record_id === id), a = s.D.workAdvice(p, s.D.workTasks(p), 'Pat Example'); assert.equal(a.firm, false); assert.match(a.text, /^Refresh Data, or check Accela/); }
+  }
+  // Active Workflow never listed it: its being old takes nothing away.
+  const x = open('reviews', 'Lee Placeholder', { main: OLD }).say(MINE, 'sign');
+  assert.doesNotMatch(x.primary, CHECK); assert.ok(x.primary);
+  for (const t of everywhere(x)) { assert.match(t, GO); assert.doesNotMatch(t, CHECK); }
+  const s = open('reviews', '', { main: OLD }), ctx = s.D.intelContext(new Date(), s.reports), p = s.records.find(r => r.record_id === MINE);
+  const f = s.D.recordFindings(p, s.D.REVIEW_TYPES.filter(v => v.id === 'sign'), ctx)[0];
+  assert.equal(f.sourceState, 'current');
+  assert.deepEqual(Array.from(s.D.findingEvidence(f, ctx), e => e.source + ' ' + e.state), ['tasks known']);
+});
+
+test('the general sentence names only what is current, and needs the list of assignments', () => {
+  const x = open('reviews', 'Pat Example', { main: OLD }).say(MIXED, 'hist').next;
+  assert.match(x, /before acting on Zoning Review\. Not current: Active Workflow\. Review Landmark Review and coordinate with the assigned staff\.$/);
+  assert.match(open('reviews', 'Pat Example', { tasks: OLD }).say('BLDNRC-2099-00014', 'plan').next, /^Refresh Data, or check Accela, .*Not current: Assignments\.$/);
+});
+
 test('LM verification from an old copy stays a reported fact, with what to check first', () => {
   const lead = s => s.D.workGroups().find(g => g.handoffs.some(h => h.type === 'LM verification') && !g.owned.length).p.record_id;
   let s = open('sitePlan', 'Nobody Here'), id = lead(s), x = s.say(id, 'lu');

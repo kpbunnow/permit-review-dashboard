@@ -628,7 +628,7 @@ The maintainer's program of January 1, 2027: [#464](https://github.com/kpbunnow/
 | Kept: the page does not call them, tests and tools do | the 18 functions in [SAFEGUARDS.json](../SAFEGUARDS.json): registration checks, the record foundation F1 to F8 |
 | For the maintainer | none |
 
-**ARCH-07 (8.02)**, the maintainer's correction of January 1, 2027, and the end of the program. `workNext` asked no report whether it was current, and Full Details left its sentence out only when the open view's own step was in doubt: with a current Zoning and an old Historic report a person was still told to review Landmark Review, and the fold Reported Team Reviews always said it. `workAdvice` asks each task's own reports now (`taskSourcesLost`, which reads the Action Center's `intelSourceState`). 17 situations in `tests/js/personal-work.test.js`. #466 merged at `518ef33`.
+**ARCH-07 (8.02)**, the maintainer's correction of January 1, 2027, and the end of the program. `workNext` asked no report whether it was current, and Full Details left its sentence out only when the open view's own step was in doubt: with a current Zoning and an old Historic report a person was still told to review Landmark Review, and the fold Reported Team Reviews always said it. `workAdvice` asks each task's own reports now (`taskSourcesLost`, which reads the Action Center's `intelSourceState`). Found by V before the merge, older than this change: a Zoning Letter was judged by Active Workflow, which never lists it (`recordSource`). The 17 situations of the directive are in `tests/js/personal-work.test.js`. #466 merged at `518ef33`.
 
 ## 7.99 Empty lists from old copies
 

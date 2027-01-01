@@ -99,7 +99,7 @@ var PERMIT_FACTS = {
 // One fact with where it came from. `state` says whether it may be relied on:
 // a stale or conflicting value is still returned, and still marked.
 function permitFact(p, name, ctx){
-  var def = PERMIT_FACTS[name], source = typeof def.source === "function" ? def.source(p) : def.source;
+  var def = PERMIT_FACTS[name], source = recordSource(p, typeof def.source === "function" ? def.source(p) : def.source);
   var out = {name: name, label: def.label, recordKey: recordIdentity(p).key, source: source, state: "not reported", value: null, text: "", asOf: (ctx.reports[source] || {}).at || null};
   var have = intelSourceState(source, ctx);
   if (have === "unavailable") { out.state = "unavailable"; return out; }
@@ -331,7 +331,7 @@ function makeFinding(rule, x){
     category: rule.kind, group: actionGroupOf(rule.kind), priority: rule.priorityOf ? rule.priorityOf(x) : rule.priority,
     action: rule.action(x), explanation: rule.why(x), basis: rule.basis || "reported",
     sourceState: rule.sources.reduce(function(worst, id){
-      var s = intelSourceState(id, x.ctx);
+      var s = intelSourceState(recordSource(x.p, id), x.ctx);
       return s === "unavailable" || worst === "unavailable" ? "unavailable" : s === "stale" || worst === "stale" ? "stale" : "current";
     }, "current"),
     destination: x.view.id, staff: x.owner.name, owner: x.owner.state, actor: x.owner.actor, dept: x.t.dept || "", days: x.t.days, leads: rule.leads(x)
@@ -343,10 +343,13 @@ function trackReport(track){ return (REVIEW_TYPES.filter(function(v){ return v.t
 function assigneeSource(t, report){
   return t.track === "iss" ? "issuance" : (REVIEW_TRACKS[t.track] || {}).taskList ? report : "tasks";
 }
+// A Zoning Letter is in no report of reviews: the list of assignments has all
+// that is known of it, so it stands where a rule names the main report.
+function recordSource(p, id){ return id === "main" && p.from_task_list ? "tasks" : id; }
 // Those of them that are not current; `owner`: also the one of the assignee.
 // Of this task alone: another report being old says nothing about it (ARCH-07).
-function taskSourcesLost(t, owner, ctx){
-  var report = trackReport(t.track), from = assigneeSource(t, report);
+function taskSourcesLost(p, t, owner, ctx){
+  var report = recordSource(p, trackReport(t.track)), from = assigneeSource(t, report);
   return [report].concat(owner && from !== report ? [from] : []).filter(function(id){ return intelSourceState(id, ctx) !== "current"; });
 }
 function notCurrentText(ids){ return "Not current: " + ids.map(function(s){ return REPORT_SOURCES[s].label; }).join(", "); }
@@ -366,7 +369,7 @@ function intelRulesNow(rules, x){
   if (identity && identity.applies(x)) return x.first ? [identity] : [];
   var hits = rules.filter(function(r){ return !r.gate && r.applies(x); });
   var said = hits.filter(function(r){
-    var bad = r.kind === "source" ? [] : (r.needs || r.sources).filter(function(s){ return intelSourceState(s, x.ctx) !== "current"; });
+    var bad = r.kind === "source" ? [] : (r.needs || r.sources).map(function(s){ return recordSource(x.p, s); }).filter(function(s){ return intelSourceState(s, x.ctx) !== "current"; });
     if (r.leads(x)) bad.forEach(function(s){ if (lost.indexOf(s) < 0) lost.push(s); });
     return !bad.length;
   });
