@@ -733,7 +733,7 @@ remaining subtask and its department. Staff and department filters match that
 same subtask.
 
 A record with missing or conflicting details, or an inactive unfinished
-subtask with a status, is never listed here; it stays in **Check LM Workflow**. When the
+subtask that shows a status, a comment or a person who acted on it, is never listed here; it stays in **Check LM Workflow**. When the
 last subtask is completed, the record moves to **LM Ready To Advance** on the
 next refresh. There is no deadline for this queue.
 No alert does not prove that no record is ready; check the load state and

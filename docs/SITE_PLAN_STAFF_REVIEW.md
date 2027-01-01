@@ -74,3 +74,11 @@ stop, and when they go to Accela. Then ask.
 
 Changes to what counts as ready, waiting or late are made only from these answers. Questions 1 and 2, and agencies never
 activated, were decided by the maintainer on January 1, 2027 (D-138 to D-140, 8.03): staff only confirm them.
+
+Counts of January 1, 2027, for the other questions:
+
+- **3, Issuance:** of 133 open tasks, all blank, 127 are on Approved records and 6 on Final Approval Granted. Of the
+  tasks reached on records opened in 2022 to 2025, 744 were finished and 658 are still open.
+- **4, LM Agency Review:** 1,519 agencies of finished rounds were never activated either, so the rule of D-140 would fit.
+- **6, older records:** 65 that are in agency, plan or final review, or wait for information or a redraft, have a date in the last 12 months.
+- **7, no open task to show:** none of the 346 listed records is in that state.
