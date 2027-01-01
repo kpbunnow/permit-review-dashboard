@@ -20087,7 +20087,7 @@ function decisionDoubtHtml(f){ return decisionInDoubt(f) ? drawerSub(f.explanati
 function drawerDecisionHtml(p, view, t, tasks, lead){
   var cells = [], v = t && t.track === "cof" ? p.cof_item.verdict : null;
   // What to do is the Action Center's own answer, asked once for this window.
-  var own = t || view.track === "lu" ? recordDecision(p, view, t, intelContext(new Date(), STATE.reports || {})) : null;
+  var own = t || p.has_lu ? recordDecision(p, view, t, intelContext(new Date(), STATE.reports || {})) : null;
   function step(more){ cell("Next Step", (own ? '<strong>' + esc(own.action) + '</strong>' + decisionDoubtHtml(own) : '') + (more || ''), "dd-next"); }
   function cell(label, html, cls){ cells.push('<div class="dd-cell' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
   if (t) cell(t.label, decisionStatusHtml(p, t, view.track === t.track && t.track !== "lu" &&
@@ -20111,7 +20111,8 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     var lm = landUseReadyHtml(p, true), left = landRemaining(p, tasks);
     var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t, own), said = cells.length;
     // My work's sentence: under the next step, or beside the person without one.
-    var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
+    // In doubt, nobody is told to review anything.
+    var mine = t && WORK.person && !decisionInDoubt(own) ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
     // A Site Plan record's next step is what its LM workflow says; where it
     // has no LM review, its own task's.
     // FND-03: first the step itself, then how far the agencies are.
@@ -21285,7 +21286,8 @@ function emptyStateText(f, inType){
   // other record is loaded and whatever was chosen (ARCH-01A).
   var decide = viewListSources(f.rt);
   var gap = viewCompleteness(f.rt, STATE.reports, new Date()).filter(function(c){ return decide.indexOf(c.id) >= 0; })[0];
-  return emptyAnswer(f, inType, gap) + (gap && inType !== 0 && STATE.permits.length ? " Some may be missing: " + gap.detail : "");
+  var said = emptyAnswer(f, inType, gap);
+  return said + (gap && said.indexOf(gap.detail) < 0 ? " Some may be missing: " + gap.detail : "");
 }
 // Why nothing is listed, once every report that decides the list has answered.
 function emptyAnswer(f, inType, gap){
@@ -21302,7 +21304,8 @@ function emptyAnswer(f, inType, gap){
     (siteApprovalGap() ? ", in the copy shown. That copy may be out of date." : ".");
   if (f.view.readyQueue && f.preset === "bpapproved") return sourceWait((STATE.reports || {}).siteApprovals) ?
     "The building plans approved at Site Plan locations are still loading or could not be loaded, so this queue may be incomplete." :
-    "No records within the current filters have a building plan approved at their location.";
+    "No records within the current filters have a building plan approved at their location" +
+    (siteApprovalGap() ? ", in the copy shown. That copy may be out of date." : ".");
   if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
   var noun = f.view.noun || "permits";

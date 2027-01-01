@@ -96,10 +96,11 @@ test('ARCH-03: a new view on a track that exists needs its entry alone', () => {
 // My work or Inspections showed no next step while the Action Center had one,
 // and a copy that was old advised as if it were current.
 const ASK = 'var asked = emailChoices; emailChoices = function(how, b){ if (how !== "__ask") return asked.apply(this, arguments);' +
-  ' var t = drawerTask(b[0], b[1], drawerTasks(b[0], b[1])); if (!t) return null;' +
-  ' var f = recordDecision(b[0], b[1], t, intelContext(new Date(), STATE.reports)); return {id: t.id, track: t.track, action: f && f.action, html: drawerDecisionHtml(b[0], b[1], t, drawerTasks(b[0], b[1]), null)}; };';
+  ' var t = drawerTask(b[0], b[1], drawerTasks(b[0], b[1])); if (!t && !b[0].has_lu) return null; WORK.person = "Sam Test";' +
+  ' var html = drawerDecisionHtml(b[0], b[1], t, drawerTasks(b[0], b[1]), null); WORK.person = "";' +
+  ' return {id: t ? t.id : "", track: t ? t.track : "lu", ready: !!t && t.cat === CAT_READY, html: html, action: (recordDecision(b[0], b[1], t, intelContext(new Date(), STATE.reports)) || {}).action}; };';
 for (const state of ['current', 'old', 'two records']) test('ARCH-02: the next step is the Action Center\'s from whichever view it is opened (' + state + ')', () => {
-  let n = 0;
+  let n = 0, without = 0, issuing = 0;
   for (const name of Object.keys(W.WORLDS)) {
     const s = W.world(name, ASK), D = s.D;
     if (state === 'old') for (const id of Object.keys(s.reports)) s.reports[id].at = new Date(Date.now() - 80 * 3600e3);
@@ -108,15 +109,22 @@ for (const state of ['current', 'old', 'two records']) test('ARCH-02: the next s
     for (const p of s.records) for (const v of D.REVIEW_TYPES) {
       const got = D.emailChoices('__ask', [p, v]), all = (found.get(p.record_id) || []).filter(f => f.leads);
       if (!got) continue;
-      const own = all.filter(f => f.task.id === got.id && f.task.track === got.track);
+      let own = all.filter(f => f.task.id === got.id && f.task.track === got.track);
+      // At Permit Issuance the issuance task answers for the review.
+      if (!own.length && got.ready) { own = all.filter(f => f.destination === v.id && f.task.track === 'iss'); if (own.length) issuing++; }
       if (!own.length) continue;
       const where = p.record_id + ' from ' + v.id;
       assert.ok(own.some(f => f.action === got.action), where + ': ' + own[0].action + ', Full Details ' + got.action);
-      if (state !== 'current') assert.match(got.html, state === 'old' ? /<strong>Refresh Data, or check Accela/ : /<strong>Check record identity/, where);
+      if (state !== 'current') {
+        assert.match(got.html, state === 'old' ? /<strong>Refresh Data, or check Accela/ : /<strong>Check record identity/, where);
+        assert.doesNotMatch(got.html, /Your next action/, where);
+      }
+      if (got.track === 'isd') assert.match(got.html, /Counted from the issue date|dd-age is-nodate/, where);
+      if (!got.id) without++;
       n++;
     }
   }
-  assert.ok(n > 500, n + ' compared');
+  assert.ok(n > 500 && without > 50 && (issuing > 10 || state !== 'current'), [n, without, issuing] + ' compared');
 });
 
 test('FND-03: a Site Plan step is the Action Center\'s, without a task, in an old copy and in doubt', () => {
