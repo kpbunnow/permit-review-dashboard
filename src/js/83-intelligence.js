@@ -293,7 +293,7 @@ registerIntelRule(intelSourceGate("PI-INT-SOURCE", "itk", "Intake", ["intake"], 
 
 // The two gates of a list (R2). Two records under one number, or a copy that is
 // old, downloaded or could not be refreshed, leave nothing to advise but this.
-var INTEL_IDENTITY_ACTION = "Check record identity";
+var INTEL_IDENTITY_ACTION = "Check record identity", INTEL_SOURCE_ACTION = "Refresh Data, or check Accela";
 function intelIdentityWhy(){ return "The reports disagree on which Accela record this is; verify it in Accela"; }
 function intelIdentityGate(id, track, what, sources, facts){
   return {id: id, track: track, exception: "EX10", name: what + ": conflicting record identity", kind: "verify", priority: 2, gate: "identity", sources: sources, facts: facts,
@@ -303,8 +303,8 @@ function intelIdentityGate(id, track, what, sources, facts){
 function intelSourceGate(id, track, what, sources, facts){
   return {id: id, track: track, exception: "", name: what + ": data is not current", kind: "source", priority: 3, gate: "source", sources: sources, facts: facts,
     when: "Something can be said of a record in " + what + " only from a report that is missing, old, downloaded or could not be refreshed", applies: function(){ return false; }, leads: function(){ return true; },
-    action: function(){ return "Refresh Data, or check Accela"; },
-    why: function(x){ return "Not current: " + (x.lost || []).map(function(s){ return REPORT_SOURCES[s].label; }).join(", "); }};
+    action: function(){ return INTEL_SOURCE_ACTION; },
+    why: function(x){ return notCurrentText(x.lost || []); }};
 }
 
 // The existing age limits (thresholdsFor), never a new one: "alert", "warn"
@@ -337,12 +337,24 @@ function makeFinding(rule, x){
     destination: x.view.id, staff: x.owner.name, owner: x.owner.state, actor: x.owner.actor, dept: x.t.dept || "", days: x.t.days, leads: rule.leads(x)
   };
 }
+// The reports a task rests on: the one that lists it, and the one that names
+// its assignee.
+function trackReport(track){ return (REVIEW_TYPES.filter(function(v){ return v.track === track; })[0] || {}).report || "main"; }
+function assigneeSource(t, report){
+  return t.track === "iss" ? "issuance" : (REVIEW_TRACKS[t.track] || {}).taskList ? report : "tasks";
+}
+// Those of them that are not current; `owner`: also the one of the assignee.
+// Of this task alone: another report being old says nothing about it (ARCH-07).
+function taskSourcesLost(t, owner, ctx){
+  var report = trackReport(t.track), from = assigneeSource(t, report);
+  return [report].concat(owner && from !== report ? [from] : []).filter(function(id){ return intelSourceState(id, ctx) !== "current"; });
+}
+function notCurrentText(ids){ return "Not current: " + ids.map(function(s){ return REPORT_SOURCES[s].label; }).join(", "); }
 // Who has the finding's task: taskOwner's answer, or "stale" when the report
 // that names the assignee is not current.
 function intelOwner(t, view, ctx){
   if (t.none) return {state: "none", name: "", actor: ""};
-  var owner = taskOwner(t), from = (REVIEW_TRACKS[t.track] || {}).taskList ? view.report || "main" : "tasks";
-  if (t.track === "iss") from = "issuance";
+  var owner = taskOwner(t), from = assigneeSource(t, view.report || "main");
   return (owner.state === "assigned" || owner.state === "unassigned") && intelSourceState(from, ctx) !== "current" ? Object.assign(owner, {state: "stale"}) : owner;
 }
 // The rules of one task that may be said now. Advice whose reports are not

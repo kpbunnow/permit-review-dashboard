@@ -20,8 +20,8 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Latest development version | 8.01, in [#466](https://github.com/kpbunnow/permit-review-dashboard/pull/466) |
-| Latest merged revision | 8.00 at `378caff`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
+| Latest development version | 8.02, in review (ARCH-07) |
+| Latest merged revision | 8.01 at `518ef33`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
 | Merged and built by CI | [7.99](HISTORY.md#799-empty-lists-from-old-copies) |
 | Staff package built | 7.96, from `f79cc50`, on December 31, 2026. No later version has one |
 | Package handed to maintainer | [7.96](HISTORY.md#796-counting-lists-from-now) on December 31, 2026, the approved production release. Its checks and publishing are not reported |

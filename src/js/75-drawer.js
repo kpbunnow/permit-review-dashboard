@@ -414,8 +414,9 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     var lm = landUseReadyHtml(p, true), left = landRemaining(p, tasks);
     var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t, own), said = cells.length;
     // My work's sentence: under the next step, or beside the person without one.
-    // In doubt, nobody is told to review anything.
-    var mine = t && WORK.person && !decisionInDoubt(own) ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
+    // Beside a step in doubt only what rests on other, current reports (ARCH-07).
+    var advice = t && WORK.person ? workAdvice(p, workTasks(p), WORK.person) : null;
+    var mine = advice && (advice.firm || !decisionInDoubt(own)) ? drawerSub(advice.text) : '';
     // A Site Plan record's next step is what its LM workflow says; where it
     // has no LM review, its own task's.
     // FND-03: first the step itself, then how far the agencies are.

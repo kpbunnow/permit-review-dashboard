@@ -241,7 +241,10 @@ Differences that are meant:
   first. Where it asks nothing, the other views that list the record do.
 - The Issued Permits list has no recommendation of its own; its six queues do.
 - My work's sentence about the chosen person (`workNext`) says which open tasks are
-  theirs, beside the next step, and is left out while the data is in doubt.
+  theirs, beside the next step. It advises a task only while that task's own
+  reports are current (`taskSourcesLost`: the one that lists it and the one that names
+  its assignee), whatever view is open; else it names the task and what to check
+  (ARCH-07). Two records under one number leave only their identity to check.
 - "Waiting On" (the applicant, another review) is shown in place of a next
   step, unless the applicant is overdue or the data is in doubt.
 

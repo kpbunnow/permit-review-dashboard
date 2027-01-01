@@ -45,6 +45,8 @@ const MUTANTS = [
   ['mail-unusable', '72-contacts.js', 'if (!usableEmail(addr)) return;', 'if (!addr) return;', MAIL],
   ['mail-two-people', '72-contacts.js', 'if (list.length > 1 || (address && address !== list[0].toLowerCase())) return -1;', 'if (list.length > 1) return -1;', MAIL.concat('intelligence')],
   ['mail-conflict', '72-contacts.js', 'if (identityConflict(p) || p.iss_conflict) return "Sources disagree";', '', MAIL],
+  ['personal-old-report', '65-work-center.js', 'return !bad.length;', 'return true;', ['personal-work']],
+  ['personal-assignee', '83-intelligence.js', 'owner && from !== report ? [from]', 'false ? [from]', ['personal-work']],
   ['seen-gone', '85-action-changes.js', 'if (is[id] === undefined && !present.has(id) && !listed(id, v.id)) add(', 'if (false) add(', SEEN],
   ['seen-other-list', '85-action-changes.js', 'if (is[id] === undefined && !present.has(id) &&', 'if (is[id] === undefined &&', SEEN],
   ['seen-older-data', '85-action-changes.js', 'if (visitOlder(before, now)) return', 'if (false) return', SEEN],

@@ -128,6 +128,7 @@ function workCoordinationSummary(p){
     workCoverage(),
     landUseWindowNote()
   ]
+    .concat(identityConflict(p) ? [INTEL_IDENTITY_ACTION + ": " + intelIdentityWhy() + "."] : [])
     .concat(
       Object.keys(REPORT_SOURCES).map(function(id){
         var m = (STATE.reports || {})[id];
@@ -156,7 +157,7 @@ function workCoordinationSummary(p){
     )
     .concat(
       workHandoffs(p, tasks).map(function(h){
-        return "Handoff: " + h.type + " — " + h.reason + " Next owner: " + h.owner;
+        return "Handoff: " + h.type + " — " + h.reason + " " + h.doubt + "Next owner: " + h.owner;
       })
     )
     .concat(["Other open reviews may run in parallel; they are not necessarily blockers."])

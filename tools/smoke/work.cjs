@@ -198,6 +198,26 @@ module.exports = async function (scenario, origin) {
       await upload({bad:true});await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('Invalid backup'));assert.equal(await p.locator('#workImportPreview').isVisible(),false);
     });
 
+    await scenario("ARCH-07: an old or failed report takes back the advice on its own tasks, and a refresh gives it back", async p => {
+      const ready=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);let fail=false;
+      await p.route('**/db/tasks.xml',r=>fail?r.fulfill({status:503,body:'Synthetic outage'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:tasksXml}));
+      await p.goto(origin);await count(p,4);await ready();
+      await p.locator('#workCenterBtn').click();await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});
+      await p.locator('#workBuckets [data-work-bucket=action]').click();
+      const card=p.locator('.work-record[data-work-record]').first();
+      assert.match(await card.innerText(),/Your next action: review /);
+      fail=true;await p.locator('#refreshBtn').click();await ready();
+      assert.match(await card.innerText(),/Reported as yours: .*Refresh Data, or check Accela, before acting on it\. Not current: Assignments/);
+      await p.locator('#workLayout').selectOption('table');
+      assert.match(await p.locator('.work-compact').first().innerText(),/Reported as yours: /);
+      await p.locator('[data-work-act=details]').first().click();await p.locator('#drFold-team').click();
+      const text=await p.locator('#drawerBody').innerText();
+      assert.match(text,/Reported as yours: /);assert.match(text,/Pat Reviewer\s*\(you\)/);assert.doesNotMatch(text,/Your next action/);
+      await p.locator('#drawerClose').click();
+      fail=false;await p.locator('#refreshBtn').click();await ready();
+      assert.match(await p.locator('.work-compact').first().innerText(),/Your next action: review /);
+    });
+
     await scenario("daily work spans reports, persists personal tracking and exposes team workload", async p => {
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:fs.readFileSync(path.join(root,'tests/fixtures/land_use_report.xml'),'utf8')}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);

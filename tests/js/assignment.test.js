@@ -9,6 +9,8 @@ const {load} = require('./harness');
 function domain() {
   const D = load({document:{readyState:'loading',addEventListener(){},querySelector(){return {value:'plan'};}}});
   D.STATE.today = new Date(2026, 11, 8);
+  const now = {at: new Date(), ok: true, source: 'server'};
+  D.STATE.reports = {main: now, tasks: now};
   return D;
 }
 function tasksXml(rows) {
