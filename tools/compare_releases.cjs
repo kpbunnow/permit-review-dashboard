@@ -200,18 +200,19 @@ function compare(oldRun, newRun){
   return out;
 }
 
+// The source button is re-enabled before the batched render runs.
+// Observe the actual queue in the local test copies only.
+function instrument(file){
+  const marker = 'var _reportPaintBatches = new Map();';
+  return fs.readFileSync(file, 'utf8').replace(marker, marker + 'window.__comparePaints = _reportPaintBatches;');
+}
+
 async function main(){
   const [oldFile, newFile, outFile] = process.argv.slice(2);
   if (!oldFile || !newFile) throw Error('Usage: node tools/compare_releases.cjs OLD.html NEW.html [OUT.json]');
   const {chromium} = require('playwright');
   const {launchOffline} = require('./offline_browser.cjs');
   const browser = await launchOffline(chromium);
-  // The source button is re-enabled before the batched render runs.
-  // Observe the actual queue in the two local test copies only.
-  function instrument(file){
-    const marker = 'var _reportPaintBatches = new Map();';
-    return fs.readFileSync(file, 'utf8').replace(marker, marker + 'window.__comparePaints = _reportPaintBatches;');
-  }
   const oldHtml = instrument(oldFile), newHtml = instrument(newFile);
   const report = {now: NOW, scenarios: {}};
   let total = 0;
@@ -233,4 +234,4 @@ async function main(){
   console.log('\n' + total + ' differences in ' + Object.keys(SCENARIOS).length + ' scenarios');
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports = {SCENARIOS, ANSWERS, compare, plain};
+module.exports = {SCENARIOS, ANSWERS, compare, plain, settle, readEverything, intakeSchema, instrument};

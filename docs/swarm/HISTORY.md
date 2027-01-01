@@ -611,7 +611,9 @@ The maintainer's directive of December 31, 2026: V795-01 and V795-02, both with 
 - Found by V, only with sharing on, in 7.95 too: an answer of the file that came after another window had taken a mark back put the mark on again until the next refresh. Such an answer is not used now; the window asks again.
 - Known limits: a window closed within milliseconds of saving, and a 7.95 window still open beside a 7.96 one, have no number to wait for.
 - Decided by the coordinator: any change of the last check, also in another list, refuses a start that waits. Selecting it again is one click; a wrong start cannot be taken back.
+- Known limit, too: no room in the browser's storage for the new numbers.
 - Not tested: a real Windows share (A15).
+- [#459](https://github.com/kpbunnow/permit-review-dashboard/pull/459) merged at `f79cc50` after three holds by the reviewer. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53066512466/job/164327666773).
 
 ## 7.95 Corrections after an independent review of 7.94
 

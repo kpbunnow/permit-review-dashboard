@@ -181,8 +181,15 @@ class ScalesLinearly(unittest.TestCase):
     def assert_linear(self, fn, small=2000, factor=4, limit=8.0):
         rows_small, rows_large = synthetic_actuals(small), synthetic_actuals(small * factor)
         fn(rows_small)                      # warm imports and caches
-        a = best_of(lambda: fn(rows_small))
-        b = best_of(lambda: fn(rows_large))
+        # Measured again when it looks slow: beside other programs a 6 ms reading
+        # was held up and the check failed with nothing wrong. A rule that is
+        # really slow is slow each time. (thread_time is no answer: on Windows
+        # it moves in steps of 15.6 ms.)
+        for _ in range(3):
+            a = best_of(lambda: fn(rows_small))
+            b = best_of(lambda: fn(rows_large))
+            if b / max(a, 1e-6) < limit:
+                break
         self.assertLess(b / max(a, 1e-6), limit, "%d rows took %.3fs, %d rows %.3fs" % (small, a, small * factor, b))
 
     def test_changed_types_do_not_scan_unrelated_permits(self):

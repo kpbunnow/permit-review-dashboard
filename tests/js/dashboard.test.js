@@ -138,6 +138,8 @@ test("email helpers validate, de-duplicate and block header injection", () => {
   assert.deepEqual([...D.splitEmails("a@x.com; A@X.com, bad, b@y.org")], ["a@x.com", "b@y.org"]);
   assert.equal(D.mailtoHref("a@x.com;b@y.org"), "mailto:a@x.com;b@y.org");
   assert.equal(D.mailtoHref("person@example.com?bcc=someone@example.net"), "");
+  // A "+" left as it is reads as a space in some mail programs: another address.
+  assert.equal(D.mailtoHref("pat+city@example.com"), "mailto:pat%2Bcity@example.com");
 });
 
 test("permit prefixes", () => {

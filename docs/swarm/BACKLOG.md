@@ -20,7 +20,7 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Merged and built by CI | [7.95](HISTORY.md#795-corrections-after-an-independent-review-of-794) |
+| Merged and built by CI | [7.96](HISTORY.md#796-counting-lists-from-now) |
 | Package handed to maintainer | [7.86](HISTORY.md#786-closed-permits-leave-issued-permits), checks reported fine without counts |
 | Staff use confirmed | 7.58 on December 26, 2026. No later publication confirmed |
 
@@ -45,11 +45,13 @@ The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). Firs
 | TRIAL-174-P | P / V | My Work & Team does not list a task as newly reported when it is first assigned to the person as a doubt about its record ends (`workObservedTask`) | 7.92 | It is listed once; a doubt that starts and ends without a change of person still lists nothing |
 | TRIAL-176-P | P / V | A permit the issuance data already has at Permit Issuance while the active workflow report does not: Building Code and Zoning advise nothing for it (`83a-intelligence-rules.js`, rules NEXT and ISSUANCE) | 7.93 | It gets the issuance advice, or a notice to refresh |
 | TRIAL-182-P | P / V | A list near 8,000 records whose last check, with records that left, passes that number starts again at the next start; the page says so, and its unmarked changes are lost (`visitClean`). Lists compared now have hundreds | 7.95; a list of several thousand | It keeps its changes, or is said to be too long before anything is lost |
+| TRIAL-183-P | P / V | RA-01 of the [reliability assessment](../maintenance/RELIABILITY_ASSESSMENT_7_96.md): after changing lists inside a section, "N rows skipped" can be the previous list's number (`80-filtering.js`). No count, card or status is wrong | the maintainer's approval | `endurance.cjs --strict` passes; a browser scenario |
+| TRIAL-184-V | maintainer | Add the on-request reliability audit to V's instructions? Proposed text in the same assessment (M7) | the maintainer's decision | Answered |
 | TRIAL-181-P | P / V | Last check: the note after an Undo or a mark can name the wrong reason when another window identified or moved the record meanwhile (`85-action-changes.js`); it hides no change | 7.95 | The note gives the reason |
 | TRIAL-180-P | P / V | Two people with the same first initial and last name have one code: a change from one to the other is not under Changed, and the page names the pair only while both have work in the lists (`staffAlike`, `84-action-center.js`). No approved query returns a stable staff id (V794-05) | 7.95; a source with a stable id, or the maintainer's word to keep more about a person | Such a change is shown, or the warning no longer depends on the first person still having work |
 | TRIAL-178-P | P / V | With old intake data, Full Details names an action for an overdue applicant where the Action Center asks for a refresh | 7.93 | Both say the same |
 | TRIAL-179-S | S / V | GitHub's run on `main` failed when a runner could not reach packages.microsoft.com to install the browser (run 53022052111, no seed) | a second such failure | A failed install is named as one; a change of the workflow needs the maintainer |
-| TRIAL-175-C | maintainer and City IT | The [folder for the last check](../DESKTOP_APP.md#one-last-check-on-every-computer-794) (D-136; built in 7.94, off) | a folder staff can write to, beside the update folder: the one named on December 31, 2026 lies inside it, which the app refuses, because staff must not be able to write there | On two City computers one person sees the same Changed list; a second person's marks do not touch it |
+| TRIAL-175-C | maintainer and City IT | The [folder for the last check](../DESKTOP_APP.md#one-last-check-on-every-computer-794) (D-136; built in 7.94, off) | a folder staff can write to, beside the update folder: chosen by the maintainer on January 1, 2027, and given only when a package is built | On two City computers one person sees the same Changed list; a second person's marks do not touch it |
 ## Then
 
 Every row is **proposed**. The order is the maintainer's of December 23, 2026

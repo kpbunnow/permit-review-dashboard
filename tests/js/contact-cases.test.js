@@ -539,3 +539,12 @@ test('D-35: contacts loaded long ago say when, with and without a contact', () =
   assert.deepEqual(say(241), ['Contacts were last loaded 4 hours ago, with no contact for this permit. Refresh Data to check again.',
     'Contacts were last loaded 4 hours ago. Refresh Data to check again.']);
 });
+
+test('D-35: no address is ticked by the page while two reports disagree about which record it is', () => {
+  const D = load(), now = new Date(), live = {ok: true, loading: false, requested: true, source: 'server', freshness: 'live', via: 'database', at: now};
+  D.STATE.reports = {main: live, issuance: live};
+  const p = {record_id: 'BLDRES-2099-00001', contacts: {}, designers: {}};
+  const before = D.autoTickDoubt(p, now);
+  assert.notEqual(before, 'Sources disagree');
+  assert.equal(D.autoTickDoubt(Object.assign({}, p, {iss_conflict: true}), now), 'Sources disagree');
+});
