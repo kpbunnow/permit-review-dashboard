@@ -651,8 +651,9 @@ function emptyStateText(f, inType){
   var noun = f.view.noun || (f.track === "lu" ? "records" : "permits");
   if (STATE.permits.length === 0) return "No " + noun + " in this report. Refresh Data to check again later.";
   // Nothing is filtered away: there is nothing to reset (FND-03). An old or
-  // partial copy cannot say what is there now.
-  var gap = inType === 0 && viewCompleteness(f.rt, STATE.reports, new Date())[0];
+  // partial copy of a report that decides the list (not its contacts) cannot.
+  var decide = viewListSources(f.rt);
+  var gap = inType === 0 && viewCompleteness(f.rt, STATE.reports, new Date()).filter(function(c){ return decide.indexOf(c.id) >= 0; })[0];
   if (gap) return "No " + noun + " are in the copy shown, but some may be missing: " + gap.detail + " Refresh Data to check again.";
   if (inType === 0) return "No " + noun + " are in this view now." + (f.term && !f.allViews ? " To look through every loaded record, tick All Views beside the search." : "");
   return "No " + noun + " match this view and your filters. Reset Filters or open another view." +
