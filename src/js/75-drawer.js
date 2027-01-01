@@ -391,10 +391,13 @@ function drawerClock(p, view, t){
 }
 
 // The Action Center's recommendation for the task the window leads with, so
-// the two never say different things.
+// the two never say different things. Without a task (a Site Plan record listed
+// for its LM workflow) the one for the record. Two records under one number
+// concern all its tasks, though the engine says so only at the first.
 function drawerFinding(p, view, t){
-  var of = view.track === t.track ? view : REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0];
-  return !of ? null : recordFindings(p, [of], intelContext(new Date(), STATE.reports || {})).filter(function(f){ return f.leads && f.task.id === t.id; })[0] || null;
+  var track = t ? t.track : "lu", of = view.track === track ? view : REVIEW_TYPES.filter(function(x){ return x.track === track; })[0];
+  var all = !of ? [] : recordFindings(p, [of], intelContext(new Date(), STATE.reports || {})).filter(function(f){ return f.leads; });
+  return all.filter(function(f){ return !t || f.task.id === t.id || f.action === INTEL_IDENTITY_ACTION; })[0] || null;
 }
 
 // "Where it stands": the same answers in the same places for every
@@ -432,14 +435,14 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     // FND-03: first the step itself, in the Action Center's words, then how far
     // the agencies are.
     if (lm && (!t || t.track === "lu")) {
-      own = t && drawerFinding(p, view, t);
+      own = drawerFinding(p, view, t);
       cell("Next Step", (own ? '<strong>' + esc(own.action) + '</strong>' : '') + lm + mine, "dd-next");
     }
     else if (lm) cell("Next Step", lm + (!next ? '' : next.label === "Next Step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>') + mine, "dd-next");
     else if (next) cell(next.label, next.html + mine, "dd-next");
     else if (issuance) cell("Next Step", issuanceTextHtml(p, issuance.text), "dd-next");
     // The City's own open review: what the Action Center says to do (PI5).
-    else if (t) {
+    else if (t || view.track === "lu") {
       own = drawerFinding(p, view, t);
       if (own) cell("Next Step", '<strong>' + esc(own.action) + '</strong>' + mine, "dd-next");
     }

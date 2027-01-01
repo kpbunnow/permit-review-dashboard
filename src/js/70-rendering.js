@@ -1115,7 +1115,7 @@ function buildSearchBlob(p, contacts, designers){
     (cached && cached[track] ? cached[track] : reviewTasks(p, track)).forEach(function(task){
       if (!def.searchInRecord) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
-      if (!task.rev) parts.push("Unassigned", "Not Yet Assigned", "Waiting To Be Assigned");   // the old wordings still find it
+      if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the older wordings still find it; "unassigned" below
       // Site Plan only: a permit can be in Building Code and Online Permits at
       // once, so there "unassigned" would list some of the rows that say it,
       // and rows in the other view that do not. Their Queue list has the choice.

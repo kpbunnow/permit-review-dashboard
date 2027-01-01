@@ -650,7 +650,10 @@ function emptyStateText(f, inType){
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
   var noun = f.view.noun || (f.track === "lu" ? "records" : "permits");
   if (STATE.permits.length === 0) return "No " + noun + " in this report. Refresh Data to check again later.";
-  // Nothing is filtered away: there is nothing to reset (FND-03).
+  // Nothing is filtered away: there is nothing to reset (FND-03). An old or
+  // partial copy cannot say what is there now.
+  var gap = inType === 0 && viewCompleteness(f.rt, STATE.reports, new Date())[0];
+  if (gap) return "No " + noun + " are in the copy shown, but some may be missing: " + gap.detail + " Refresh Data to check again.";
   if (inType === 0) return "No " + noun + " are in this view now." + (f.term && !f.allViews ? " To look through every loaded record, tick All Views beside the search." : "");
   return "No " + noun + " match this view and your filters. Reset Filters or open another view." +
     (f.term && !f.allViews ? " To look through every loaded record, tick All Views beside the search." : "");

@@ -36,7 +36,7 @@ test('the card line has no labels and no status date; the status is a pill', () 
   assert.match(trackHtml(row, 'zon'), /st-pill st-warn">Revisions Needed/);
 });
 
-test('an unassigned task says Unassigned, and the older wordings still search', () => {
+test('an unassigned task says Unassigned, and the older wordings still search; that word is the Queue choice', () => {
   const D = domain();
   const p = permit(D, {plan_reviewer: '', has_zon: false});
   // Assignment is "known" only from the live task list: an active task with nobody on it.
@@ -50,7 +50,8 @@ test('an unassigned task says Unassigned, and the older wordings still search', 
   assert.match(trackHtml(row, 'plan'), /title="Assigned To: Unassigned"[^>]*>.*<span class="kv-none" aria-hidden="true">\u2014<\/span><span class="visually-hidden">Unassigned<\/span>/);
   assert.doesNotMatch(row, /Waiting To Be Assigned<\/span>/);
   const blob = D.buildSearchBlob(p, [], []);
-  assert.match(blob, /unassigned/);
+  // 7.63: a permit can be in two views, so "unassigned" would list rows that do not say it.
+  assert.doesNotMatch(blob, /unassigned/);
   assert.match(blob, /not yet assigned/);
   assert.match(blob, /waiting to be assigned/);
 });

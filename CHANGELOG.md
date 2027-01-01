@@ -2,7 +2,7 @@
 
 ## 7.98
 
-- **Full Details says the next step** for a permit in one of the Issued Permits queues, such as Follow up: no inspection yet, and for a Site Plan record, such as Wait for the agencies. They are the words of the Action Center. A Site Plan task beside LM Agency Verification also shows who it is assigned to.
+- **Full Details says the next step** for a permit in one of the Issued Permits queues, such as Follow up: no inspection yet, and for a Site Plan record, such as Wait for the agencies or Check the LM workflow in Accela. They are the words of the Action Center. A Site Plan task beside LM Agency Verification also shows who it is assigned to.
 - **Unassigned** is now the one wording for work that nobody has. The hover text and Full Details said Not Yet Assigned. A search for the old words still finds it.
 - **Certificate Of Occupancy.** In Full Details the Fire row of the sign-offs shows the permit number where the fire inspection is recorded: the building permit itself, as a workflow task.
 - A list that is empty without any filter says so, and no longer asks you to reset the filters.
