@@ -37,8 +37,8 @@ The maintainer's program FND-01 to FND-07: what the next years of development st
 
 | ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
 |---|---|---|---|---|
-| FND-01, 02, 04, 05, 06, 07 | coordinator / V | Checks that cannot pass without checking, what is proven for each view, data contracts, one health command, one set of documents, drift checks. Benefit: a mistake is found before staff see it | the maintainer's approval, also of the rule in [COORDINATOR](COORDINATOR.md#how-much-checking) | merged |
-| FND-03 | coordinator / V | Full Details says the next step for Issued Permits and Site Plan, one word for nobody assigned, and why a list is empty. Benefit: staff read the same step wherever they look | the pull request above; the maintainer's look at the pictures | merged with a version |
+| TRIAL-185-S | S / V | FND-01, 02, 04, 05, 06 and 07. Checks that cannot pass without checking, what is proven for each view, data contracts, one health command, one set of documents, drift checks. Benefit: a mistake is found before staff see it | the maintainer's approval, also of the rule in [COORDINATOR](COORDINATOR.md#how-much-checking) | merged |
+| TRIAL-186-P | P / V | FND-03. Full Details says the next step for Issued Permits and Site Plan, one word for nobody assigned, and why a list is empty. Benefit: staff read the same step wherever they look | the pull request above; the maintainer's look at the pictures | merged with a version |
 
 ### The two priorities of December 27, 2026
 
