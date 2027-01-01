@@ -419,7 +419,7 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(Object.keys(b).sort(), ["lists", "rev"]);
       for (const l of b.lists) assert.deepEqual(Object.keys(l).sort(), ["at", "by", "n", "rules", "seen", "via", "view"]);
       if (b.rev !== file.rev) return r.fulfill({status: 409, contentType: "application/json", body: '{"state":"changed"}'});
-      file.rev = String(++file.saves).padStart(64, "0"); file.lists = b.lists;
+      file.saves++; file.lists = b.lists; file.rev = require("crypto").createHash("sha256").update(JSON.stringify(b.lists)).digest("hex");
       return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev, id: "f"})});
     });
     let n = 0;
@@ -475,28 +475,38 @@ module.exports = async function (scenario, origin) {
       const w = await p.context().newPage();
       await start(w, p.answers); await open(w); await load(w, 31); await shows(w, all - 3);
       await p.waitForTimeout(300);
-      s = file.saves; await markOne(p); await saved(s + 1); await shows(w, all - 4); await p.waitForTimeout(300);
-      let free, held = new Promise(r => { free = r; }), took = false;
-      await w.route("**/last_check.json", async r => {
-        if (took || r.request().method() !== "GET") return r.fallback();
-        took = true;
-        const body = JSON.stringify({state: "ok", rev: file.rev, id: "f", lists: file.lists});
-        await held;
-        return r.fulfill({contentType: "application/json", body});
-      });
-      await load(w, 32); await until("asked", async () => took);
-      s = file.saves; await p.locator("#actUnseen").click(); await saved(s + 1); await shows(w, all - 3);
-      // Not for a moment either: the next answer would hide that it was wrong.
-      await w.evaluate(() => {
-        const put = Storage.prototype.setItem, key = "permit-dash-visit-2", ack = raw => JSON.stringify(Object.values(JSON.parse(raw).ack).map(c => c.n)), now = ack(localStorage.getItem(key));
-        window.wrong = 0;
-        Storage.prototype.setItem = function(k, v) { if (k === key && ack(v) !== now) window.wrong++; return put.call(this, k, v); };
-      });
-      s = file.asked; free(); await until("asked again", async () => file.asked > s);
-      await p.waitForTimeout(500);
-      assert.equal(await w.evaluate(() => window.wrong), 0, "the late answer is not used");
-      await shows(w, all - 3); await shows(p, all - 3);
-      assert.doesNotMatch(await w.locator("#actChange").innerText(), /cannot be reached now/);
+      // `during`: the mark, too, comes while it asks, so the file is at the end
+      // what it was before (the same rev).
+      for (const during of [false, true]) {
+        const mark = async () => { s = file.saves; await markOne(p); await saved(s + 1); await shows(w, all - 4); await p.waitForTimeout(300); };
+        const before = file.rev;
+        let read, free, took = false, body = "";
+        const reads = new Promise(r => { read = r; }), held = new Promise(r => { free = r; });
+        if (!during) { await mark(); read(); }
+        await w.route("**/last_check.json", async r => {
+          if (took || r.request().method() !== "GET") return r.fallback();
+          took = true; await reads;
+          body = JSON.stringify({state: "ok", rev: file.rev, id: "f", lists: file.lists});
+          await held;
+          return r.fulfill({contentType: "application/json", body});
+        });
+        await load(w, during ? 33 : 32); await until("asked", async () => took);
+        if (during) { await mark(); read(); }
+        await until("read", async () => body);
+        s = file.saves; await p.locator("#actUnseen").click(); await saved(s + 1); await shows(w, all - 3); await p.waitForTimeout(300);
+        if (during) assert.equal(file.rev, before);
+        // Not for a moment either: the next answer would hide that it was wrong.
+        await w.evaluate(() => {
+          const put = window.put = window.put || Storage.prototype.setItem, key = "permit-dash-visit-2", ack = raw => JSON.stringify(Object.values(JSON.parse(raw).ack).map(c => c.n)), now = ack(localStorage.getItem(key));
+          window.wrong = 0;
+          Storage.prototype.setItem = function(k, v) { if (k === key && ack(v) !== now) window.wrong++; return put.call(this, k, v); };
+        });
+        s = file.asked; free(); await until("asked again", async () => file.asked > s);
+        await p.waitForTimeout(500);
+        assert.equal(await w.evaluate(() => window.wrong), 0, "the late answer is not used, during " + during);
+        await shows(w, all - 3); await shows(p, all - 3);
+        assert.doesNotMatch(await w.locator("#actChange").innerText(), /cannot be reached now/);
+      }
     } finally { await other.close(); }
     // Nothing but numbers and codes: no address, contact or name of anybody.
     assert.ok(!/Example|@|555-01/.test(JSON.stringify(file.lists)));

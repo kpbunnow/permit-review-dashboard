@@ -503,6 +503,15 @@ function visitSharedNote(){
   SHARE.rec = rec;                                 // cleared in the browser is cleared here
   return rec && typeof rec.id === "string" && typeof rec.rev === "string" && Array.isArray(rec.fresh) ? rec : {id: "", rev: "", fresh: [], dirty: false, sent: ""};
 }
+// What the file had when this computer last went on with it. Its rev is that of
+// its content, and a mark taken back brings the same one again, so each save
+// of a window here leaves a new value, too.
+var VISIT_SAVES_KEY = VISIT_REV_KEY + "-saves";
+function visitSharedAt(){
+  var saves = "";
+  try { saves = localStorage.getItem(VISIT_SAVES_KEY) || ""; } catch (e) {}
+  return saves + "/" + visitSharedNote().rev;
+}
 function visitSharedKeep(rec){
   SHARE.rec = rec;
   if (VISIT.saved) try { localStorage.setItem(VISIT_REV_KEY, JSON.stringify(rec)); } catch (e) { try { localStorage.removeItem(VISIT_REV_KEY); } catch (e2) {} }
@@ -618,7 +627,7 @@ function visitShare(){
     }).then(function(a){ clearTimeout(timer); return a; }, function(){ clearTimeout(timer); return {state: "away"}; });
   }
   function round(left){
-    var noted = visitSharedNote().rev, old = false;
+    var noted = visitSharedAt(), old = false;
     return ask().then(function(a){
       if (a.state !== "ok") return a.state === "off" ? "off" : "away";
       return new Promise(function(done){
@@ -632,7 +641,7 @@ function visitShare(){
         function take(){
           // Another window went on with the file while this one asked (an Undo,
           // say): this answer may be older than that, so it asks again (7.96).
-          old = visitSharedNote().rev !== noted;
+          old = visitSharedAt() !== noted;
           if (old) return;
           var now = new Date(), data = visitRead(now);
           step = visitRound(a, data.ack, visitSharedNote(), {rev: SHARE.rev, base: SHARE.base}, now);
@@ -652,6 +661,7 @@ function visitShare(){
             }
             if (b.state !== "ok") { done("away"); return; }
             visitLocked(function(){
+              try { localStorage.setItem(VISIT_SAVES_KEY, String(Math.random())); } catch (e) {}
               // Another window may have gone on with a later copy meanwhile.
               var rec = visitSharedNote();
               if (rec.rev !== a.rev || rec.id !== a.id) return;
