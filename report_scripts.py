@@ -1183,7 +1183,7 @@ DROP TABLE #hp;
 #     "Issued" only says the status was last set then). 5,419 permits on
 #     December 9. A permit re-issued later keeps its latest "Issued" date.
 #   - B1_CLOSED_DATE is set when a permit is finaled, expired or withdrawn;
-#     empty means still open, unless the record status is Closed (7.86, below).
+#     empty means still open, unless the record status says it is over (7.86, 8.04, below).
 #   - BPERMIT_DETAIL's primary key is B1PERMIT's, so the join cannot repeat a
 #     permit, and the task date is one aggregate per permit (CROSS APPLY
 #     always yields one row; NULL when never issued). BWORKDES is joined as ISSUANCE_SQL does.
@@ -1201,11 +1201,12 @@ DROP TABLE #hp;
 # 7.86 (D-124, maintainer, December 30, 2026): a permit is closed when it has a
 # closed date OR its record status is Closed. The date alone let 13,819 permits
 # through (all issued more than ten years ago, all with their Closed task
-# completed): a batch job closed them in 2013 without writing the date. Only
-# the status Closed counts: Withdrawn, Expired, Revoked and the rest without a
-# closed date stay listed, to be closed in Accela.
+# completed): a batch job closed them in 2013 without writing the date.
+# 8.04 (D-141, maintainer, January 1, 2027): Withdrawn and Revoked are over too
+# (200 and 6 permits, none with an inspection to come). Expired and the rest
+# without a closed date stay listed, to be renewed or closed in Accela.
 ISSUED_NOT_CLOSED_SQL = """PD.B1_CLOSED_DATE IS NULL
-  AND UPPER(LTRIM(RTRIM(COALESCE(A.B1_APPL_STATUS,'')))) <> 'CLOSED'"""
+  AND UPPER(LTRIM(RTRIM(COALESCE(A.B1_APPL_STATUS,'')))) NOT IN ('CLOSED','WITHDRAWN','REVOKED')"""
 
 ISSUED_CANDIDATE_FROM_SQL = r"""FROM (SELECT G.SERV_PROV_CODE, G.B1_PER_ID1, G.B1_PER_ID2, G.B1_PER_ID3,
              MAX(G.G6_STAT_DD) AS IssuedDate

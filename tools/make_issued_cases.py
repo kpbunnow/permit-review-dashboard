@@ -214,7 +214,10 @@ def hand_cases():
     add(Case(211, "C21", "status Closed without a closed date, never inspected", ago(6000), status="Closed").expects())
     add(Case(212, "C22", "status Closed without a closed date, in capitals with spaces, once inspected", ago(200),
              status=" CLOSED ").insp(done=ago(100)).expects())
-    add(Case(213, "C23", "withdrawn without a closed date: still to be closed in Accela", ago(5), status="Withdrawn")
+    add(Case(213, "C23", "withdrawn without a closed date: over (8.04, D-141)", ago(5), status="Withdrawn").expects())
+    add(Case(217, "C27", "revoked without a closed date, in other case with spaces, once inspected", ago(200), status=" revoked ")
+        .insp(done=ago(100)).expects())
+    add(Case(218, "C28", "expired without a closed date: stays, to be renewed or closed", ago(5), status="Expired")
         .expects(["issued"], ago(5)))
     add(Case(214, "C24", "no record status and no closed date", ago(5), status=None).expects(["issued"], ago(5)))
 

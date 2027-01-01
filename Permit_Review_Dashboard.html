@@ -3741,7 +3741,7 @@ function issuedCategoryBlurbs(why){
   b[CAT_NEEDS_REV] = lead + "Issued today or in the 30 calendar days before, and not closed.";
   b[CAT_ON_APPL] = lead + "Issued 31 to 90 calendar days ago, and not closed.";
   b[CAT_REV_DONE] = lead + "Issued 91 to 365 calendar days ago, and not closed.";
-  b[CAT_READY] = lead + "Issued more than a year ago (up to twenty years), and not closed. Older or closed permits are not listed.";
+  b[CAT_READY] = lead + "Issued more than a year ago (up to twenty years), and not closed. Older, closed, withdrawn or revoked permits are not listed.";
   b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
   return b;
 }
@@ -8701,7 +8701,7 @@ var REPORT_SOURCES = {
   issued: { label: "Issued Permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
-      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 7306 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
+      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 7306 days (Permit Issuance task completed as Issued) and not closed, withdrawn or revoked, excluding void; says nothing about older, closed or unissued permits", complete: true,
       schema: 3, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3", "AssignedStaff"],
       depends: [], enriches: [], bounds: {window: "permits issued in the last 7306 days", limit: 120000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
@@ -23728,7 +23728,7 @@ var VISIT_RULES = 3;
 // Raise this whenever the rules of any list change in one of these ways (a test
 // compares tests/fixtures/visit_rules.json). An older page that is still open,
 // or was rolled back to, then never clears what a newer one keeps.
-var VISIT_ORDER = 2;
+var VISIT_ORDER = 3;
 var VISIT_STATE = /^([A-Z]{2,4}(-[A-Z]{2,14}){1,2}(,[A-Z]{2,4}(-[A-Z]{2,14}){1,2})*)?~\^?[0-9a-z]{0,7}(\/[0-9a-z]{1,7})?(;\^?[0-9a-z]{0,7}(\/[0-9a-z]{1,7})?)*~(([a-z]{1,6}\.[0-9a-z]{0,7}|-|\?)(,([a-z]{1,6}\.[0-9a-z]{0,7}|-|\?))*)?~[0-9]{0,3}~[dz]?$/;
 var VISIT_RECORD = /^[A-Za-z]{2,10}-[0-9]{4}-[0-9]{3,7}(-[A-Z0-9]{1,6})?$/;
 var VISIT_STATES_MAX = 6;

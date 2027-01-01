@@ -94,7 +94,7 @@ import site_plan_approvals
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "8.03"
+VERSION = "8.04"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -977,7 +977,7 @@ DATABASE_VIEWS = {
                            "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3",
                            "AssignedStaff"),
                "grain": "one row per issued permit",
-               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 7306 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
+               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 7306 days (Permit Issuance task completed as Issued) and not closed, withdrawn or revoked, excluding void; says nothing about older, closed or unissued permits",
                "payload": ISSUED_PAYLOAD_BUDGET},
     "issued_contacts": {"report": "issued_contacts", "freshness": "live", "need_rows": False, "schema": 1,
                         "role": "enrichment", "load": "on demand", "probe": "db_issued_contacts_live",

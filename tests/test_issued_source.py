@@ -228,7 +228,11 @@ class IssuedPopulationTests(unittest.TestCase):
         self.add("status-closed", 5, status="Closed")
         self.add("status-closed-spaces", 5, status=" CLOSED ")
         self.add("status-closed-long-ago", 6000, status="Closed")
+        # 8.04 (D-141): so are Withdrawn and Revoked; Expired is not.
         self.add("withdrawn", 5, status="Withdrawn")
+        self.add("withdrawn-spaces", 5, status=" WITHDRAWN ")
+        self.add("revoked", 5, status="Revoked")
+        self.add("expired", 5, status="Expired")
         self.add("never-issued", None)
         self.add("no-detail", detail=False)
         self.add("void", status="VOID")
@@ -245,7 +249,7 @@ class IssuedPopulationTests(unittest.TestCase):
         self.add("reissued", tasks=[("Permit Issuance", "Issued", "Y", 200),
                                     ("Permit Issuance", "Issued", "Y", 10)])
         self.add("issued-long-ago", tasks=[("Permit Issuance", "Issued", "Y", 8000)])
-        self.assertEqual(self.listed(), ["edge", "null-status", "reissued", "today", "withdrawn", "zoning"])
+        self.assertEqual(self.listed(), ["edge", "expired", "null-status", "reissued", "today", "zoning"])
         # The diagnostic counts exactly the listed population, once per permit.
         self.assertEqual(self.probe(), 6)
 

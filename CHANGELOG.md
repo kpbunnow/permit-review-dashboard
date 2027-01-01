@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.04
+
+- **Issued Permits leaves out Withdrawn and Revoked permits**, also when Accela has no closed date for them. That is about 206 permits, and none of them has an inspection to come. Expired permits stay, because they may still need to be renewed or closed. The queues, contacts and inspection details of Issued Permits follow the same list. No other list changes.
+
 ## 8.03
 
 Site Plan Review only.

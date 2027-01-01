@@ -504,6 +504,7 @@ For applicant messages, see [Email templates](#sending-an-email-from-a-template)
 
 This view covers permits issued in the last twenty years and not closed. A permit
 is closed when Accela has a closed date for it or its record status is Closed.
+Withdrawn and Revoked permits are not listed either; Expired ones are.
 It loads when you open it, which can take a few minutes. A queue may have its
 own status cards after you select it. The same permit can meet more than one
 queue rule.
