@@ -7,6 +7,11 @@ function collapse(s){
   if (s == null) return "";
   return String(s).replace(/\ufeff/g, "").trim().toLowerCase().replace(/\s+/g, " ");
 }
+// Is this text one of the listed words, whatever its capitals and spaces?
+function wordListed(list, value){
+  var v = collapse(value);
+  return !!v && list.some(function(s){ return collapse(s) === v; });
+}
 function esc(s){
   if (s == null) return "";
   var value = String(s);

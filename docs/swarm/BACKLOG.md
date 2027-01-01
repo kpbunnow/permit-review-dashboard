@@ -38,9 +38,9 @@ The maintainer's program; its pull requests wait for the maintainer's review. Si
 | Item | Owner / reviewer | What and benefit | Depends on | Accepted when |
 |---|---|---|---|---|
 | ARCH-01 | coordinator / V | Empty lists, dates, coverage evidence and release records that say only what is known. Benefit: no list says none when its data is old | none | in review, 7.99 |
-| ARCH-04, ARCH-05 | coordinator / V | One current place for each instruction; shared development helpers; three levels of checking | ARCH-01 | in progress |
+| ARCH-04, ARCH-05 | coordinator / V | One current place for each instruction; shared development helpers; three levels of checking | ARCH-02 | in review |
 | ARCH-02, ARCH-03 | coordinator / V | One place for each decision about a record and for each track's own rules. Benefit: every screen says the same | ARCH-01 | in review, 8.00 |
-| ARCH-06 | coordinator / V | Remove what is shown to be unused | the others | in progress |
+| ARCH-06 | coordinator / V | Remove what is shown to be unused | the others | in review |
 
 ### The two priorities of December 27, 2026
 

@@ -606,6 +606,27 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - Found by the independent review and corrected before the merge: a search for "unassigned" would have listed nearly every issued permit; an empty list from an old copy said that there is nothing now; a Site Plan record listed without a task had no step.
 - D-94: staff benefit: the same record says the same next step wherever staff read it.
 
+## Architecture consolidation (January 1, 2027)
+
+The maintainer's program of January 1, 2027: [#464](https://github.com/kpbunnow/permit-review-dashboard/pull/464) (7.99), [#465](https://github.com/kpbunnow/permit-review-dashboard/pull/465) (8.00) and the documents and clean-up above it. All wait for the maintainer's review. No staff package.
+
+- **ARCH-01** An empty list from an old copy says so in every view and every Site Plan queue. Dates that do not exist are refused by the column contracts. The coverage matrix calls a test that is only named no proof; the comparison of contacts had never compared anything, and does now.
+- **ARCH-02, ARCH-03** [who decides what about a record](../ARCHITECTURE.md#who-decides-what-about-a-record). The next step had four places in Full Details; it has one, `recordDecision`, which the Action Center's findings answer. Reproduced before: 69 issued permits without their step when opened from their list or another one, and advice on old data. Tests of a track id in `src/js`: 91, now 75.
+- **ARCH-04** One home for each status: the roadmap went from 598 to 146 lines; the plans it held are [word for word here](../plans/ROADMAP_ITEMS.md). Six finished plans and the used prompts are in [archive](../archive/).
+- **ARCH-05** [three levels of checking](../DEVELOPER_GUIDE.md#three-levels). The quick check takes 2.5 s instead of 10.0: it ran the tests of its own document checker each time. The complete check still takes 3 min 32 s; its two suites are nearly all of it.
+- Found by V before the merge: Site Plan queues still said "none" from an old copy when the view was empty; a Site Plan record without a task lost its step when opened from another section; My Work's sentence still told a person to review while the data was in doubt.
+
+**ARCH-06, what was looked at.** Every function and variable of the page, every class, id and colour of the style sheet, every function and constant of the server and the tools, every fixture.
+
+| Decision | What |
+|---|---|
+| Removed: no reader, no saved data, no document, no test | `ACTION_SORTS`, `ARRIVAL_REVIEW_HEAD`, `ARRIVAL_REVIEW_TILE_FILTERS`, `VISIT` in `make_field_trace.py`, the styles `.arr-incomplete` and `#emContext` |
+| Made one | the intake and certificate word lists: `wordListed` |
+| Kept for compatibility | the server's second names of moved functions (`_report_not_published`, `_both_sources_failed`, ...), held by tests |
+| Kept for recovery | report-server fallback, opening a report file, saved-settings migration, tracking and last-check recovery, plain email fallback, browser fallbacks: none was touched |
+| Kept: the page does not call them, tests and tools do | the 18 functions in [SAFEGUARDS.json](../SAFEGUARDS.json): registration checks, the record foundation F1 to F8 |
+| For the maintainer | none |
+
 ## Foundation program (January 1, 2027)
 
 The maintainer's program of January 1, 2027, merged in [#462](https://github.com/kpbunnow/permit-review-dashboard/pull/462) at `91f9c08`; the merge also approves the drift rule in [COORDINATOR](COORDINATOR.md#how-much-checking). No staff package, no version: nothing here ships except FND-03, which has its own pull request.
