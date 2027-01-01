@@ -24171,16 +24171,22 @@ function visitShare(){
     }).then(function(a){ clearTimeout(timer); return a; }, function(){ clearTimeout(timer); return {state: "away"}; });
   }
   function round(left){
+    var noted = visitSharedNote().rev, old = false;
     return ask().then(function(a){
       if (a.state !== "ok") return a.state === "off" ? "off" : "away";
       return new Promise(function(done){
         var step = null;
         visitLocked(function(){ try { take(); } catch (e) { step = null; } }, function(){
+          if (old) { done(left ? round(left - 1) : "away"); return; }
           if (!step) { done("away"); return; }        // never without an answer
           if (!step.send) { done("on"); return; }
           send();
         });
         function take(){
+          // Another window went on with the file while this one asked (an Undo,
+          // say): this answer may be older than that, so it asks again (7.96).
+          old = visitSharedNote().rev !== noted;
+          if (old) return;
           var now = new Date(), data = visitRead(now);
           step = visitRound(a, data.ack, visitSharedNote(), {rev: SHARE.rev, base: SHARE.base}, now);
           if (Object.keys(step.ack).some(function(id){ return !data.ack[id] || !visitSame(step.ack[id], data.ack[id]); })) {

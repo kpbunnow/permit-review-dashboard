@@ -470,6 +470,33 @@ module.exports = async function (scenario, origin) {
       await q.evaluate(() => localStorage.removeItem("permit-dash-visit-2"));
       await q.clock.setFixedTime(at(30)); await q.reload(); await quiet(q); await open(q); await shows(q, all - 3);
       await load(p, 31); await shows(p, all - 3);
+      // A second window here asks for the file and gets its answer late: what
+      // the first one took back meanwhile stays taken back (7.96).
+      const w = await p.context().newPage();
+      await start(w, p.answers); await open(w); await load(w, 31); await shows(w, all - 3);
+      await p.waitForTimeout(300);
+      s = file.saves; await markOne(p); await saved(s + 1); await shows(w, all - 4); await p.waitForTimeout(300);
+      let free, held = new Promise(r => { free = r; }), took = false;
+      await w.route("**/last_check.json", async r => {
+        if (took || r.request().method() !== "GET") return r.fallback();
+        took = true;
+        const body = JSON.stringify({state: "ok", rev: file.rev, id: "f", lists: file.lists});
+        await held;
+        return r.fulfill({contentType: "application/json", body});
+      });
+      await load(w, 32); await until("asked", async () => took);
+      s = file.saves; await p.locator("#actUnseen").click(); await saved(s + 1); await shows(w, all - 3);
+      // Not for a moment either: the next answer would hide that it was wrong.
+      await w.evaluate(() => {
+        const put = Storage.prototype.setItem, key = "permit-dash-visit-2", ack = raw => JSON.stringify(Object.values(JSON.parse(raw).ack).map(c => c.n)), now = ack(localStorage.getItem(key));
+        window.wrong = 0;
+        Storage.prototype.setItem = function(k, v) { if (k === key && ack(v) !== now) window.wrong++; return put.call(this, k, v); };
+      });
+      s = file.asked; free(); await until("asked again", async () => file.asked > s);
+      await p.waitForTimeout(500);
+      assert.equal(await w.evaluate(() => window.wrong), 0, "the late answer is not used");
+      await shows(w, all - 3); await shows(p, all - 3);
+      assert.doesNotMatch(await w.locator("#actChange").innerText(), /cannot be reached now/);
     } finally { await other.close(); }
     // Nothing but numbers and codes: no address, contact or name of anybody.
     assert.ok(!/Example|@|555-01/.test(JSON.stringify(file.lists)));

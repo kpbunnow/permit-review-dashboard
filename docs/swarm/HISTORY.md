@@ -608,6 +608,8 @@ The maintainer's directive of December 31, 2026: V795-01 and V795-02, both with 
 
 - The same fault next to them, corrected: Mark All could take a list that was named as not compared when it was selected and could be compared when it ran; Undo could take back another marking than the one shown; a start took away the Undo of marks in other lists, and could replace a later load of another window. A double click no longer runs twice.
 - Found by V, older than 7.95: the browser passes its lock to the next window some milliseconds before what the last window saved, so a mark or a start chosen in two windows at once could be made on an old copy and take away an Undo without a word. Each turn is numbered now, and a window waits until it can read the last one (`visitArrived`).
+- Found by V, only with sharing on, in 7.95 too: an answer of the file that came after another window had taken a mark back put the mark on again until the next refresh. Such an answer is not used now; the window asks again.
+- Known limits: a window closed within milliseconds of saving, and a 7.95 window still open beside a 7.96 one, have no number to wait for.
 - Decided by the coordinator: any change of the last check, also in another list, refuses a start that waits. Selecting it again is one click; a wrong start cannot be taken back.
 - Not tested: a real Windows share (A15).
 
