@@ -74,7 +74,7 @@ async function rehearse(browser, name, oldHtml, newHtml){
     await p.locator('#workCenterBtn').click();
     return out;
   };
-  const same = (where, a, b) => { for (const k in a) if (b[k] !== undefined && a[k] !== b[k]) fails.push(where + ': ' + k + ' was ' + a[k] + ', is ' + b[k]); };
+  const same = (where, a, b) => { for (const k in a) if (a[k] !== b[k]) fails.push(where + ': ' + k + ' was ' + a[k] + ', is ' + b[k]); };
   try {
     const p = await tab();
     await open(p, oldHtml);

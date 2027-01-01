@@ -44,15 +44,15 @@ fourth cycle, the window is compared, view by view, with one just opened.
 
 | Run | Cycles | Result |
 |---|---|---|
-| Four runs, different seeds | 176 | No difference beyond RA-01, no page error, no growth |
+| Three runs, different seeds | 132 | No difference beyond RA-01, no page error, no growth |
 | One window, 25 minutes of real time | 308 (22 of each of the 14 kinds of report answer) | Memory and recovery only, see below |
-| Server, 75 seconds, 2,120 requests, 133 failed workers or time-outs | 53 rounds | Settles at 85 to 95 MB, 2 PowerShells kept, no thread, file or process left |
+| Server, 75 seconds, 2,000 requests, 115 failed workers or time-outs | 50 rounds | Settles at 82 to 97 MB, 2 PowerShells kept, no thread, file or process left; all 17 reads after the faults answered |
 
 Over the 25 minutes: memory after clean-up 7.4 MB at the start, 9.3 after 36 cycles and 10.5 after 280 (13 to 14 right after a
 1,500-permit list, which goes again); 165 listeners, 1 timer and no open request at every reading; storage 16 KB (88 KB with
 change history); refresh 176 ms in the first half and 177 in the second. About two page nodes a cycle are added, too
 few to matter. That run started before its tool could set RA-01 apart, and it kept only the first 40 of its differences (all RA-01), so
-its comparison is not counted; the four runs are. The page holds one copy of a longer list (3.5 MB for 1,500 permits) until it is used
+its comparison is not counted; the three runs are. The page holds one copy of a longer list (3.5 MB for 1,500 permits) until it is used
 again with other data; an earlier setting of the tool took that for growth (ledger E2) and now keeps it away from a reading.
 
 *Thresholds* (in the tools): growth is reported when later readings are higher than earlier ones in most pairs, and by more than 2 MB,

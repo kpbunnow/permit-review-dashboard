@@ -42,8 +42,8 @@
   },
   {
    "id": "S1",
-   "purpose": "Server, 75 seconds, seed 1",
-   "result": "PASSED, 2,120 requests, level at 85 to 95 MB",
+   "purpose": "Server, 75 seconds, seed 1, reads after the faults judged",
+   "result": "PASSED, all 17 reads after the faults answered 200",
    "agent": "coordinator",
    "valid": true
   },
@@ -80,6 +80,13 @@
    "purpose": "31 deliberate mistakes",
    "result": "28 noticed, 3 not; after three new tests all noticed",
    "agent": "coordinator",
+   "valid": true
+  },
+  {
+   "id": "V1",
+   "purpose": "Independent review of the first revision",
+   "result": "HOLD: a timing test unusable on Windows, reads after the faults not judged, run count in the report; corrected",
+   "agent": "independent review",
    "valid": true
   }
  ]

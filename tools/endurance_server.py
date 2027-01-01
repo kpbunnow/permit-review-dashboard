@@ -179,6 +179,9 @@ def run(seconds, seed, work, leak=False):
             if any(not isinstance(s, int) for s in list(statuses_during) + list(statuses)):
                 problems.append("a request had no answer")
             stats, after = pool.stats(), dict(statuses)
+            refused = sum(n for s, n in after.items() if s != 200)
+            if refused:
+                problems.append("%d reads refused after the faults ended" % refused)
         finally:
             server.shutdown()
             server.server_close()
