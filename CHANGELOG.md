@@ -5,6 +5,7 @@
 - **My Work no longer tells you to act on old information.** When the report behind your own task is old, failed to refresh, is incomplete or was opened from a file, the sentence for you now reads Reported as yours, with Refresh Data, or check Accela, and names the report. Before, it could still say Your next action. This is in My Work & Team (cards and compact rows) and in Full Details, also under Reported Team Reviews.
 - Each task is judged by its own reports: an old Historic report does not take away your Zoning work, and the other way around. A Zoning Letter is judged by Assignments, the only list that has it, also in its Next Step and in the Action Center; before, it was judged by Active Workflow, which never lists it. The Action Center also notices at once when only Assignments fails to refresh or grows old.
 - **Ready for LM verification** from an old Site Plan copy stays listed as reported and says to refresh first, also in Copy Coordination Summary. Two records under one number say Check record identity there too.
+- **A record with no open review says so.** Under Reported Team Reviews and in My Work & Team it now says No open review tasks are reported, with the record's own next step, such as Check the LM workflow in Accela. Before, it asked you to review the reported open tasks when there were none.
 - No list, count, status, date, assignment or rule changed.
 
 ## 8.01

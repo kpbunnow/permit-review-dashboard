@@ -16014,7 +16014,7 @@ function workContextHtml(p){
   return (
     '<section class="work-context"><h3>Next Action And Team</h3><p>' +
     esc(workNext(p, tasks, WORK.person)) +
-    "</p><p>Other open reviews may run in parallel; they are not necessarily blockers.</p>" +
+    "</p>" + (tasks.some(workOpen) ? "<p>Other open reviews may run in parallel; they are not necessarily blockers.</p>" : "") +
     workTeamHtml(tasks) +
     "</section>"
   );
@@ -16025,10 +16025,15 @@ function workContextHtml(p){
 // each task's own, so another report being old takes nothing away. What an old
 // copy says stays named, with what to check first. `firm`: something in the
 // text may be acted on now.
-function workNext(p, tasks, person){ return workAdvice(p, tasks, person).text; }
+// `step`: the record's own next step where no review is open (ARCH-08); Full
+// Details has it in its first line, so only the other surfaces add it.
+function workNext(p, tasks, person){
+  var a = workAdvice(p, tasks, person);
+  return a.text + (a.step ? " Next step of the record: " + a.step + "." : "");
+}
 function workAdvice(p, tasks, person){
   if (identityConflict(p)) return {text: INTEL_IDENTITY_ACTION + ". " + intelIdentityWhy() + ".", firm: false};
-  var ctx = intelContext(new Date(), STATE.reports || {}), said = [], unsure = null, firm = false, own = false;
+  var ctx = intelContext(new Date(), STATE.reports || {}), said = [], unsure = null, firm = false, own = false, step = "";
   function doubt(names, lost, yours){
     unsure = unsure || (yours ? "Reported as yours: " + names + ". " : "") + INTEL_SOURCE_ACTION + ", before acting on " + (yours ? "it" : names) +
       ". " + notCurrentText(lost) + ".";
@@ -16047,7 +16052,7 @@ function workAdvice(p, tasks, person){
     if (open.length < list.length) doubt(names(list.filter(function(t){ return open.indexOf(t) < 0; })), once(lost), yours);
     return open.length > 0;
   }
-  function done(){ return {text: (own ? said.concat(unsure || []) : [].concat(unsure || [], said)).join(" "), firm: firm}; }
+  function done(){ return {text: (own ? said.concat(unsure || []) : [].concat(unsure || [], said)).join(" "), firm: firm, step: step}; }
   var open = tasks.filter(workOpen);
   own = ask(open.filter(function(t){ return !!person && t.rev === person && workOwner(t) === "ours"; }), true, true,
     function(what){ return "Your next action: review " + what + "."; });
@@ -16079,16 +16084,23 @@ function workAdvice(p, tasks, person){
     said.push("The reports disagree on this record; check its assignment in Accela.");
   else if (open.some(function(t){ return t.assignment === "unknown"; }))
     said.push("Current assignment is not reported for an open task; check Accela.");
+  else if (open.length && !unsure)
+    ask(open, true, false, function(what, some){ return "Review " + (some ? what : "the reported open tasks") + " and coordinate with the assigned staff."; });
   else if (!unsure) {
-    var general = function(what, some){ return "Review " + (some ? what : "the reported open tasks") + " and coordinate with the assigned staff."; };
-    // Without a task, the reports that list the record; in no list, the main one.
-    var views = tasks.length ? [] : searchAllViewsFor(permitMembershipRow(p), p, REVIEW_TYPES);
-    var lost = tasks.length ? [] : once((views.length ? views : REVIEW_TYPES.slice(0, 1)).reduce(function(ids, v){
-      return ids.concat(taskSourcesLost(p, {track: v.track}, false, ctx));
+    // Nothing is open (ARCH-08). It rests on the reports of the finished tasks;
+    // without a task, on those that list the record; in no list, the main one.
+    var views = searchAllViewsFor(permitMembershipRow(p), p, REVIEW_TYPES);
+    var lost = once((tasks.length ? tasks : views.length ? views : REVIEW_TYPES.slice(0, 1)).reduce(function(ids, x){
+      return ids.concat(taskSourcesLost(p, {track: x.track}, false, ctx));
     }, []));
-    if (tasks.length) ask(open.length ? open : tasks, open.length > 0, false, general);
-    else if (lost.length) doubt("this record", lost);
-    else { said.push(general()); firm = true; }
+    if (lost.length) { doubt("this record", lost); return done(); }
+    said.push(landUseUnnamedTask(p) || landUseNoTaskWords(p) ? noOpenTasksText(p) : "No open review tasks are reported.");
+    // A review could be open in a report that is not here.
+    var missing = p.has_lu ? [] : ["main", "historic", "tasks"].filter(function(id){ return intelSourceState(id, ctx) !== "current"; });
+    if (missing.length) said.push(notCurrentText(missing) + ".");
+    var found = recordFindings(p, views, ctx).filter(function(f){ return f.leads; })[0];
+    if (decisionInDoubt(found)) said.push(found.action + ". " + found.explanation.replace(/\.$/, "") + ".");
+    else if (found) step = found.action;
   }
   return done();
 }

@@ -170,3 +170,73 @@ test('an unknown assignment and a waiting applicant', () => {
   s.set({ main: OLD }); assert.match(s.D.workNext(waits, s.D.workTasks(waits), ''), /^Follow up on/);   // its own report is current
   s.set({ historic: OLD }); assert.match(s.D.workNext(waits, s.D.workTasks(waits), ''), /^Refresh Data, or check Accela, before acting on .* Not current: Historic\./);
 });
+
+// ARCH-08: where no review is open, nobody is sent to "the reported open tasks".
+const GENERAL = /Review (the reported open tasks|.* and coordinate with)/, NONE = /No open review tasks are reported\./;
+const LM = /Next step of the record: Check the LM workflow in Accela\./;
+
+test('a Site Plan record with no open task says so, and keeps its LM check', () => {
+  for (const person of ['Pat Example', 'Nobody Here']) {
+    const s = open('sitePlan', person);
+    for (const id of ['LNDUSE-2099-00043', 'LNDUSE-2099-00045', 'LNDUSE-2099-00078']) {     // none reported
+      const x = s.say(id, 'landuse');
+      assert.equal(s.D.workTasks(s.records.find(r => r.record_id === id)).length, 0);
+      assert.match(x.window, /No Open Review/); assert.equal(x.primary, 'Check the LM workflow in Accela');
+      for (const t of everywhere(x)) { assert.doesNotMatch(t, GENERAL); }
+      for (const t of [x.next, x.fold, x.card, x.row]) { assert.match(t, LM); assert.doesNotMatch(t, /Other open reviews/); assert.match(t, /No (open review tasks are reported|review in progress)\./); }
+    }
+    for (const id of ['LNDUSE-2099-00062', 'LNDUSE-2099-00080']) {                            // all completed, parent still active
+      const x = s.say(id, 'landuse');
+      assert.match(x.next, NONE); assert.match(x.next, LM);
+      assert.equal(x.window.split('Next step of the record').length, 2, 'said once, in the fold; the first line has it already');
+    }
+    assert.equal(s.say('LNDUSE-2099-00016', 'landuse').next, 'No open review tasks are reported.');   // finished, nothing to check
+    // Its only open task is set aside: the words the record already has.
+    assert.match(s.say('LNDUSE-2099-00044', 'landuse').next, /^No review in progress\. .*still open in Accela/);
+  }
+});
+
+test('finished reviews are never work to review; what the record needs next stays', () => {
+  const s = open('reviews', 'Nobody Here');
+  assert.equal(s.say('BLDNRC-2099-00060', 'plan').next, "No open review tasks are reported. Next step of the record: Check the next workflow step.");
+  assert.equal(s.say('BLDNRC-2099-00036', 'hist').next, 'No open review tasks are reported.');     // Landmark Review approved
+  assert.equal(s.say('BLDNRC-2099-00086', 'plan').next, 'No open review tasks are reported.');     // no task at all
+  // A legitimate review, a handoff and Permit Issuance are as before.
+  assert.match(open('reviews', 'Lee Placeholder').say(MIXED, 'zon').next, /^Your next action: review Zoning Review\.$/);
+  assert.match(s.say(MIXED, 'zon').next, GENERAL);
+  assert.match(open('sitePlan', 'Nobody Here').say('LNDUSE-2099-00021', 'landuse').next, /^Ready for LM verification; verify current workflow in Accela\.$/);
+  const i = open('issuance', 'Nobody Here'), ready = i.records.find(p => i.D.workHandoffs(p, i.D.workTasks(p)).some(h => h.type === 'Permit issuance'));
+  assert.match(i.say(ready.record_id, 'issue').next, /^Ready for Permit issuance; verify current workflow in Accela\.$/);
+});
+
+test('no open task is claimed of missing or old data, or of two records under one number', () => {
+  for (const change of [OLD, { ok: false, stale: true }, { partial: true }, { source: 'file' }, { at: null, ok: false }]) {
+    const lu = open('sitePlan', 'Nobody Here', { landuse: change });
+    for (const id of ['LNDUSE-2099-00043', 'LNDUSE-2099-00062']) { const t = lu.say(id, 'landuse').next; assert.match(t, CHECK); assert.doesNotMatch(t, NONE); assert.doesNotMatch(t, LM); }
+    const s = open('reviews', 'Nobody Here', { main: change });
+    for (const id of ['BLDNRC-2099-00060', 'BLDNRC-2099-00086']) { const t = s.say(id, 'plan').next; assert.match(t, CHECK); assert.doesNotMatch(t, NONE); }
+    // Only Historic lists this one: its review is done, and the report that is not here is named.
+    assert.equal(s.say('BLDNRC-2099-00036', 'hist').next, 'No open review tasks are reported. Not current: Active Workflow.');
+  }
+  const s = open('sitePlan', 'Nobody Here'), p = s.records.find(r => r.record_id === 'LNDUSE-2099-00043');
+  p.identity_conflicts = ['conflicting key'];
+  assert.match(s.D.workNext(p, [], 'Nobody Here'), /^Check record identity\./);
+});
+
+test('in every list, the general sentence is said only of a task that is open', () => {
+  for (const name of ['reviews', 'issuance', 'sitePlan', 'issued', 'intake', 'certificates']) {
+    const s = open(name, 'Nobody Here'), D = s.D;
+    let none = 0;
+    for (const p of s.records) {
+      const tasks = D.workTasks(p), a = D.workAdvice(p, tasks, 'Nobody Here'), text = D.workNext(p, tasks, 'Nobody Here'), where = p.record_id + ': ' + text;
+      if (GENERAL.test(text)) assert.ok(tasks.some(D.workOpen), where);
+      if (!NONE.test(text)) continue;
+      none++;
+      assert.ok(!tasks.some(D.workOpen), where);
+      // The record's step is the Action Center's own.
+      const found = D.recordFindings(p, D.searchAllViewsFor(D.permitMembershipRow(p), p, D.REVIEW_TYPES), D.intelContext(new Date(), s.reports)).filter(f => f.leads)[0];
+      assert.equal(a.step || '', found && found.category !== 'source' ? found.action : '', where);
+    }
+    assert.ok(none, name);
+  }
+});

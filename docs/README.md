@@ -37,7 +37,7 @@ each release changed is in the [changelog](../CHANGELOG.md).
 - [SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE](SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE.md): finding a Building Code approval at a Site Plan location: the rules, and the query in use since 7.59
 - [SQL_INTAKE_S1_ISSUED_SUMMARY](SQL_INTAKE_S1_ISSUED_SUMMARY.md) and [PLAN_ISSUED_CONTACTS_AND_INSPECTIONS](PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md): the issued-permit source and its decisions
 - [ROADMAP_ITEMS](plans/ROADMAP_ITEMS.md): how each roadmap item was to be built and is accepted
-- [plans/](plans/PERMIT_INTELLIGENCE_ENGINE.md), [acceptance/](acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md): the Permit Intelligence Engine, and the checks still to be done on a City computer
+- [plans/](plans/PERMIT_INTELLIGENCE_ENGINE.md), [acceptance/](acceptance/RELEASE_CANDIDATE_ACCEPTANCE.md): the Permit Intelligence Engine, and the checks of the release candidate on a City computer
 - [maintenance/](maintenance/RELIABILITY_ASSESSMENT_7_96.md): reliability assessment of 7.96, its tools and how to run them
 - [reviews/](reviews/): dated code reviews and acceptance records (historical evidence; newest first by name)
 - [archive/](archive/): finished plans, used build prompts, closed backlogs, the roadmap's history and an older design. Nothing there is an instruction

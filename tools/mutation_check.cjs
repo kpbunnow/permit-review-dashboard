@@ -47,6 +47,7 @@ const MUTANTS = [
   ['mail-conflict', '72-contacts.js', 'if (identityConflict(p) || p.iss_conflict) return "Sources disagree";', '', MAIL],
   ['personal-old-report', '65-work-center.js', 'return !bad.length;', 'return true;', ['personal-work']],
   ['personal-assignee', '83-intelligence.js', 'owner && from !== report ? [from]', 'false ? [from]', ['personal-work']],
+  ['personal-none-open', '65-work-center.js', 'else if (open.length && !unsure)', 'else if (tasks.length && !unsure)', ['personal-work']],
   ['personal-letter', '83-intelligence.js', 'id === "main" && p.from_task_list', 'false', ['personal-work']],
   ['seen-gone', '85-action-changes.js', 'if (is[id] === undefined && !present.has(id) && !listed(id, v.id)) add(', 'if (false) add(', SEEN],
   ['seen-other-list', '85-action-changes.js', 'if (is[id] === undefined && !present.has(id) &&', 'if (is[id] === undefined &&', SEEN],
