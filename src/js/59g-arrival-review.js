@@ -334,11 +334,6 @@ function arrivalReviewHead(withInspector){
       return '<th scope="col"' + (ARRIVAL_REVIEW_HEAD_TIPS[h] ? ' title="' + esc(ARRIVAL_REVIEW_HEAD_TIPS[h]) + '"' : "") + '>' + esc(h) + '</th>';
     }).join("") + '</tr></thead>';
 }
-var ARRIVAL_REVIEW_HEAD = arrivalReviewHead(false);
-
-// The tiles that are also filters: each sets the Show choice (and a
-// second press clears it).
-var ARRIVAL_REVIEW_TILE_FILTERS = ["flag", "no_projection", "unentered", "called_off"];
 
 // The whole view's HTML (pure). `opts`: {inspector, show}.
 // The day's figures as tiles (the one for cancelled and rescheduled

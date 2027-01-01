@@ -39,7 +39,7 @@ const MUTANTS = [
   ['certificate-trade-final', '59i-certificates.js', '} else if (!certificateFinalApproved(l.final)) {', '} else if (!l.final) {', CO],
   ['certificate-unreadable', '59i-certificates.js', '    open.push("Verify incomplete related records");\n', '', CO],
   ['certificate-not-current', '59i-certificates.js', 'if (current === false) open.push', 'if (false) open.push', CO],
-  ['certificate-settled-first', '59i-certificates.js', 'if (!open.length && certificateListed(CONFIG.CO.SETTLED', 'if (certificateListed(CONFIG.CO.SETTLED', CO],
+  ['certificate-settled-first', '59i-certificates.js', 'if (!open.length && wordListed(CONFIG.CO.SETTLED', 'if (wordListed(CONFIG.CO.SETTLED', CO],
   ['issued-year', '59a-issued.js', 'if (days <= CONFIG.ISSUED.YEAR_DAYS)', 'if (days < CONFIG.ISSUED.YEAR_DAYS)', ['issued', 'issued-cases', 'dashboard']],
   ['mail-parameter', '72-contacts.js', 'return encodeURIComponent(a).replace(/%40/g, "@");', 'return a;', MAIL],
   ['mail-unusable', '72-contacts.js', 'if (!usableEmail(addr)) return;', 'if (!addr) return;', MAIL],

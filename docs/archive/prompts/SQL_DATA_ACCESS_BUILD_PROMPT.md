@@ -1,6 +1,6 @@
 # Build prompt: first real SQL dataset after Q1–Q6
 
-Current scope and status belong to [ROADMAP](../ROADMAP.md). This replaces the
+Current scope and status belong to [ROADMAP](../../ROADMAP.md). This replaces the
 superseded instruction to rebuild Q1–Q6. The next dataset selected by the
 maintainer is **S1: issued-permit summary**. Copy the prompt below into its
 implementation task; verify current main and the available real source facts.

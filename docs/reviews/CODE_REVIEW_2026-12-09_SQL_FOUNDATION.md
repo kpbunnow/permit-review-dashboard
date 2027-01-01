@@ -95,7 +95,7 @@ pass establishes city-workstation acceptance.
 
 The maintainer selected **issued-permit summary**. S1 now leads the roadmap;
 [SQL_FIRST_DATASET_CHECKLIST](../SQL_FIRST_DATASET_CHECKLIST.md) supplies itemized
-instructions, while the [build prompt](../prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md)
+instructions, while the [build prompt](../archive/prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md)
 reuses the implemented foundation. The old instruction to implement Q1–Q6
 again was removed from current guidance.
 

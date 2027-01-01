@@ -23,7 +23,7 @@ synthetic proof, corrected through v6.03. Use the reviewed software for S1,
 the maintainer-selected issued-permit summary, following the
 [first-dataset checklist](SQL_FIRST_DATASET_CHECKLIST.md),
 [separate manual SQL session](archive/SQL_VERIFICATION_SESSION.md) and
-[build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md). Current item status
+[build prompt](archive/prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md). Current item status
 lives only in ROADMAP. Software proof does not verify new table permissions,
 authoritative issued fields or production inspection relationships.
 

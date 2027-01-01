@@ -716,7 +716,7 @@ Median, with p95 in brackets. Other medians: reading the answer took 98 ms (5,27
 
 ## Issued Permits performance (7.33, IPERF)
 
-The [Issued Permits performance prompt](ISSUED_PERFORMANCE_PROMPT.md) asked for at least 20% less time (aim 40%) to open, filter, search and refresh the 50,000-permit `issued` workload, with no change to what staff see and no control workload more than 5% slower.
+The [Issued Permits performance prompt](archive/ISSUED_PERFORMANCE_PROMPT.md) asked for at least 20% less time (aim 40%) to open, filter, search and refresh the 50,000-permit `issued` workload, with no change to what staff see and no control workload more than 5% slower.
 
 **How it was run:** `tools/perf_baseline.cjs` with the same benchmark for both builds. Base is 7.32 (main at 64a983e), candidate is 7.33. Each workload ran base 5, candidate 5, candidate 5, base 5 (fresh browser for each set), and the table pools the 10 runs of each build. Site Plan was also run alternating one run at a time (10 each), and its card filter was clicked 280 times per build, alternating builds, to separate a real change from machine drift. Machine: 4-core Xeon 2.1 GHz, 17 GB, Linux, Chromium 158 headless, 1600×900. Raw runs, the counting run and the alternating runs are in [perf/iperf_7_33.json](perf/iperf_7_33.json).
 

@@ -101,7 +101,6 @@ CONTACT_ROWS = dict({"pro": ("B3CONTRA", dict(B1_PRINT_FLAG="Y")), "person": ("B
                     **APP_CONTACT)
 ONE_TASK = dict(SD_PRO_DES="Plan Review", SD_STP_NUM=7, RELATION_SEQ_ID=70)
 CO_TASK = ("GPROCESS", dict(ACTIVE, SD_PRO_DES="Certificate of Occupancy", SD_STP_NUM=90))
-VISIT = dict(G6_ACT_DD=DAY + " 08:00:00", B1_PER_TYPE="Building")
 
 
 def history_sql():

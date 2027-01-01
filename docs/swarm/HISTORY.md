@@ -570,7 +570,7 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 ## 7.83 One steady header and filter bar, and an email in two clicks
 
-- D-118 to D-122, from the maintainer's own plan, refined into the [build plan](../prompts/BUILD_PLAN_7_83.md). The maintainer and Codex started [#444](https://github.com/kpbunnow/permit-review-dashboard/pull/444), closed without merging. [#445](https://github.com/kpbunnow/permit-review-dashboard/pull/445) carried the reviewed changes to main. Takes in TRIAL-159-P and TRIAL-160-P, and parts of 124, 136, 146, 150 and 155.
+- D-118 to D-122, from the maintainer's own plan, refined into the [build plan](../archive/prompts/BUILD_PLAN_7_83.md). The maintainer and Codex started [#444](https://github.com/kpbunnow/permit-review-dashboard/pull/444), closed without merging. [#445](https://github.com/kpbunnow/permit-review-dashboard/pull/445) carried the reviewed changes to main. Takes in TRIAL-159-P and TRIAL-160-P, and parts of 124, 136, 146, 150 and 155.
 - Corrected by the coordinator before merging: Reset also cleared the reviewer chosen for My Review Queue; closing Report A Problem lost the keyboard focus; at 700 pixels the page scrolled sideways; the count and the Days heading were out of line; a contact panel without any address said "Choose an address."
 - The build had stopped nine GitHub checks: eight browser scenarios and the inventory of Full Details still followed the old header, the old contact panel and the old queue list. Each was changed to the new, decided behaviour, none was loosened; the address in Full Details is a tick now, not a mail link, and is still compared.
 - V held the first version: the page ticked an address by itself although the reports disagreed about which record it was (the plan had forgotten that case); a printout had lost the count and the date; choices were cut off at 1366 pixels. All three have a test now. Also fixed: Tab in the bar moved the list, and More stayed open over Refresh Data.
@@ -605,6 +605,32 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - The maintainer's request of January 1, 2027: the Fire row of the certificate sign-offs names the building permit its task is recorded on, with its status. How a certificate is judged did not change.
 - Found by the independent review and corrected before the merge: a search for "unassigned" would have listed nearly every issued permit; an empty list from an old copy said that there is nothing now; a Site Plan record listed without a task had no step.
 - D-94: staff benefit: the same record says the same next step wherever staff read it.
+
+## Architecture consolidation (January 1, 2027)
+
+The maintainer's program of January 1, 2027: [#464](https://github.com/kpbunnow/permit-review-dashboard/pull/464) (7.99), [#465](https://github.com/kpbunnow/permit-review-dashboard/pull/465) (8.00) and [#466](https://github.com/kpbunnow/permit-review-dashboard/pull/466) (8.01, the documents and the clean-up). The maintainer asked on January 1, 2027 to merge them once the checks pass; that also approves the rule [Before something new is added](COORDINATOR.md#before-something-new-is-added). No staff package.
+
+- #464 merged at `d535379`, #465 at `378caff`, as the maintainer asked: "Merge 464, 465 and 466 once the checks pass". Completed: ARCH-01 to ARCH-06.
+- **ARCH-01** An empty list from an old copy says so in every view and every Site Plan queue. Dates that do not exist are refused by the column contracts. The coverage matrix calls a test that is only named no proof; the comparison of contacts had never compared anything, and does now.
+- **ARCH-02, ARCH-03** [who decides what about a record](../ARCHITECTURE.md#who-decides-what-about-a-record). The next step had four places in Full Details; it has one, `recordDecision`, which the Action Center's findings answer. Reproduced before: 69 issued permits without their step when opened from their list or another one, and advice on old data. Tests of a track id in `src/js`: 91, now 75.
+- **ARCH-04** One home for each status: the roadmap went from 598 to 152 lines; the plans it held are [word for word here](../plans/ROADMAP_ITEMS.md). Six finished plans and the used prompts are in [archive](../archive/).
+- **ARCH-05** [three levels of checking](../DEVELOPER_GUIDE.md#three-levels). The quick check takes 2.5 s instead of 10.0: it ran the tests of its own document checker each time. The complete check still takes 3 min 32 s; its two suites are nearly all of it.
+- Found by V before the merge: the clean-up had removed `.arr-incomplete`, the amber warning on an inspector's day without times, whose name the page puts together from parts; Site Plan queues still said "none" from an old copy when the view was empty; a Site Plan record without a task lost its step when opened from another section; My Work's sentence still told a person to review while the data was in doubt.
+
+**ARCH-06, what was looked at.** Every function and variable of the page, every class, id and colour of the style sheet, every function and constant of the server and the tools, every fixture.
+
+| Decision | What |
+|---|---|
+| Removed: no reader, no saved data, no document, no test | `ACTION_SORTS`, `ARRIVAL_REVIEW_HEAD`, `ARRIVAL_REVIEW_TILE_FILTERS`, `VISIT` in `make_field_trace.py`, the style `#emContext` |
+| Made one | the intake and certificate word lists: `wordListed` |
+| Kept for compatibility | the server's second names of moved functions (`_report_not_published`, `_both_sources_failed`, ...), held by tests |
+| Kept for recovery | report-server fallback, opening a report file, saved-settings migration, tracking and last-check recovery, plain email fallback, browser fallbacks: none was touched |
+| Kept: the page does not call them, tests and tools do | the 18 functions in [SAFEGUARDS.json](../SAFEGUARDS.json): registration checks, the record foundation F1 to F8 |
+| For the maintainer | none |
+
+## 7.99 Empty lists from old copies
+
+- [#464](https://github.com/kpbunnow/permit-review-dashboard/pull/464) merged at `d535379`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53181175653). ARCH-01 above. No staff package: 7.96 stays the approved production release.
 
 ## Foundation program (January 1, 2027)
 

@@ -60,17 +60,12 @@ function certificatePrefix(recordId){
   return "";
 }
 
-function certificateListed(list, value){
-  var v = collapse(value);
-  return !!v && list.some(function(s){ return collapse(s) === v; });
-}
-
 // Which trade a related record is (CONFIG.CO.TRADES), from its record
 // category; null for anything else (an Early Start permit and the like).
 function certificateTrade(category){
   if (!collapse(category)) return null;
   for (var i = 0; i < CONFIG.CO.TRADES.length; i++) {
-    if (certificateListed(CONFIG.CO.TRADES[i].categories, category)) return CONFIG.CO.TRADES[i];
+    if (wordListed(CONFIG.CO.TRADES[i].categories, category)) return CONFIG.CO.TRADES[i];
   }
   return null;
 }
@@ -94,7 +89,7 @@ function parseCertificateLinks(text){
     var trade = certificateTrade(f[1]);
     out.links.push({
       id: clean(f[0]), category: clean(f[1]), trade: trade ? trade.key : null,
-      status: clean(f[2]), closedOut: certificateListed(CONFIG.CO.CLOSED_OUT, f[2]),
+      status: clean(f[2]), closedOut: wordListed(CONFIG.CO.CLOSED_OUT, f[2]),
       final: clean(f[3]), finalDate: parseDate(clean(f[4])), inspector: clean(f[5]),
       key: [clean(f[6]), clean(f[7]), clean(f[8])]
     });
@@ -102,7 +97,7 @@ function parseCertificateLinks(text){
   return out;
 }
 
-function certificateFinalApproved(result){ return certificateListed(CONFIG.CO.FINAL_APPROVED, result); }
+function certificateFinalApproved(result){ return wordListed(CONFIG.CO.FINAL_APPROVED, result); }
 
 function certificateFinalText(result){
   return clean(result) ? "latest Final " + clean(result) : "no Final result yet";
@@ -153,7 +148,7 @@ function certificateVerdict(t, current, conflict){
   }
   // 7.81 (D-117): nothing is left to issue once staff set the task to No CoO
   // Required, Issued, Closed or Void. Only when nothing else is open.
-  if (!open.length && certificateListed(CONFIG.CO.SETTLED_STATUSES, t.coTask.status))
+  if (!open.length && wordListed(CONFIG.CO.SETTLED_STATUSES, t.coTask.status))
     return {group: "cleanup", open: open, flags: flags, reason: t.coTask.status, settled: true};
   return {group: open.length ? "waiting" : "ready", open: open, flags: flags, reason: ""};
 }

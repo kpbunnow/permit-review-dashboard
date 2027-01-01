@@ -1,8 +1,8 @@
 # Swarm coordinator handoff
 
-[Full 7.46 review](reviews/SWARM_REVIEW_7_46.md) · [Repository instructions](../AGENTS.md) · [Local checks](../tools/check-dashboard.sh) · [Product roadmap](ROADMAP.md)
+[Full 7.46 review](../reviews/SWARM_REVIEW_7_46.md) · [Repository instructions](../../AGENTS.md) · [Local checks](../../tools/check-dashboard.sh) · [Product roadmap](../ROADMAP.md)
 
-> **Carried out, and kept as history.** The current rules are in [docs/swarm/](swarm/README.md). The [performance directive](swarm/PERFORMANCE_DIRECTIVE.md) of December 22, 2026 replaces the writer limit below and adds a procedure for coupled pull requests.
+> **Carried out, and kept as history.** The current rules are in [docs/swarm/](../swarm/README.md). The [performance directive](../swarm/PERFORMANCE_DIRECTIVE.md) of December 22, 2026 replaces the writer limit below and adds a procedure for coupled pull requests.
 
 ## Message to the Claude coordinator
 
@@ -13,8 +13,8 @@
 The coordinator owns the live brief, task list and merges. The [reviewed brief](https://github.com/kpbunnow/permit-review-dashboard/blob/012357e244638bff0b70f02a1a5d7b2ee2edd79f/docs/AGENT_TRIAL.md) and [reviewed backlog](https://github.com/kpbunnow/permit-review-dashboard/blob/012357e244638bff0b70f02a1a5d7b2ee2edd79f/docs/AGENT_BACKLOG.md) are historical snapshots. Find the latest copies, including private instructions, before editing. This document proposes the changes. It grants no new approval or release authority.
 
 1. Resolve current main, open PRs and work in progress. Match existing assignments to PRs, including merged work. Preserve any later decisions. Link the canonical brief and backlog from each worker's startup instructions. Use one live status per task. Keep product status in the roadmap.
-2. Replace the inline worker check script in the live brief with the [repository script](../tools/check-dashboard.sh). Remove the fixed test count, manual test discovery, deletion of output files and advice to split sign-off with `SMOKE_ONLY`. Verify the exit code reaches the coordinator.
-3. Keep the [six specialties](reviews/SWARM_REVIEW_7_46.md#specific-role-changes). Use two or three concurrent writers. Give each one bounded work and one open PR at a time. Assign one owner and one cross-reviewer for shared files, including the decision register, SQL, record identity, clocks, generated outputs and shared browser tests. Other agents may investigate independently.
+2. Replace the inline worker check script in the live brief with the [repository script](../../tools/check-dashboard.sh). Remove the fixed test count, manual test discovery, deletion of output files and advice to split sign-off with `SMOKE_ONLY`. Verify the exit code reaches the coordinator.
+3. Keep the [six specialties](../reviews/SWARM_REVIEW_7_46.md#specific-role-changes). Use two or three concurrent writers. Give each one bounded work and one open PR at a time. Assign one owner and one cross-reviewer for shared files, including the decision register, SQL, record identity, clocks, generated outputs and shared browser tests. Other agents may investigate independently.
 4. Choose a fresh verifier for each candidate. V can build and test in a disposable checkout and report findings. V cannot change worker branches, rewrite expected results, approve their own work, merge, publish, deploy or start more agents.
 
 Use this record in the existing backlog for each assignment. Link evidence instead of copying logs or real report data.
@@ -40,7 +40,7 @@ Workers submit proposed changelog text. The maintainer handles version and chang
 
 ## 3. Verify each candidate
 
-Use the project development environment from [AGENTS.md](../AGENTS.md#commands) and run at the repo root. Choose a scratch directory outside the checkout. Bash, Python 3.14+, Git, Node, pinned lint tools and the repository's browser tooling are required. Set `PYTHON` if the interpreter is not named `python`.
+Use the project development environment from [AGENTS.md](../../AGENTS.md#commands) and run at the repo root. Choose a scratch directory outside the checkout. Bash, Python 3.14+, Git, Node, pinned lint tools and the repository's browser tooling are required. Set `PYTHON` if the interpreter is not named `python`.
 
 ```bash
 # Local feedback with selected browser areas
@@ -53,7 +53,7 @@ python tools/decision_replay.py --seed 40 --browser
 
 Run each command separately and stop on failure. The script writes a new log folder per run. Its decision summary lists coverage. The separate replay executes the suites. A filtered or partial run can help diagnosis only. Preserve the first failure, exact command and seed. Fix the cause and rerun the affected checks. Record skipped tests and why they were skipped.
 
-V follows the [verifier prompt](reviews/SWARM_REVIEW_7_46.md#suggested-verifier-prompt). Combine the proposed changes on current main in a disposable checkout. Rebuild shared outputs from source and inspect the diff. Hold integration for stale generated files, missing evidence, unexpected skips, zero selected tests or unresolved failures. Repeat after either revision moves.
+V follows the [verifier prompt](../reviews/SWARM_REVIEW_7_46.md#suggested-verifier-prompt). Combine the proposed changes on current main in a disposable checkout. Rebuild shared outputs from source and inspect the diff. Hold integration for stale generated files, missing evidence, unexpected skips, zero selected tests or unresolved failures. Repeat after either revision moves.
 
 The coordinator checks the exact PR head, base and all required Windows, Ubuntu, Edge and browser results again immediately before merging. The maintainer records the version, commit, artifact ID, ZIP digest, manifest, previous version and temporary-folder update and rollback results. Candidate names should include the commit SHA. Keep staff deployment and city acceptance separate from automated results.
 

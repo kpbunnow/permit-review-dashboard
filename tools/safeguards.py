@@ -18,7 +18,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT), str(ROOT / "tools"), str(ROOT / "tests")]
+sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+from js_source import js_literal, js_tokens  # noqa: E402
 BASELINE = ROOT / "docs" / "SAFEGUARDS.json"
 SAME_BODY = 20          # a shorter function is too small to be worth sharing
 SAME_BLOCK = 60         # tokens in a row that two functions share
@@ -32,7 +33,6 @@ def read(root, name):
 class Page:
     """The page's scripts as tokens: each function's body, and every name used."""
     def __init__(self, root):
-        from test_docs_names import js_literal, js_tokens  # pylint: disable=import-outside-toplevel
         self.functions, self.used = {}, collections.Counter()
         scripts = {p.name: js_tokens(p.read_text(encoding="utf-8")) for p in sorted((root / "src/js").glob("*.js"))}
         for name, tokens in scripts.items():

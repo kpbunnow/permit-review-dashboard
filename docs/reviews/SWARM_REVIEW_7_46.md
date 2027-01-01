@@ -1,6 +1,6 @@
 # Dashboard swarm review · 7.46
 
-[Coordinator instructions and copy-ready prompt](../SWARM_HANDOFF.md) · [Local check script](../../tools/check-dashboard.sh)
+[Coordinator instructions and copy-ready prompt](../archive/SWARM_HANDOFF.md) · [Local check script](../../tools/check-dashboard.sh)
 
 This is a snapshot of the December 2026 trial. Check current PR status and main before acting.
 

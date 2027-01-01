@@ -729,7 +729,7 @@
   .pid:hover { color:var(--accent-h); text-decoration:underline; }
   .pid:visited { color:var(--accent); }
   /* In a table, a comment or a heading the number keeps the size around it. */
-  :is(#drawer, #workBody, #searchAll, #emContext) .pid:not(.dr-btn) { font-size:inherit; }
+  :is(#drawer, #workBody, #searchAll) .pid:not(.dr-btn) { font-size:inherit; }
   :is(td, .dr-comment, .dr-desc) .pid { font-weight:600; }
   /* Every permit number is the same colour (6.23, staff request: two
      colours read as two kinds of record). 6.32: no link arrow either; staff
@@ -4429,6 +4429,11 @@ function clean(s){ return s == null ? "" : String(s).trim(); }
 function collapse(s){
   if (s == null) return "";
   return String(s).replace(/\ufeff/g, "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+// Is this text one of the listed words, whatever its capitals and spaces?
+function wordListed(list, value){
+  var v = collapse(value);
+  return !!v && list.some(function(s){ return collapse(s) === v; });
 }
 function esc(s){
   if (s == null) return "";
@@ -11978,15 +11983,10 @@ function parseIntakeXml(text, sourceLabel){
 
 function intakeRootMatches(root){ return reportRootMatches(root, CONFIG.INTAKE.NAMESPACE); }
 
-function intakeListed(list, value){
-  var v = collapse(value);
-  return !!v && list.some(function(s){ return collapse(s) === v; });
-}
-
 // Is the record waiting on more information from the applicant?
 function intakeNeedsInfo(taskStatus, recordStatus){
-  return intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_TASK_STATUSES, taskStatus) ||
-    intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
+  return wordListed(CONFIG.INTAKE.ADDITIONAL_INFO_TASK_STATUSES, taskStatus) ||
+    wordListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
 }
 
 // The newest request for information (7.50; maintainer, December 21, 2026):
@@ -11996,9 +11996,9 @@ function intakeNeedsInfo(taskStatus, recordStatus){
 // not a request never gives the date. One day, or no date on either: the
 // Intake task's. Returns {status, date, from}, or null when nothing was asked.
 function intakeRequest(taskStatus, taskDate, recordStatus, recordDate){
-  var task = intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_TASK_STATUSES, taskStatus) ?
+  var task = wordListed(CONFIG.INTAKE.ADDITIONAL_INFO_TASK_STATUSES, taskStatus) ?
     {status: taskStatus, date: taskDate, from: "Intake status"} : null;
-  var record = intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus) ?
+  var record = wordListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus) ?
     {status: recordStatus, date: recordDate, from: "record status"} : null;
   if (!task || !record) return task || record;
   return record.date && (!task.date || record.date > task.date) ? record : task;
@@ -12062,7 +12062,7 @@ function intakeItemComments(t){
   // What it waits for says why a record In Process is still at Intake.
   if (t.building) parts.push(intakeBuildingText(t));
   // Not a clean-up then: nothing else is open that it could have moved on to.
-  if (left && intakeListed([CONFIG.INTAKE.TRADE_STATUS], t.recordStatus) && t.otherOpenCount === 0) parts.push("Intake is its only open task");
+  if (left && wordListed([CONFIG.INTAKE.TRADE_STATUS], t.recordStatus) && t.otherOpenCount === 0) parts.push("Intake is its only open task");
   if (!left && (t.needsInfo || !intakeStays(t)) && t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
       collapse(t.recordStatus) !== collapse(t.status)) parts.push("Record status " + t.recordStatus);
   if (t.balance !== null && t.balance > 0 && !underOneCent(t.balance)) parts.push("Balance due " + issuanceMoney(t.balance));
@@ -12123,7 +12123,7 @@ function intakeOnline(t){ return clean(t.recordStatus).toLowerCase() === CONFIG.
 // its building permit, with no other task open. Once that one is issued it
 // is work for Intake, so it does not drop back into the clean-up list then.
 function intakeStays(t){
-  return !intakeOnline(t) && intakeListed([CONFIG.INTAKE.TRADE_STATUS], t.recordStatus) && t.otherOpenCount === 0 &&
+  return !intakeOnline(t) && wordListed([CONFIG.INTAKE.TRADE_STATUS], t.recordStatus) && t.otherOpenCount === 0 &&
     (t.building === "waits" || t.building === "issued");
 }
 
@@ -13526,11 +13526,6 @@ function arrivalReviewHead(withInspector){
       return '<th scope="col"' + (ARRIVAL_REVIEW_HEAD_TIPS[h] ? ' title="' + esc(ARRIVAL_REVIEW_HEAD_TIPS[h]) + '"' : "") + '>' + esc(h) + '</th>';
     }).join("") + '</tr></thead>';
 }
-var ARRIVAL_REVIEW_HEAD = arrivalReviewHead(false);
-
-// The tiles that are also filters: each sets the Show choice (and a
-// second press clears it).
-var ARRIVAL_REVIEW_TILE_FILTERS = ["flag", "no_projection", "unentered", "called_off"];
 
 // The whole view's HTML (pure). `opts`: {inspector, show}.
 // The day's figures as tiles (the one for cancelled and rescheduled
@@ -14751,17 +14746,12 @@ function certificatePrefix(recordId){
   return "";
 }
 
-function certificateListed(list, value){
-  var v = collapse(value);
-  return !!v && list.some(function(s){ return collapse(s) === v; });
-}
-
 // Which trade a related record is (CONFIG.CO.TRADES), from its record
 // category; null for anything else (an Early Start permit and the like).
 function certificateTrade(category){
   if (!collapse(category)) return null;
   for (var i = 0; i < CONFIG.CO.TRADES.length; i++) {
-    if (certificateListed(CONFIG.CO.TRADES[i].categories, category)) return CONFIG.CO.TRADES[i];
+    if (wordListed(CONFIG.CO.TRADES[i].categories, category)) return CONFIG.CO.TRADES[i];
   }
   return null;
 }
@@ -14785,7 +14775,7 @@ function parseCertificateLinks(text){
     var trade = certificateTrade(f[1]);
     out.links.push({
       id: clean(f[0]), category: clean(f[1]), trade: trade ? trade.key : null,
-      status: clean(f[2]), closedOut: certificateListed(CONFIG.CO.CLOSED_OUT, f[2]),
+      status: clean(f[2]), closedOut: wordListed(CONFIG.CO.CLOSED_OUT, f[2]),
       final: clean(f[3]), finalDate: parseDate(clean(f[4])), inspector: clean(f[5]),
       key: [clean(f[6]), clean(f[7]), clean(f[8])]
     });
@@ -14793,7 +14783,7 @@ function parseCertificateLinks(text){
   return out;
 }
 
-function certificateFinalApproved(result){ return certificateListed(CONFIG.CO.FINAL_APPROVED, result); }
+function certificateFinalApproved(result){ return wordListed(CONFIG.CO.FINAL_APPROVED, result); }
 
 function certificateFinalText(result){
   return clean(result) ? "latest Final " + clean(result) : "no Final result yet";
@@ -14844,7 +14834,7 @@ function certificateVerdict(t, current, conflict){
   }
   // 7.81 (D-117): nothing is left to issue once staff set the task to No CoO
   // Required, Issued, Closed or Void. Only when nothing else is open.
-  if (!open.length && certificateListed(CONFIG.CO.SETTLED_STATUSES, t.coTask.status))
+  if (!open.length && wordListed(CONFIG.CO.SETTLED_STATUSES, t.coTask.status))
     return {group: "cleanup", open: open, flags: flags, reason: t.coTask.status, settled: true};
   return {group: open.length ? "waiting" : "ready", open: open, flags: flags, reason: ""};
 }
@@ -23016,7 +23006,6 @@ registerIntelRule(intelIdentityGate("PI-CO-IDENTITY", "cof", "Certificate Of Occ
 
 var ACTION_PREFS_KEY = "permit-dash-action-center";
 var ACTION_SCOPES = ["mine", "department", "all"];
-var ACTION_SORTS = ["urgency", "oldest", "newest"];
 var UNASSIGNED_STAFF = "(unassigned)", UNREPORTED_STAFF = "(not reported)";
 var ACT = {
   f: {scope: "all", me: "", staff: "", view: "", priority: "", sort: "urgency", q: "", group: "", kind: "", since: "ack"},

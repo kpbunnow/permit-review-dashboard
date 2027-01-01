@@ -101,6 +101,13 @@ def tool(*command):
     return check
 
 
+# The complete suites ask these again, so --full leaves them to the suites.
+REPEATED = ("Built dashboard", "Source manifest", "View coverage", "Documents", "Drift")
+# What the documents say today. The tests of these checks themselves belong to the suite.
+DOCUMENTS = ("tests.test_docs_links", "tests.test_docs_names.DocsNamesTests.test_every_name_in_the_documents_is_in_the_code",
+             "tests.test_release_records")
+
+
 def checks(full=False):
     """[(name, the check, what to run when it fails)]"""
     py = sys.executable
@@ -117,14 +124,14 @@ def checks(full=False):
         ("View coverage", tool("node", "tools/view_coverage.cjs", "--check"), "node tools/view_coverage.cjs --write"),
         ("Email places", tool("node", "tools/make_email_places.cjs", "--check"), "node tools/make_email_places.cjs"),
         ("Mutation references", tool("node", "-e", MUTANTS), "node tools/mutation_check.cjs"),
-        ("Documents", tool(py, "-m", "unittest", "tests.test_docs_links", "tests.test_docs_names", "tests.test_release_records"),
-         "python -m unittest tests.test_docs_links tests.test_docs_names tests.test_release_records"),
+        ("Documents", tool(py, "-m", "unittest", *DOCUMENTS), "python -m unittest " + " ".join(DOCUMENTS)),
         ("User manual", tool(py, "tools/build_manual.py", "--check"), "python tools/build_manual.py --check"),
         ("Version", versions, "make VERSION, CHANGELOG.md and the release status of docs/swarm/BACKLOG.md name the same version"),
         ("Release files", packaging, "correct VERSION_FILES in tools/make_release.py"),
         ("Drift", tool(py, "tools/safeguards.py"), "python tools/safeguards.py"),
     ]
     if full:
+        out = [check for check in out if check[0] not in REPEATED]
         files = sorted(p.name for p in ROOT.glob("*.py")) + ["Permit_Dashboard.pyw", "tests", "tools"]
         out += [("Lint", tool(py, "-m", "pyflakes", *files), "python -m pyflakes <the file named>"),
                 ("Python tests", tool(py, "-m", "unittest", "discover", "-s", "tests"), "python -m unittest discover -s tests"),

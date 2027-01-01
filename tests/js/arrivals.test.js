@@ -824,3 +824,11 @@ test('cross-view: lookup states are distinct and a Madison date change hides yes
   const e2 = env(evil);
   assert.doesNotMatch(D.arrivalDetailsHtml(D.arrivalLookup({env: e2}, trust, D.arrivalStopParentKey(e2.stops[0])), trust), /<img/);
 });
+
+test('a group whose stops miss information keeps its amber warning: the page builds the class name from the state', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/styles.css'), 'utf8');
+  for (const name of ['incomplete', 'unassigned']) {
+    assert.match(css, new RegExp('\\.arr-' + name + ' \\.arr-group-meta[^{]*\\{ color: var\\(--warn-ink\\)'), name);
+    assert.match(css, new RegExp('\\.arr-' + name + '[ ,][^{]*\\{ border-color: var\\(--warn-bd\\)'), name);
+  }
+});

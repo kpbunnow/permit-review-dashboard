@@ -2,10 +2,10 @@
 
 **Current data-access priority:** use the reviewed Q1–Q6 foundation for
 S1, the maintainer-selected issued-permit summary. Start with
-[SQL_FIRST_DATASET_CHECKLIST](SQL_FIRST_DATASET_CHECKLIST.md), the
-[design criteria](SQL_DATA_ACCESS_PLAN.md), the
+[SQL_FIRST_DATASET_CHECKLIST](../SQL_FIRST_DATASET_CHECKLIST.md), the
+[design criteria](../SQL_DATA_ACCESS_PLAN.md), the
 [copyable build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) and
-[source intake template](SQL_SOURCE_INTAKE_TEMPLATE.md). ROADMAP owns priorities
+[source intake template](../SQL_SOURCE_INTAKE_TEMPLATE.md). ROADMAP owns priorities
 and status; this guide supplies retained source/view requirements and historical
 phase details, not another backlog or acceptance register.
 
@@ -18,7 +18,7 @@ future inspection/expiration mappings remain unverified; existing source access 
 ## Start here
 
 1. Reuse the reviewed Q1–Q6 software and accepted
-   [F1–F8](archive/FOUNDATION_PLAN.md) behavior. Complete S1 intake before its
+   [F1–F8](FOUNDATION_PLAN.md) behavior. Complete S1 intake before its
    production mapping; preserve immediate regression fixes.
 2. Separate dataset contracts and parameterized access from view selection.
    A new source is not required to match an old report's population or fields.
@@ -46,8 +46,8 @@ must not decide which lifecycle evidence wins. The loader now resolves required
 dependencies transitively, rejects invalid graphs and shares in-flight requests
 (#103); optional enrichment remains optional. Observations retain actual
 field-source revisions under explicit upgrade/rollback contracts (#104).
-Use [FOUNDATION_READINESS](FOUNDATION_READINESS.md#observation-storage-and-rollback)
-and the [current history budget](PERFORMANCE.md#current-review-history-load-budgets-v593-f7)
+Use [FOUNDATION_READINESS](../FOUNDATION_READINESS.md#observation-storage-and-rollback)
+and the [current history budget](../PERFORMANCE.md#current-review-history-load-budgets-v593-f7)
 when extending a source; do not infer those contracts from older phase notes.
 
 F1–F8 requires a test-only zero-review record plus inspection-/date-shaped
@@ -62,7 +62,7 @@ through explicit identity/schema migrations and keep current deployment.
 |---|---|---|
 | Active workflow | SQL-first auto, actual-row fallback and R8 validation | Accepted v5.93 scope; preserve compatibility under Q1/Q2 |
 | Historic | Named flags, blank-active and inactive-context corrections | Accepted v5.93 scope; new source/schema changes need targeted checks |
-| Site Plan | One-year SQL scope, stable keyed-task observations and same-task filters | Original scope/keys accepted, [expanded scope pending](RELEASE_ACCEPTANCE.md#site-plan-review-707) |
+| Site Plan | One-year SQL scope, stable keyed-task observations and same-task filters | Original scope/keys accepted, [expanded scope pending](../RELEASE_ACCEPTANCE.md#site-plan-review-707) |
 | Tasks/Other reviews | Independent rendering, explicit lifecycle, assignment timestamps/ties | Accepted v5.93; preserve parallel owner coverage |
 | Issuance / no-review | Accepted readiness rule; expanded no-review source schema 2 in v5.99 | Original rule accepted; added population N1 needs SA17/targeted SA09 |
 | History | Accepted definitions, recoverable/versioned load, bounded-period counts and row/byte/value/memory guards | Accepted v5.93 scope; Q5 adds per-new-source request/budget contracts |
@@ -186,8 +186,8 @@ certificate-verification bypass. Confirm linked-server least-privilege mapping.
 A GPROCESS diagnostic succeeding does not establish permission for every table
 read by the actual Historic query.
 
-Use [RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md) and
-[the acceptance record template](ACCEPTANCE_RECORD_TEMPLATE.md) for dated
+Use [RELEASE_ACCEPTANCE](../RELEASE_ACCEPTANCE.md) and
+[the acceptance record template](../ACCEPTANCE_RECORD_TEMPLATE.md) for dated
 evidence. Test a second staff identity and compare actual IDs, task instances,
 assignment, status, completion and readiness over several working days.
 Resolve differences from SSRS against the agreed Accela population; matching

@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.01
+
+- Nothing staff see changes. Unused code is removed, and one test of a listed word serves Online Permits and Certificates of Occupancy.
+
 ## 8.00
 
 - **Full Details and the Action Center now always give the same next step.** An issued permit that needs inspection work shows its next step wherever you open it: My Work, Inspections, Issued Permits or another list. Before, Full Details showed it only from that permit's own queue.

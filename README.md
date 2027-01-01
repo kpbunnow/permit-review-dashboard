@@ -110,8 +110,9 @@ matrix and browser checks (Actions → that main run → Artifacts). See
 | `AGENTS.md` | Instructions for AI coding agents (Codex etc.). Also a good dev primer. |
 | `docs/ARCHITECTURE.md` | How it fits together and why. |
 | `docs/GITHUB_AND_CODEX_SETUP.md` | Migration steps: GitHub repo, CI, Codex. |
-| `docs/BACKLOG.md` | Known gaps and suggested next tasks. |
-| `docs/archive/` | The superseded v2 manual, kept for history. |
+| `docs/README.md` | Index of every other document. |
+| `docs/ROADMAP.md` | What is planned, and where each kind of status is kept. |
+| `docs/archive/` | Finished plans and superseded documents. Nothing there is an instruction. |
 | `tests/` | Python `unittest` suite and Node tests for the inline JS. |
 | `tools/` | Dashboard builder, JS syntax checker, release zip builder. |
 

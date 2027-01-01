@@ -1,7 +1,7 @@
 # Build 7.83: header, filter bar and contact email
 
 This is a complete work order for a coding agent (Codex). You need no other conversation.
-Read [`AGENTS.md`](../../AGENTS.md) first: its hard rules, code style and commands all apply.
+Read [`AGENTS.md`](../../../AGENTS.md) first: its hard rules, code style and commands all apply.
 
 ## Your task
 

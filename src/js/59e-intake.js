@@ -48,15 +48,10 @@ function parseIntakeXml(text, sourceLabel){
 
 function intakeRootMatches(root){ return reportRootMatches(root, CONFIG.INTAKE.NAMESPACE); }
 
-function intakeListed(list, value){
-  var v = collapse(value);
-  return !!v && list.some(function(s){ return collapse(s) === v; });
-}
-
 // Is the record waiting on more information from the applicant?
 function intakeNeedsInfo(taskStatus, recordStatus){
-  return intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_TASK_STATUSES, taskStatus) ||
-    intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
+  return wordListed(CONFIG.INTAKE.ADDITIONAL_INFO_TASK_STATUSES, taskStatus) ||
+    wordListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
 }
 
 // The newest request for information (7.50; maintainer, December 21, 2026):
@@ -66,9 +61,9 @@ function intakeNeedsInfo(taskStatus, recordStatus){
 // not a request never gives the date. One day, or no date on either: the
 // Intake task's. Returns {status, date, from}, or null when nothing was asked.
 function intakeRequest(taskStatus, taskDate, recordStatus, recordDate){
-  var task = intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_TASK_STATUSES, taskStatus) ?
+  var task = wordListed(CONFIG.INTAKE.ADDITIONAL_INFO_TASK_STATUSES, taskStatus) ?
     {status: taskStatus, date: taskDate, from: "Intake status"} : null;
-  var record = intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus) ?
+  var record = wordListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus) ?
     {status: recordStatus, date: recordDate, from: "record status"} : null;
   if (!task || !record) return task || record;
   return record.date && (!task.date || record.date > task.date) ? record : task;
@@ -132,7 +127,7 @@ function intakeItemComments(t){
   // What it waits for says why a record In Process is still at Intake.
   if (t.building) parts.push(intakeBuildingText(t));
   // Not a clean-up then: nothing else is open that it could have moved on to.
-  if (left && intakeListed([CONFIG.INTAKE.TRADE_STATUS], t.recordStatus) && t.otherOpenCount === 0) parts.push("Intake is its only open task");
+  if (left && wordListed([CONFIG.INTAKE.TRADE_STATUS], t.recordStatus) && t.otherOpenCount === 0) parts.push("Intake is its only open task");
   if (!left && (t.needsInfo || !intakeStays(t)) && t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
       collapse(t.recordStatus) !== collapse(t.status)) parts.push("Record status " + t.recordStatus);
   if (t.balance !== null && t.balance > 0 && !underOneCent(t.balance)) parts.push("Balance due " + issuanceMoney(t.balance));
@@ -193,7 +188,7 @@ function intakeOnline(t){ return clean(t.recordStatus).toLowerCase() === CONFIG.
 // its building permit, with no other task open. Once that one is issued it
 // is work for Intake, so it does not drop back into the clean-up list then.
 function intakeStays(t){
-  return !intakeOnline(t) && intakeListed([CONFIG.INTAKE.TRADE_STATUS], t.recordStatus) && t.otherOpenCount === 0 &&
+  return !intakeOnline(t) && wordListed([CONFIG.INTAKE.TRADE_STATUS], t.recordStatus) && t.otherOpenCount === 0 &&
     (t.building === "waits" || t.building === "issued");
 }
 

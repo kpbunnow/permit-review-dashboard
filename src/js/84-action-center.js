@@ -13,7 +13,6 @@
 
 var ACTION_PREFS_KEY = "permit-dash-action-center";
 var ACTION_SCOPES = ["mine", "department", "all"];
-var ACTION_SORTS = ["urgency", "oldest", "newest"];
 var UNASSIGNED_STAFF = "(unassigned)", UNREPORTED_STAFF = "(not reported)";
 var ACT = {
   f: {scope: "all", me: "", staff: "", view: "", priority: "", sort: "urgency", q: "", group: "", kind: "", since: "ack"},

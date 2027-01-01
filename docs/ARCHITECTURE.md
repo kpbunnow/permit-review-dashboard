@@ -1,20 +1,10 @@
 # Architecture
 
-## Highest long-term priority: lifecycle-capable foundation
+## Foundation
 
-**Current highest planned development priority:**
-[Direct SQL data foundation](SQL_DATA_ACCESS_PLAN.md), Q1–Q6, with a
-[build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) and
-[source intake/data dictionary](SQL_SOURCE_INTAKE_TEMPLATE.md).
-[ROADMAP](ROADMAP.md) owns status and sequencing.
-
-F1–F8 in [FOUNDATION_PLAN](archive/FOUNDATION_PLAN.md) is the accepted earlier baseline,
-not an unimplemented rewrite. Q1–Q6's fixed query contracts, typed binding,
-discovery and scoped caches are implemented. Issued summary, contacts,
-completed inspections, inspection/age queues and Online Permits use this
-foundation; source-specific acceptance remains in ROADMAP. Additional
-scheduling/history requirements, authoritative expiration rules and new
-audiences require their own request and verified mappings.
+Records, selectors and lifecycle facts (F1–F8, [plan](archive/FOUNDATION_PLAN.md)) and fixed
+query contracts, typed binding and scoped caches (Q1–Q6, [plan](SQL_DATA_ACCESS_PLAN.md)) are in
+use by every view. The [roadmap](ROADMAP.md) owns status.
 
 Current data access uses a loopback Python server, PowerShell SqlClient and
 Windows sign-in. Existing `/ssrs.xml`, `/historic.xml` and `/landuse.xml`

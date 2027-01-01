@@ -2,7 +2,7 @@
 
 **Decided the same day; see [Decision](#decision-december-10-2026) at the end.**
 The proposal below is kept as written. Each option needed the
-maintainer's choice first (roadmap [PERF1](ROADMAP.md#perf1--scalable-assignments-and-lists)).
+maintainer's choice first (roadmap [PERF1](../plans/ROADMAP_ITEMS.md#perf1--scalable-assignments-and-lists)).
 The earlier keep-all ground rule below is historical and was superseded by
 the December 10 decision. Within the newly approved four-task scope, preserve
 all eligible assignments, with no age cutoff or silent truncation.
@@ -13,7 +13,7 @@ all eligible assignments, with no age cutoff or silent truncation.
 78 s on the server (query, PowerShell, XML), 4.4 s to parse in the page.
 
 **Synthetic, full size (`tools/scale_audit.cjs`, 6.24; details in
-[PERFORMANCE.md](PERFORMANCE.md#full-size-assignments-audit-december-10-2026-623--624)):**
+[PERFORMANCE.md](../PERFORMANCE.md#full-size-assignments-audit-december-10-2026-623--624)):**
 244,000 tasks over 100,000 records, leaving 44,012 records listed. On the
 development container:
 
@@ -92,7 +92,7 @@ D is optional and overlaps with C.
   (1,000 permits) loads in 1.6 s and refreshes in 5.2 s, and change tracking
   works again (it stops above 20,000 tasks). If Refresh or My work is still
   slow on the city PC, A and E are implemented as approved, each in its own
-  release. Numbers: [PERFORMANCE.md](PERFORMANCE.md#after-626-main-report-scale-december-10-2026).
+  release. Numbers: [PERFORMANCE.md](../PERFORMANCE.md#after-626-main-report-scale-december-10-2026).
 - **A and E implemented in 6.29** at the maintainer's direction (December 10,
   "pick up the development work … then PERF1"), without waiting for the city
   re-measure. Synthetic refresh probe (each report delayed 0.3–1.2 s): one
