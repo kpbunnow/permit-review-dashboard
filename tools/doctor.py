@@ -81,8 +81,8 @@ def browser_tool(root=ROOT):
 def versions(root=ROOT):
     runtime = re.search(r'^VERSION = "([^"]+)"', (root / "serve_dashboard.py").read_text(encoding="utf-8"), re.M)[1]
     newest = re.search(r"^## (\d+\.\d+)\b", (root / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)[1]
-    told = re.search(r"Current runtime \*\*\[v(\d+\.\d+)\]", (root / "docs/ROADMAP.md").read_text(encoding="utf-8"))
-    said = "program %s, changelog %s, roadmap %s" % (runtime, newest, told[1] if told else "none")
+    told = re.search(r"^\| Latest development version \| (\d+\.\d+)\b", (root / "docs/swarm/BACKLOG.md").read_text(encoding="utf-8"), re.M)
+    said = "program %s, changelog %s, release status %s" % (runtime, newest, told[1] if told else "none")
     return (PASS if runtime == newest == (told and told[1]) else FAIL), said
 
 
@@ -120,7 +120,7 @@ def checks(full=False):
         ("Documents", tool(py, "-m", "unittest", "tests.test_docs_links", "tests.test_docs_names", "tests.test_release_records"),
          "python -m unittest tests.test_docs_links tests.test_docs_names tests.test_release_records"),
         ("User manual", tool(py, "tools/build_manual.py", "--check"), "python tools/build_manual.py --check"),
-        ("Version", versions, "make VERSION, CHANGELOG.md and docs/ROADMAP.md name the same version"),
+        ("Version", versions, "make VERSION, CHANGELOG.md and the release status of docs/swarm/BACKLOG.md name the same version"),
         ("Release files", packaging, "correct VERSION_FILES in tools/make_release.py"),
         ("Drift", tool(py, "tools/safeguards.py"), "python tools/safeguards.py"),
     ]

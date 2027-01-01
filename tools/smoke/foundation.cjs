@@ -403,7 +403,9 @@ module.exports = async function (scenario, origin) {
       state.mode = 'ok';
       for (const v of views) { await again(v); assert.equal((await say(p)).count, v.rows, v.id + ' does not recover'); }
       state.mode = 'empty';
-      for (const v of views) { await again(v); const now = await say(p); assert.equal(now.rows, 0, v.id); assert.match(now.empty, /^No (permits|records) /, v.id + ' does not say that it is empty: ' + now.empty); }
+      for (const v of views) { await again(v); const now = await say(p); assert.equal(now.rows, 0, v.id); assert.match(now.empty, /^No (permits|records) /, v.id + ' does not say that it is empty: ' + now.empty);
+        assert.equal(await p.locator('#emptyResetBtn').isVisible(), false, v.id + ' offers to reset filters that are not set'); }   // TRIAL-187-S
+      everyView.held('tools/smoke/foundation.cjs::FND-02: every view says it is loading', 'counts empty loading failed recovery', views.map(v => v.id));
     });
 
     await scenario("FND-02: a view that never loaded its report, has an old one or misses a part says so", async p => {
@@ -414,12 +416,17 @@ module.exports = async function (scenario, origin) {
       state.mode = 'old'; state.first = false; await p.locator('#refreshBtn').click(); await quiet(p);
       for (const v of all) { await openView(p, v); await quiet(p); assert.match((await say(p)).told, /\d+ (hours|days) ago|out of date/, v.id + ' does not say how old its data is'); }
       // One companion at a time: each view that reads it names it.
-      const partial = {'/db/issued_inspections.xml': ['issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired'], '/db/certificate_contacts.xml': ['co'], '/site_approvals.xml': ['lu'], '/db/issuance.xml': ['issue', 'intake', 'needinfo', 'intakeother', 'sign'], '/db/tasks.xml': ['sign']};
+      const partial = {'/db/issued_inspections.xml': ['issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired'], '/db/certificate_contacts.xml': ['co'], '/site_approvals.xml': ['lu'], '/db/issuance.xml': ['issue', 'intake', 'needinfo', 'intakeother', 'sign'], '/db/tasks.xml': ['sign', 'plan', 'zon', 'hist']}, said = [];
       for (const [url, ids] of Object.entries(partial)) {
         await p.unrouteAll(); const next = await everyViewPage(p); next.mode = 'fail'; next.only = [url];
         await p.goto(origin); await quiet(p);
-        for (const v of all.filter(x => ids.includes(x.id))) { await openView(p, v); await quiet(p); assert.match((await say(p)).told, /could not be|unavailable|missing|incomplete/i, v.id + ' does not say that ' + url + ' failed'); }
+        for (const v of all.filter(x => ids.includes(x.id))) { await openView(p, v); await quiet(p); said.push(v.id);
+          // In the lists of reviews the assignments decide no row: the queue that asks for them says so.
+          if (url === '/db/tasks.xml' && v.id !== 'sign') { await p.locator('#queuePreset').selectOption('unassigned'); assert.match((await say(p)).empty, /The person assigned is not reported or not certain for \d+ permits? in this view/, v.id); await p.locator('#queuePreset').selectOption('all'); continue; }
+          assert.match((await say(p)).told, /could not be|unavailable|missing|incomplete/i, v.id + ' does not say that ' + url + ' failed'); }
       }
+      everyView.held('tools/smoke/foundation.cjs::FND-02: a view that never loaded', 'stale', all.map(v => v.id));
+      everyView.held('tools/smoke/foundation.cjs::FND-02: a view that never loaded', 'partial', said);
     });
 
     await scenario("FND-02: in every view search, sort, count, Copy List, a saved filter and the keyboard work on its own records", async p => {
@@ -460,5 +467,6 @@ module.exports = async function (scenario, origin) {
         assert.deepEqual([await cards(), (await say(p)).count], [chosen, n], v.id);
         await p.locator('#clear').click();
       }
+      everyView.held('tools/smoke/foundation.cjs::FND-02: in every view search, sort', 'sorting search filters saved counts details copy keyboard', views.map(v => v.id));
     });
 };

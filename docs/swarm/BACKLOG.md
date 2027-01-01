@@ -20,9 +20,10 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Latest development revision | 7.97 on `main` at `7e06eca`, January 1, 2027. The [Foundation program](#foundation-program-january-1-2027) is in open pull requests, not on `main` |
-| Merged and built by CI | [7.97](HISTORY.md#797-rows-skipped) |
-| Staff package built | 7.96, from `f79cc50`, on December 31, 2026. 7.97 has none |
+| Latest development version | 7.99, in review |
+| Latest merged revision | 7.98 at `d668606`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
+| Merged and built by CI | [7.98](HISTORY.md#798-the-next-step-in-full-details) |
+| Staff package built | 7.96, from `f79cc50`, on December 31, 2026. No later version has one |
 | Package handed to maintainer | [7.96](HISTORY.md#796-counting-lists-from-now) on December 31, 2026, the approved production release. Its checks and publishing are not reported |
 | Publishing confirmed | 7.58 on December 26, 2026, by the maintainer. No later publication confirmed |
 | Staff use confirmed | 7.58, the version published. The maintainer has tried 7.60 and 7.81 on a PC; that is neither publishing nor staff acceptance |
@@ -30,15 +31,16 @@ number shown is a link (D-87).
 This table is the one place for it: other documents link here. A merge, a build or a package says nothing about the rows below it.
 The coordinator updates each row only on evidence of that step. Record the date, version and source in history. Keep city checks below until reported.
 
-### Foundation program (January 1, 2027)
+### Architecture consolidation (January 1, 2027)
 
-The maintainer's program FND-01 to FND-07: what the next years of development stand on. Two pull requests, left open for the maintainer
-([what was done](HISTORY.md#foundation-program-january-1-2027)).
+The maintainer's program; its pull requests wait for the maintainer's review. Site Plan rules, lists and decisions stay as they are.
 
-| ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
+| Item | Owner / reviewer | What and benefit | Depends on | Accepted when |
 |---|---|---|---|---|
-| TRIAL-185-S | S / V | FND-01, 02, 04, 05, 06 and 07. Checks that cannot pass without checking, what is proven for each view, data contracts, one health command, one set of documents, drift checks. Benefit: a mistake is found before staff see it | the maintainer's approval, also of the rule in [COORDINATOR](COORDINATOR.md#how-much-checking) | merged |
-| TRIAL-186-P | P / V | FND-03. Full Details says the next step for Issued Permits and Site Plan, one word for nobody assigned, and why a list is empty. Benefit: staff read the same step wherever they look | the pull request above; the maintainer's look at the pictures | merged with a version |
+| ARCH-01 | coordinator / V | Empty lists, dates, coverage evidence and release records that say only what is known. Benefit: no list says none when its data is old | none | in review, 7.99 |
+| ARCH-04, ARCH-05 | coordinator / V | One current place for each instruction; shared development helpers; three levels of checking | ARCH-01 | in progress |
+| ARCH-02, ARCH-03 | coordinator / V | One place for each decision about a record and for each track's own rules. Benefit: every screen says the same | ARCH-01 | in progress |
+| ARCH-06 | coordinator / V | Remove what is shown to be unused | the others | in progress |
 
 ### The two priorities of December 27, 2026
 

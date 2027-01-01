@@ -32,9 +32,10 @@ function world(name, inject, extra, answer) {
   Object.assign(D.STATE, {today: new Date(today), reports, onlineBlocked: false});
   const permits = new Map();
   for (const [id, text] of loaded.map(([id, file]) => [id, answer ? answer(fixture(file), id) : fixture(file)]).concat(extra || [])) D.REPORT_SOURCES[id].merge(permits, D.REPORT_SOURCES[id].parse(text, 'test'));
-  // The decision cases name no address: here every two records share one.
+  // The decision cases name no address: here every two records share one. Nor
+  // a contact: here every record has one of its own.
   const records = Array.from(permits.values()), tasks = new Map(), selections = new Map();
-  records.forEach((p, i) => { if (!p.address) p.address = 100 + (i >> 1) + ' Example St'; });
+  records.forEach((p, i) => { if (!p.address) p.address = 100 + (i >> 1) + ' Example St'; if (!Object.keys(p.contacts).length) p.contacts.synthetic = ['Pat Example ' + i, '608-555-0100', 'contact-' + i + '@example.com']; });
   for (const p of records) tasks.set(p.record_id, Object.fromEntries(Object.keys(D.REVIEW_TRACKS).map(t => [t, D.reviewTasks(p, t)])));
   Object.assign(D.STATE, {byId: permits, permits: records, tasks, taskCacheDay: D.STATE.today.getTime()});
   for (const v of D.REVIEW_TYPES) if (v.selector) selections.set(v.selector, new Set(D.selectRecords(v.selector, records, D.STATE.today)));
@@ -50,4 +51,17 @@ function rowOf(D, p) {
   return {getAttribute: n => n in attrs ? attrs[n] : null, hasAttribute: n => n in attrs};
 }
 
-module.exports = {WORLDS, world, rowOf, fixture};
+// A test that goes through many views says which it had, and fails when that is
+// not what docs/VIEW_COVERAGE.json says of it (ARCH-01C). So the matrix never
+// takes a view that was not there, and a new view must be added to that file.
+// ref: 'file::start of the title'; capabilities: 'sorting search ...'.
+function held(ref, capabilities, views) {
+  const register = JSON.parse(fs.readFileSync(path.join(__dirname, '../../docs/VIEW_COVERAGE.json'), 'utf8'));
+  for (const id of capabilities.split(' ')) {
+    const said = ((register.capabilities.find(c => c.id === id) || {}).held || {})[ref];
+    const want = (said === 'every' ? register.lists : said || '').split(' ').sort().join(' '), had = Array.from(new Set(views)).sort().join(' ');
+    if (want !== had) throw new Error(ref + ' had the views ' + had + ' for ' + id + '; docs/VIEW_COVERAGE.json says ' + (want || 'nothing of it'));
+  }
+}
+
+module.exports = {WORLDS, world, rowOf, fixture, held};

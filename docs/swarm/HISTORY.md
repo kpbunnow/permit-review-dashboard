@@ -600,6 +600,7 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 ## 7.98 The next step in Full Details
 
+- [#463](https://github.com/kpbunnow/permit-review-dashboard/pull/463) merged at `d668606`, as the maintainer asked on January 1, 2027: "Merge 462 and 463 once the checks pass". [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53168896634). No staff package: 7.96 stays the approved production release.
 - FND-03, TRIAL-186-P. Full Details of the Issued Permits queues and of Site Plan records says the Action Center's step; "Unassigned" replaces "Not Yet Assigned"; an empty list without a filter says so.
 - The maintainer's request of January 1, 2027: the Fire row of the certificate sign-offs names the building permit its task is recorded on, with its status. How a certificate is judged did not change.
 - Found by the independent review and corrected before the merge: a search for "unassigned" would have listed nearly every issued permit; an empty list from an old copy said that there is nothing now; a Site Plan record listed without a task had no step.
@@ -607,7 +608,7 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 ## Foundation program (January 1, 2027)
 
-The maintainer's program of January 1, 2027. No staff package, no version: nothing here ships except FND-03, which has its own pull request.
+The maintainer's program of January 1, 2027, merged in [#462](https://github.com/kpbunnow/permit-review-dashboard/pull/462) at `91f9c08`; the merge also approves the drift rule in [COORDINATOR](COORDINATOR.md#how-much-checking). No staff package, no version: nothing here ships except FND-03, which has its own pull request.
 
 - **FND-01, tools that said more than they knew** ([correction](../maintenance/RELIABILITY_ASSESSMENT_7_96.md#correction-january-1-2027-fnd-01)). The release comparison took any amount for a version number, so it could not see a changed balance. The endurance run passed with too few readings. The mutation check counted errors as detections and named test files that do not exist. Each has synthetic tests. Repeated: 7.96 against 7.97 differ only in the notice of D-137; 31 of 31 mistakes detected.
 - **FND-02** [what is proven for each view](../VIEW_COVERAGE.md): 17 views and 2 sections, 28 capabilities. Row, card, copy, Full Details, Action Center, the state kept for Changed, links and emails are compared for every record. It found the two missing steps of FND-03.
