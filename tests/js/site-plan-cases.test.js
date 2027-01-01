@@ -85,6 +85,10 @@ function compare(D, got, cases) {
     if (JSON.stringify(shown) !== JSON.stringify(e.shown.map(norm).sort())) return 'tasks: ' + where + ' shows ' + JSON.stringify(shown);
     if (g.lm !== e.lm) return 'readiness: ' + where + ' is ' + g.lm + ', expected ' + e.lm + ' ' + JSON.stringify(plain(g.ready.problems));
     if (e.lm && (g.ready.total !== e.total || g.ready.completed !== e.completed)) return 'readiness-count: ' + where + ' ' + g.ready.completed + '/' + g.ready.total;
+    if (g.ready.waiting !== !!e.waiting) return 'waiting: ' + where + ' is ' + g.ready.waiting;
+    const top = D.defaultTask(g.p, 'lu'), row = top && D.taskStatusText('lu', top.status, top.sub);
+    if (e.row && row !== e.row) return 'row: ' + where + ' reads ' + JSON.stringify(row);
+    if (top && (top.cat === 'Revisions Needed' && /^lm agency verification$/i.test(top.label.trim())) !== !!e.waiting) return 'card: ' + where + ' is ' + top.cat;
     if ((g.ready.remaining || null) !== e.remaining) return 'remaining: ' + where + ' ' + JSON.stringify(g.ready.remaining);
     // The words staff read, without the markup: the row's tag, Full Details.
     const words = detail => D.landUseReadyHtml(g.p, detail).replace(/ title="[^"]*"/g, '').replace(/<[^>]*>/g, ' ')
@@ -402,7 +406,8 @@ test('DV4: Agencies Remaining counts and names every agency not complete, with a
   for (const [title, agencies, number, names, heading, rows] of [
     ['set aside beside open', [[FP, 'Withdrawn', 'Y', 'N'], open], '2 of 2', FP + ' (Withdrawn), ' + TE, OPEN + ' (1)', [TE]],
     ['Closed beside open', [[FP, 'Closed', 'Y', 'N'], open], '2 of 2', FP + ' (Closed), ' + TE, OPEN + ' (1)', [TE]],
-    ['inactive beside open', [[FP, '', 'N', 'N'], open], '2 of 2', FP + ' (inactive, no status), ' + TE, OPEN + ' (1)', [TE]],
+    ['never activated beside open (D-140)', [[FP, '', 'N', 'N'], open], '1 of 1', '', OPEN + ' (1)', [TE]],
+    ['inactive with a status beside open', [[FP, 'In Review', 'N', 'N'], open], '2 of 2', FP + ' (In Review), ' + TE, OPEN + ' (1)', [TE]],
     ['completion not reported', [[FP, 'Approved', 'N', 'Y'], [TE, 'In Review', 'Y', '']], '1 of 2', '', OPEN + ' (1)', [TE]],
     ['set aside, completion not reported', [[FP, 'Not Required', 'Y', ''], open], '2 of 2', FP + ' (Not Required), ' + TE, OPEN + ' (1)', [TE]],
     ['set aside and complete', [[FP, 'Not Required', 'N', 'Y'], open], '1 of 2', '', OPEN + ' (1)', [TE]],
@@ -425,4 +430,42 @@ test('DV4: Agencies Remaining counts and names every agency not complete, with a
     assert.equal(table[1], heading, title);
     assert.deepEqual(Array.from(table[2].matchAll(/<th scope="row">([^<]*)/g), m => m[1]), rows, title);
   }
+});
+
+// D-138, D-139: what the registered query does not return (a task whose
+// activity is unknown, a record already closed), and the words in Full Details.
+test('D-138: waiting is never said of a record with unknown work, and the traffic steps are named in Full Details', () => {
+  const row = (task, status, active, complete, parent, more) => Object.assign({RecordId: 'LNDUSE-2099-00923', RecordType: 'Site Plan Review',
+    RecordStatus: 'In Review', ParentTask: parent || '', Task: task, TaskStatus: status, IsActive: active, IsComplete: complete}, more);
+  const LM = 'LM Agency Verification', ask = "Add'l Info Req'd", STEP = LM + '>Traffic Engineering Review';
+  const base = [row(LM, 'Ready to Review', 'Y', 'N'), row('Traffic Engineering Review', ask, 'Y', 'N', LM)];
+  const made = rows => { const D = domain(), m = new Map(); D.mergeLandUseRows(m, rows); const p = m.get('LNDUSE-2099-00923'); return {D, p, r: D.landUseReadiness(p)}; };
+  assert.equal(made(base).r.waiting, true);
+  for (const [why, extra] of [['activity unknown', row('Planning Review', ask, '', 'N')], ['completion unknown', row('Planning Review', ask, 'Y', '')],
+    ['no status', row('Planning Review', '', 'Y', 'N')], ['no name', row('', ask, 'Y', 'N')],
+    ['a second agency with no flags', row('Fire Prevention', ask, '', '', LM)]]) assert.equal(made(base.concat(extra)).r.waiting, false, why);
+  // V's review of 8.03: a missing flag proves nothing, whatever the status says.
+  for (const [why, extra] of [['Withdrawn, no flags', row('Planning Review', 'Withdrawn', '', '')], ['inactive, completion unknown', row('Planning Review', ask, 'N', '')],
+    ['an agency with no status and completion unknown', row('Parks Division', '', 'N', '', LM)],
+    ['an agency somebody acted on', row('Parks Division', '', 'N', 'N', LM, {ActionBy: 'Sam Test'})],
+    ['an agency with a comment', row('Parks Division', '', 'N', 'N', LM, {Comments: 'Synthetic note'})],
+    ['a traffic step with its approver', row('Electrical Review', 'Approved', 'Y', 'N', STEP, {ActionBy: 'Sam Test'})]]) {
+    const on = made(base.concat(extra)); assert.equal(on.r.waiting, false, why);
+    if (extra.ParentTask !== LM) continue;
+    const done = made([base[0], row('Fire Prevention', 'Approved', 'N', 'Y', LM), extra]);
+    assert.deepEqual([done.r.ready, done.r.check, done.r.total, done.r.completed], [false, true, 2, 1], why);
+  }
+  assert.equal(made([row(LM, 'Revision Received', 'Y', 'N'), base[1]]).r.waiting, false, 'the parent has a revision');
+  const w = made(base); w.D.STATE.byId = new Map([[w.p.record_id, w.p]]);
+  assert.match(w.D.recordSearchText(w.p), /waiting on applicant/i);
+  assert.ok(!w.D.workQualityIssues(w.p).some(i => i.kind === 'assignment'), 'nothing to assign while the applicant has it');
+  assert.ok(made([row(LM, 'In Review', 'Y', 'N'), row('Fire Prevention', 'In Review', 'Y', 'N', LM)]).r.waiting === false);
+  assert.equal(made(base.map(r => Object.assign({}, r, {RecordStatus: 'Closed'}))).r.waiting, false, 'closed');
+  const steps = made(base.concat(row('Electrical Review', '', 'Y', 'N', STEP), row('Signing and Marking', '', 'Y', 'N', STEP)));
+  const html = steps.D.drawerHtml(steps.p, 'landuse');
+  assert.equal(steps.r.waiting, true);
+  assert.match(html, /Also open in Accela, as part of Traffic Engineering Review and assigned to nobody: Electrical Review, Signing and Marking\./);
+  assert.match(html, /Every open agency waits for the applicant\./);
+  assert.match(html, /<dt>LM Agency Verification<\/dt><dd><span class="st-pill st-warn">Waiting On Applicant</);
+  assert.doesNotMatch(made(base).D.drawerHtml(made(base).p, 'landuse'), /Also open in Accela/);
 });

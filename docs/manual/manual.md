@@ -673,8 +673,9 @@ Site Plan shows age but has no formal deadline or overdue colours.
 ### LM Ready To Advance
 
 This alert appears when **LM Agency Verification is active and unfinished**,
-at least one subtask is reported, and **every reported subtask is explicitly
-marked complete**. Approved-looking text alone is not enough. An agency marked
+at least one agency was activated, and **every activated agency is explicitly
+marked complete**. Accela lists about 20 agencies on every record. Those it never
+activated, with no status, comment or person who acted on them, are not counted; **Full Details** says how many. Approved-looking text alone is not enough. An agency marked
 Not Required or Withdrawn counts only when Accela marks its task complete.
 
 **Full Details** also says **All agencies complete since** and a date: the
@@ -683,9 +684,9 @@ row shows the same. If one subtask has no date, no date is shown and the
 subtask is named. A later change to a finished subtask in Accela can move the
 date.
 
-The LM count shows how many reported subtasks are complete. Choose
+The LM count shows how many activated agencies are complete. Choose
 **Check LM Workflow** in Queue to find records with missing or conflicting
-details or inactive, unfinished subtasks. Open **Full Details** for the reason.
+details or an unfinished subtask that is inactive but shows a status, a comment or a person who acted on it. Open **Full Details** for the reason.
 The queue also lists records with these flags:
 
 | Flag on the row | What it means |
@@ -709,9 +710,21 @@ other list filters so a ready record is not hidden.
 An asterisk or “ready in the loaded copy” means the data may be old.
 Refresh and verify the current workflow in Accela before advancing it.
 
+### Waiting On Applicant
+
+A record in LM Agency Verification says **Waiting On Applicant** when every open
+agency waits for the applicant and nobody at the City has other open work on it.
+It is counted under **Revisions Needed**. **Full Details** keeps the status Accela
+gives the task. As soon as an agency or another task is with the City again, the
+record shows that work.
+
+**Electrical Review** and **Signing and Marking** are part of Traffic Engineering
+Review. Accela often leaves them open, so they are not listed as work of their own
+unless one names a person or nothing else is open. **Full Details** names them.
+
 ### One Agency Remaining
 
-Choose **One Agency Remaining** in Queue to find records where every LM
+Choose **One Agency Remaining** in Queue to find records where every activated LM
 Agency Verification subtask but one is explicitly complete, and that one is
 active and unfinished. The row shows that subtask, who has it (or
 **Unassigned**), its date and age. The LM count reads, for example,
@@ -720,7 +733,7 @@ remaining subtask and its department. Staff and department filters match that
 same subtask.
 
 A record with missing or conflicting details, or an inactive unfinished
-subtask, is never listed here; it stays in **Check LM Workflow**. When the
+subtask that shows a status, a comment or a person who acted on it, is never listed here; it stays in **Check LM Workflow**. When the
 last subtask is completed, the record moves to **LM Ready To Advance** on the
 next refresh. There is no deadline for this queue.
 No alert does not prove that no record is ready; check the load state and
@@ -854,7 +867,7 @@ one card; adding the card counts may not equal the record total.
 | Unassigned | Open work with no assignee reported. Not offered in Issued Permits or Certificate Of Occupancy. |
 | Overdue | Work with a red age warning. Not offered in Online Permits, Issued Permits, Certificate of Occupancy or Site Plan Review. |
 | Waiting On Applicant | Work waiting for the applicant's response. Not offered in Issued Permits or Certificate Of Occupancy. In Online Permits, open **Needs Information**. |
-| LM Ready To Advance | Site Plan records with all reported verification subtasks complete. |
+| LM Ready To Advance | Site Plan records on which every activated agency is complete. |
 | One Agency Remaining | Site Plan records with exactly one LM verification subtask still open. |
 | Building Plan Approved Here | Site Plan records with a building plan approved at their address or parcel. |
 | Building Plan Not Checked | Open Site Plan records whose location could not be compared with the building permits, or not fully. |

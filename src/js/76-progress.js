@@ -80,7 +80,7 @@ function recordProgress(p){
 function landProgress(p){
   var r = landReadinessFor(p), parent = CONFIG.LAND_USE.AGENCY_PARENT_TASK, name = collapse(parent), done = [], open = [];
   (p.lu_tasks || []).forEach(function(t){
-    if (collapse(t.parent) === name || collapse(t.task) === name) return;
+    if (collapse(t.parent) === name || collapse(t.task) === name || landUseSpareStep(t, p)) return;
     if (taskCompleted(t)) done.push(progressStep("done", t.task || "Task without a name", t.date, (t.status || "Complete") + (t.date ? "" : ", date not reported")));
     else if (landUseTaskOpen(t)) open.push(progressStep("now", t.task || "Task without a name", t.date, t.status || "Not started"));
   });

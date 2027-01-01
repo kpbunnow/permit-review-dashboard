@@ -106,10 +106,10 @@ Made from the registry; a test fails when a rule is missing here.
 | `PI-SPR-UNASSIGNED` | Site Plan task without a reviewer | Staff Action, Normal | An open Site Plan task that waits for the City and is reported as assigned to nobody | landuse | EX03 |
 | `PI-SPR-APPLICANT` | Site Plan task waits for the applicant | Applicant Action, Low | A Site Plan task with revisions or information asked of the applicant | landuse |  |
 | `PI-SPR-STATUS` | Site Plan task with an unknown status | Verification Required, Low | A Site Plan task with a status the dashboard does not know | landuse | EX10 |
-| `PI-SPR-ADVANCE` | LM Agency Verification ready to advance | Ready To Advance, High | The LM Agency Verification task is active and every reported agency review under it is explicitly complete, in live data | landuse | EX05 |
+| `PI-SPR-ADVANCE` | LM Agency Verification ready to advance | Ready To Advance, High | The LM Agency Verification task is active and every agency review activated under it is explicitly complete, in live data | landuse | EX05 |
 | `PI-SPR-SOURCE` | LM complete in a copy that is not live | Source Unavailable, Low | Every agency review is complete in a Site Plan copy that is not live | landuse |  |
 | `PI-SPR-CHECK` | LM workflow to check | Verification Required, Normal | The LM workflow of the record is incomplete or contradicts itself (Check LM Workflow) | landuse | EX10 |
-| `PI-SPR-AGENCIES` | LM Agency Verification waits for agencies | Waiting For Another Review, Low | The LM Agency Verification task is active and at least one agency review under it is not complete | landuse |  |
+| `PI-SPR-AGENCIES` | LM Agency Verification waits for agencies | Waiting For Another Review, Low | The LM Agency Verification task is active, and an agency or another task of the record waits for the City | landuse |  |
 | `PI-SPR-LOCATION` | Building plan approved at this location | Verification Required, Low | A Site Plan record with work left, at a location where a building plan is approved | landuse, siteApprovals | EX06 |
 | `PI-ISD-NEEDINSP` | Needs Inspection | Staff Action, Low | Issued more than 90 days ago with no completed inspection No inspection is scheduled | issued, issuedInspections |  |
 | `PI-ISD-NEXTINSP` | Needs Next Inspection | Staff Action, Low | The last completed inspection was more than 45 days ago, or its date is not reported No inspection is scheduled | issued, issuedInspections |  |

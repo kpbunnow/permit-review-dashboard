@@ -79,7 +79,7 @@ function calculateWorkQualityIssues(p){
   if (!landUseRecordOpen(p)) return issues;
   var lm = landReadinessFor(p);
   (p.lu_tasks || []).forEach(function(t){
-    checkLandUseTask(t, lm, add, dates);
+    checkLandUseTask(t, p, lm, add, dates);
   });
   return issues;
 }
@@ -142,9 +142,9 @@ function landUseStatusMeaning(status){
 // One Site Plan task. Completed or inactive tasks are not current workload,
 // but explicit status/flag disagreements and unknown LM-child completion
 // still matter, because readiness depends on them.
-function checkLandUseTask(t, lm, add, dates){
+function checkLandUseTask(t, p, lm, add, dates){
   var status = collapse(t.status);
-  if (STATUS_INACTIVE[status]) return;
+  if (STATUS_INACTIVE[status] || landUseTrafficStep(t)) return;
   var m = landUseStatusMeaning(status);
   var child = !!lm.parentId && collapse(t.parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK);
   if (t.completionKnown && m.meaning && !!t.complete !== (m.meaning.cat === "done"))
@@ -164,7 +164,7 @@ function checkLandUseTask(t, lm, add, dates){
   if (!unfinished || !(!t.activityKnown || t.active || child)) return;
   checkMissingFlags(t, add);
   if (t.activityKnown && !t.active) return; // readiness evidence, not workload
-  var cat = landUseCategory(t);
+  var cat = landUseCategory(t, p);
   if (landUseTaskOpen(t) && stageOwner(cat[0], cat[1], "lu") === "ours" && !t.reviewer && !approvalAssignee(t.status, t.reviewer, t.actionBy))
     add(
       "assignment",

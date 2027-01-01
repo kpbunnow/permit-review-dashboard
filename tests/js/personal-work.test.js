@@ -130,7 +130,7 @@ test('LM verification from an old copy stays a reported fact, with what to check
   s.set({ landuse: OLD }); x = s.say(id, 'lu');
   assert.match(x.primary, CHECK);
   for (const t of [x.next, x.window, x.fold, x.card, x.row]) { assert.doesNotMatch(t, /Ready for LM/); assert.match(t, CHECK); }
-  assert.match(x.card, /LM verification : Active LM parent; every reported subtask explicitly complete\. Refresh Data, or check Accela\. Not current: Site Plan\. Next owner: /);
+  assert.match(x.card, /LM verification : Active LM parent; every activated subtask explicitly complete\. Refresh Data, or check Accela\. Not current: Site Plan\. Next owner: /);
   assert.match(x.copy, /\nHandoff: LM verification — Active LM parent; .* Refresh Data, or check Accela\. Not current: Site Plan\. Next owner: /);
   // A successful refresh gives the advice back.
   s.set({ landuse: { at: new Date(), ok: true } }); x = s.say(id, 'lu');
