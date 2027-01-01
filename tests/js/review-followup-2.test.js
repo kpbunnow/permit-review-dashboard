@@ -137,6 +137,12 @@ test('ARCH-01A: an empty list says the same about its data whether or not any ot
   // After filtering: what was chosen hides them, and an old copy says so too.
   assert.match(say('plan', { main: good({ at: OLD }) }, 3)[1], /match this view and your filters\. Reset Filters or open another view\. Some may be missing: Active Workflow was last loaded/);
   assert.match(say('lu', { landuse: good({ at: OLD }) }, 3, { preset: 'lmcheck' })[1], /^No records need an LM workflow check.* Some may be missing: /);
+  // Each Site Plan queue, with nothing in the view, something in it, or nothing loaded.
+  for (const preset of ['ready', 'lmcheck', 'lmone', 'bpapproved', 'bpunchecked']) for (const n of [0, 5]) {
+    for (const t of say('lu', { landuse: good({ at: OLD }), siteApprovals: good() }, n, { preset })) assert.match(t, /may be missing: Site Plan was last loaded/, preset + ' ' + n + ': ' + t);
+    for (const t of say('lu', { landuse: good(), siteApprovals: good() }, n, { preset })) assert.doesNotMatch(t, /may be/, preset + ' ' + n + ': ' + t);
+  }
+  assert.match(say('lu', { landuse: good(), siteApprovals: good({ at: OLD }) }, 5, { preset: 'bpapproved' })[1], /in the copy shown\. That copy may be out of date\.$/);
   // And once it is refreshed, no doubt is left.
   assert.match(say('plan', { main: good() }, 3)[1], /match this view and your filters\. Reset Filters or open another view\.$/);
 });
