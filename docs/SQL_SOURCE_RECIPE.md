@@ -118,7 +118,9 @@ and `tests/js/source-manifest.test.js` checks the page's descriptor against it
 
    An incomplete contract stops the server at start and fails the tests.
 5. **Probe** (`DB_PROBES`): add a count-only check named in `probe`.
-6. **Manifest:** run `python tools/source_manifest.py` and commit
+6. **Values and manifest:** give every column a kind in
+   `tools/data_contracts.py` (the audit names one that has none), then run
+   `python tools/source_manifest.py` and commit
    `docs/SOURCE_MANIFEST.json`.
 7. **Page:** add a `REPORT_SOURCES` descriptor with the URL, matcher, parser,
    merge adapter and a contract whose schema, grain and scope equal the

@@ -26,7 +26,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "kpbunnow/permit-review-dashboard"
 FILES = ("serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py", "arrival_calibration.py", "diagnostics.py", "source_fallback.py", "source_registry.py", "site_plan_approvals.py", "location_match.py", "email_drafts.py", "project_email_links.py",
-         "arrival_engine.py", "arrival_model.py", "arrival_service.py", "arrival_actuals.py", "arrival_admin.py", "arrival_streets.py", "arrival_train.py", "arrival_street_model.py", "arrival_progress.py", "arrival_accuracy.py", "arrival_review.py", "tools/sql_discovery.py", "Permit_Review_Dashboard.html")
+         "arrival_engine.py", "arrival_model.py", "arrival_service.py", "arrival_actuals.py", "arrival_admin.py", "arrival_streets.py", "arrival_train.py", "arrival_street_model.py", "arrival_progress.py", "arrival_accuracy.py", "arrival_review.py", "tools/sql_discovery.py", "tools/data_contracts.py", "Permit_Review_Dashboard.html")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 MAX_FILE = 2 * 1024 * 1024
 
@@ -650,6 +650,14 @@ def report_views(sd):
     return out
 
 
+def data_contracts():
+    """tools/data_contracts.py of the revision under test; None in an older one."""
+    try:
+        return importlib.import_module("data_contracts")
+    except ImportError:
+        return None
+
+
 def offline_audit(sd, report, view=None):
     """One query's offline checks (no SQL Server)."""
     source = sd._SQL_REPORTS[report]
@@ -665,6 +673,9 @@ def offline_audit(sd, report, view=None):
     covers = spec.get("covers")
     if covers and covers.get("view") not in sd.DATABASE_VIEWS:
         problems.append("covers names an unregistered view")
+    contracts = data_contracts()
+    if contracts:
+        problems.extend(contracts.problems(report, columns))
     return {"report": report, "view": view, "query": source["query_name"],
             "query_sha256": hashlib.sha256(sql.encode("utf-8")).hexdigest(),
             "result_columns": columns, "key": list(key), "problems": problems, "warnings": []}
@@ -764,6 +775,13 @@ def live_audit(sd, tool, entry, request, skip):
         entry["problems"].append("%d row(s) repeat the row key %s" % (repeated, "+".join(entry["key"])))
     if missing:
         entry["warnings"].append("%d row(s) lack part of the row key" % missing)
+    # Column names and counts only. A warning: staff can add a value in Accela
+    # at any time, and the page treats what it does not know as not ready.
+    contracts = data_contracts()
+    if contracts:
+        entry["unexpected_values"] = contracts.unexpected(data, report, source["prefix"])
+        entry["warnings"].extend("%s holds a value its contract does not know, in %d row(s)" % (c, n)
+                                 for c, n in entry["unexpected_values"].items())
     return firsts
 
 
@@ -854,6 +872,24 @@ def compare_baseline(entry, base):
                          "change_ms": changes_ms}
 
 
+# What the audit can say about a dataset. Only STATES[0] is a live success: a
+# query that was not run, or only read offline, is never counted as one.
+STATES = ("verified", "failed", "missing required parameters", "requires a city workstation", "skipped", "not applicable")
+
+
+def audit_states(sd, entries, live):
+    """{state: [ids]}: every registered query and derived answer, once."""
+    out = {state: [] for state in STATES}
+    for entry in entries:
+        entry["state"] = ("failed" if entry["problems"] else "verified" if entry.get("run", {}).get("ok")
+                          else "missing required parameters" if live else "requires a city workstation")
+        out[entry["state"]].append(entry["report"])
+    out["skipped"] = sorted(set(sd._SQL_REPORTS) - {e["report"] for e in entries})     # left out by --only
+    # Worked out by the server from another answer: no query of its own.
+    out["not applicable"] = sorted(getattr(sd, "DERIVED_ANSWERS", ()))
+    return out
+
+
 def audit(sd, tool=None, live=False, params=(), baseline=None, only=()):
     """The audit report (a dict); see the section comment."""
     entries, firsts = [], {}
@@ -874,6 +910,7 @@ def audit(sd, tool=None, live=False, params=(), baseline=None, only=()):
                 if entry.get("run", {}).get("ok"):
                     compare_baseline(entry, (queries or {}).get(entry["report"]))
         result["performance"] = performance_summary(entries)
+    result["states"] = audit_states(sd, entries, live)
     result["ok"] = bool(entries) and not any(e["problems"] for e in entries)
     if live and not attempted and result["ok"]:
         result.update(ok=False, problem="No query could run. Check the required parameters in the warnings.")

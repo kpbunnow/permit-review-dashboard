@@ -34,7 +34,7 @@ Two runtime pieces, both deliberately dependency-free:
   vectors in `tests/fixtures/arrival/`. Never edit those vectors to match the
   engine; regenerate them in the model lab. `PERMIT_DASH_ARRIVAL_FIXTURE`
   (developers only) serves a synthetic route file.
-- `Permit_Review_Dashboard.html` — a single self-contained file (~15,600
+- `Permit_Review_Dashboard.html` — a single self-contained file (~28,500
   lines): CSS in one `<style>`, all logic in one `<script>` IIFE. Parses the
   SSRS XML in the browser and renders everything client-side. **It is built
   from `src/`** (see below); edit the sources, never this file.
@@ -70,13 +70,15 @@ node --test                                      # JS tests: finds every tests/j
 python -m pyflakes serve_dashboard.py source_requests.py sql_workers.py report_cache.py arrival_calibration.py diagnostics.py source_fallback.py source_registry.py site_plan_approvals.py location_match.py email_drafts.py project_email_links.py report_scripts.py report_powershell.py arrival_engine.py arrival_model.py arrival_service.py arrival_actuals.py arrival_admin.py arrival_streets.py arrival_train.py arrival_street_model.py arrival_progress.py arrival_accuracy.py arrival_review.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
 ```
 
+`python tools/doctor.py` (seconds; `--full`, `--json`) says whether a copy is ready to work in and what to run when it is not; the [developer guide](docs/DEVELOPER_GUIDE.md) says where a change belongs. `tools/safeguards.py` (a second copy of a function, a setting nobody reads, a saved name that was removed, ...) and `tools/view_coverage.cjs` (what is proven for each view) run with the tests: correct a new finding, or write its reason in `docs/SAFEGUARDS.json` / `docs/VIEW_COVERAGE.json`. What staff see follows [the presentation standard](docs/PRESENTATION_STANDARD.md).
+
 `python tools/build_dashboard.py --check` reports whether the built HTML is
 current without writing it (CI runs it; a Python test does the same).
 
 Every registered SQL query is checked offline by `tests/test_sql_audit.py`
 (the same checks as `python tools/sql_dev.py audit`, 6.89: structure, contract
 columns, the `_SQL_REPORTS` row `key`, aliases clashing without case, unknown
-qualifiers). A new query needs a `key`; `docs/SOURCE_MANIFEST.json` records
+qualifiers). A new query needs a `key`, and a kind for each column in `tools/data_contracts.py`; `docs/SOURCE_MANIFEST.json` records
 its result columns. Live compile/profile/baseline runs are city-PC only
 (`docs/SQL_DEVELOPMENT_LOOP.md`).
 Every synthetic database fixture is held to its contract, query columns and
@@ -220,7 +222,7 @@ must say what to *do*, not just what failed (see `_hint_for_code`).
 
 **JavaScript** (inside the HTML): match existing style — `var`, `function`
 declarations, no ES modules, no classes, no arrow functions, no
-`let`/`const`/template literals (the existing ~13,800 lines use none of
+`let`/`const`/template literals (the existing ~25,900 lines use none of
 these; stay consistent; `tests/test_repo_invariants.py` enforces it). Section banners look like
 `// ====` lines; keep new code in the right section. All user-configurable
 values live in the `CONFIG` object near the top of the script. Escape

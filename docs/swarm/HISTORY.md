@@ -598,8 +598,19 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
 
+## Foundation program (January 1, 2027)
+
+The maintainer's program of January 1, 2027. No staff package, no version: nothing here ships except FND-03, which has its own pull request.
+
+- **FND-01, tools that said more than they knew** ([correction](../maintenance/RELIABILITY_ASSESSMENT_7_96.md#correction-january-1-2027-fnd-01)). The release comparison took any amount for a version number, so it could not see a changed balance. The endurance run passed with too few readings. The mutation check counted errors as detections and named test files that do not exist. Each has synthetic tests. Repeated: 7.96 against 7.97 differ only in the notice of D-137; 31 of 31 mistakes detected.
+- **FND-02** [what is proven for each view](../VIEW_COVERAGE.md): 17 views and 2 sections, 28 capabilities. Row, card, copy, Full Details, Action Center, the state kept for Changed, links and emails are compared for every record. It found the two missing steps of FND-03.
+- **FND-04** every column of the 17 queries has a kind of value. Values outside it never make a record look ready, paid or complete. The live audit tells verified from failed, skipped, without a parameter and only read offline.
+- **FND-05** `python tools/doctor.py`. **FND-06** [developer guide](../DEVELOPER_GUIDE.md), the six milestones of the [release status](BACKLOG.md#release-status), links to sections checked. **FND-07** `python tools/safeguards.py` and [what it accepts](../SAFEGUARDS.json).
+- No defect was found that changes the approved production release 7.96.
+
 ## 7.97 Rows skipped
 
+- [#461](https://github.com/kpbunnow/permit-review-dashboard/pull/461) merged at `7e06eca`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53089255916/job/164399712931).
 - D-137, TRIAL-183-P: RA-01 of the [reliability assessment](../maintenance/RELIABILITY_ASSESSMENT_7_96.md), older than 7.96. The skipped rows are added up again when the list changes, not only when the section does. The scenario fails on the page of 7.96, and the endurance run, which left this difference out until now, passes without that.
 - No staff package. 7.96 stays the approved production release until the maintainer asks for another.
 - D-94: staff benefit: a warning about rows that could not be listed belongs to the list it stands beside.

@@ -186,6 +186,28 @@ missing profile or narrower selection that would drop existing queries
 leaves the old file alone. Use a separate filename for a smaller selection.
 Keep the baseline beside the kit on the city PC. Never commit it.
 
+### What the answer says about each dataset (FND-04)
+
+`states` in the report puts every registered query in one place, beside the
+`version` and `commit` that were checked. Only `verified` is a live success:
+
+| State | Meaning |
+|---|---|
+| `verified` | Compiled and run on SQL Server in this run, with no problem |
+| `failed` | At least one problem; see the query's `problems` |
+| `missing required parameters` | Not run: it needs a `--param` |
+| `requires a city workstation` | Passed the offline checks only |
+| `skipped` | Left out by `--only` |
+| `not applicable` | Worked out by the server from another answer; it has no query |
+
+`tools/data_contracts.py` says what kind of value each column holds and, for a
+fixed list such as `FeeState`, which values the program knows. A live audit
+counts the rows that hold anything else (`unexpected_values`: column and count,
+never the value). That is a warning, because staff can add a status in Accela
+at any time; `tests/js/data-contracts.test.js` proves that the page never takes
+an unknown value for ready, paid or complete. The SQL types themselves are only
+known after `--write-baseline` on a city PC.
+
 ## Capture the city baseline
 
 Use the **6.99 or newer SQL verification kit** outside the installed dashboard.

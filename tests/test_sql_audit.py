@@ -172,6 +172,16 @@ class LiveAudit(unittest.TestCase):
                     self.assertFalse(city.collect(folder, folder, issued_only=True)["paired"])
                 self.assertFalse((folder / "baseline.json").exists())
 
+    def test_the_states_tell_a_live_success_from_everything_else(self):
+        result = self.run_audit(fake_runner(failing=("issued",)), params=[])
+        self.assertEqual(result["states"]["failed"], ["issued"])
+        self.assertEqual(result["states"]["missing required parameters"], ["inspections"])
+        self.assertEqual(result["states"]["requires a city workstation"], [])
+        self.assertEqual(len(result["states"]["verified"]), len(sd._SQL_REPORTS) - 2)
+        entry = next(e for e in result["queries"] if e["report"] == "certificates")
+        self.assertEqual(entry["unexpected_values"]["FeeState"], 2)
+        self.assertTrue(any(w.startswith("FeeState holds a value") for w in entry["warnings"]))
+
     def test_each_query_is_compiled_then_run_once_with_its_timings_and_types(self):
         runner = fake_runner()
         result = self.run_audit(runner)

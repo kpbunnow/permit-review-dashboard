@@ -20,6 +20,10 @@ This document owns each open item's current status: what is being done now, what
 - [Inspections section plan (arrival projection)](PLAN_INSPECTION_ARRIVALS.md)
 - Dated code reviews and acceptance records: [docs/reviews](reviews/). Finished plans and this roadmap's history: [docs/archive](archive/).
 
+## Foundation program
+
+The maintainer's program of January 1, 2027, FND-01 to FND-07. [Status](swarm/BACKLOG.md#foundation-program-january-1-2027), [what was done](swarm/HISTORY.md#foundation-program-january-1-2027).
+
 ## Permit Intelligence Engine and Action Center
 
 The maintainer's directive of December 30, 2026; [plan, rule catalog and coverage](plans/PERMIT_INTELLIGENCE_ENGINE.md). It comes before the rest of the queue. Site Plan rules stay as they are until the staff's answers.

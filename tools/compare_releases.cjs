@@ -18,7 +18,10 @@
 // choice) and reads what staff would read there: the status and warning
 // lines, the count line, the queue chips and status cards, and the text of
 // every listed row in order. The two pages' readings are compared line by
-// line; the version number is ignored. Differences are printed, never
+// line; only a number named as the version is ignored (`plain`), and never in
+// a record. The rows on the screen can be a part of a long list, so every
+// matching record is compared too, as Copy List would give it (`list`: the
+// record, its person, status, date and age). Differences are printed, never
 // judged: an intended change (named in CHANGELOG.md) and an unintended one
 // look alike here, so read each one.
 //
@@ -57,10 +60,15 @@ const ANSWERS = {'/db/certificates.xml': certificatesXml, '/ssrs.xml': xml, '/hi
   '/db/certificate_contacts.xml': fixture('certificate_contacts.xml'),
   '/db/issued_inspections.xml': inspectionsXml, '/db/intake.xml': intakeXml};
 const FRESHNESS = {'/landuse.xml': 'unknown'};
-const SCHEMA = {'/db/issued.xml': '3'};
-// Each version's own server answers the intake schema its page expects (2 since
-// 7.68); an answer older than the page draws a warning no staff member sees.
-const intakeSchema = html => (/open Intake task", keys[\s\S]{0,600}?schema: (\d+)/.exec(html) || [])[1] || '1';
+// Each version's own server answers the schema its page expects; an answer older
+// than the page draws a warning no staff member sees. Found by what the page
+// says one row of the source is.
+const ROW_OF = {'/db/issued.xml': 'one row per issued permit"', '/db/issuance.xml': 'one row per active Permit Issuance task', '/db/tasks.xml': 'one row per active workflow task',
+  '/db/intake.xml': 'one row per BLD record with an open Intake task', '/db/certificates.xml': 'one row per issued BLDNRC or BLDNCC permit'};
+function schemaOf(html, url){
+  const at = ROW_OF[url] ? html.indexOf('grain: "' + ROW_OF[url]) : -1, m = at < 0 ? null : /schema: (\d+)/.exec(html.slice(at, at + 1500));
+  return m ? m[1] : '1';
+}
 
 const noRows = text => text.replace(/<Details\b[^>]*\/>/g, '');
 // The first <Details .../> row containing `marker`, written twice.
@@ -101,6 +109,10 @@ function readScreen(){
    'sourceBanner', 'loadNotice', 'loadFailure', 'emptyState', 'queueChips', 'cardsArea', 'subChips', 'landAdvanceAlert', 'listMore']
     .forEach(id => { const e = document.getElementById(id); if (shown(e) && text(e)) out[id] = text(e); });
   out.rows = Array.from(document.querySelectorAll('#list .rec')).filter(shown).map(text);
+  // A section with a page of its own (Action Center, Inspections) has no list rows.
+  const panel = ['actionsPanel', 'arrivalsPanel'].map(id => document.getElementById(id)).find(shown);
+  if (panel) out.panel = text(panel);
+  else if (window.__compareList) out.list = window.__compareList();
   return out;
 }
 
@@ -157,7 +169,7 @@ async function runScenario(browser, html, steps){
     if (typeof answer === 'object' && answer.status) { r.writeHead(answer.status, {'Content-Type': 'text/plain'}); return r.end(answer.body); }
     const body = typeof answer === 'object' ? answer.body : answer;
     r.writeHead(200, Object.assign({'Content-Type': 'application/xml', 'X-Dashboard-Freshness': FRESHNESS[url] || 'live',
-      'X-Dashboard-Fetched-At': ago(0), 'X-Dashboard-Schema': url === '/db/intake.xml' ? intakeSchema(html) : SCHEMA[url] || '1'}, (typeof answer === 'object' && answer.headers) || {}));
+      'X-Dashboard-Fetched-At': ago(0), 'X-Dashboard-Schema': schemaOf(html, url)}, (typeof answer === 'object' && answer.headers) || {}));
     r.end(body);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -179,9 +191,21 @@ async function runScenario(browser, html, steps){
   } finally { await context.close(); server.close(); }
 }
 
-// The page version appears in Support Details and the title only, but
-// strip any version number so two releases compare.
-const plain = s => s.replace(/\b\d+\.\d{2}\b/g, 'N.NN');
+// The page's own version, where the words say that it is one ("Version 7.96",
+// "v7.96"). Every other number stays: until 7.97 this took out any 12.34, so a
+// balance of $25.00 read the same as $0.00 or $95.00. Never used on a record.
+const plain = s => s.replace(/\b(version |v)\d+\.\d{2}\b/gi, '$1N.NN');
+
+// Every matching record, by its number: a record missing from one page is one
+// difference, not one for each row after it.
+function compareLists(screen, a, b){
+  const out = [], at = list => { const m = new Map(); list.forEach(r => m.set(r[0], (m.get(r[0]) || []).concat(r.join(' | ')))); return m; };
+  const x = at(a), y = at(b), say = v => v ? v.join(' // ') : '(none)';
+  for (const id of new Set([...x.keys(), ...y.keys()])) if (say(x.get(id)) !== say(y.get(id))) out.push({screen, what: 'record ' + id, old: say(x.get(id)), new: say(y.get(id))});
+  const order = list => list.map(r => r[0]).join();
+  if (!out.length && order(a) !== order(b)) out.push({screen, what: 'order of the records', old: order(a).slice(0, 300), new: order(b).slice(0, 300)});
+  return out;
+}
 
 function compare(oldRun, newRun){
   const out = [];
@@ -189,10 +213,16 @@ function compare(oldRun, newRun){
   for (const k of keys) {
     const a = oldRun.screens[k], b = newRun.screens[k];
     if (!a || !b) { out.push({screen: k, what: 'screen', old: a ? 'shown' : 'absent', new: b ? 'shown' : 'absent'}); continue; }
+    // The Action Center and Inspections have no list; their text is compared.
+    if (a.rows && !a.list && !b.list && !(a.panel && b.panel)) out.push({screen: k, what: 'complete list not compared', old: 'not given', new: 'not given'});
     for (const field of Array.from(new Set(Object.keys(a).concat(Object.keys(b))))) {
-      if (field === 'rows') {
+      if (field === 'list') {
+        // A page too old to give its list is said, never passed over.
+        if (a.list && b.list) out.push(...compareLists(k, a.list, b.list));
+        else out.push({screen: k, what: 'complete list not compared', old: a.list ? 'given' : 'not given', new: b.list ? 'given' : 'not given'});
+      } else if (field === 'rows') {
         const n = Math.max(a.rows.length, b.rows.length);
-        for (let i = 0; i < n; i++) if (plain(a.rows[i] || '') !== plain(b.rows[i] || ''))
+        for (let i = 0; i < n; i++) if ((a.rows[i] || '') !== (b.rows[i] || ''))
           out.push({screen: k, what: 'row ' + (i + 1), old: a.rows[i] || '(none)', new: b.rows[i] || '(none)'});
       } else if (plain(a[field] || '') !== plain(b[field] || '')) out.push({screen: k, what: field, old: a[field] || '(none)', new: b[field] || '(none)'});
     }
@@ -201,10 +231,18 @@ function compare(oldRun, newRun){
 }
 
 // The source button is re-enabled before the batched render runs.
-// Observe the actual queue in the local test copies only.
-function instrument(file){
-  const marker = 'var _reportPaintBatches = new Map();';
-  return fs.readFileSync(file, 'utf8').replace(marker, marker + 'window.__comparePaints = _reportPaintBatches;');
+// Observe the actual queue in the local test copies only, and every record
+// that matches, drawn or not, in the words of Copy List.
+function completeList(){
+  var rt = reviewType(), gap = trackFor(rt) === "lu" && typeof siteApprovalGap === "function" && siteApprovalGap();
+  return listRows().filter(function(r){ return !r.classList.contains("hidden"); })
+    .map(function(r){ return listCopyRow(r, rt, gap).map(function(c){ return String(listCopyCell(c)); }); });
+}
+function instrument(file, more){
+  const marker = 'var _reportPaintBatches = new Map();', html = fs.readFileSync(file, 'utf8');
+  if (html.split(marker).length !== 2) throw Error(file + ': not a dashboard page this tool can watch');
+  const able = ['listRows', 'listCopyRow', 'listCopyCell'].every(n => html.includes('\nfunction ' + n + '('));
+  return html.replace(marker, () => marker + 'window.__comparePaints = _reportPaintBatches;' + (able ? 'window.__compareList = ' + completeList + ';' : '') + (more || ''));
 }
 
 async function main(){
@@ -234,4 +272,4 @@ async function main(){
   console.log('\n' + total + ' differences in ' + Object.keys(SCENARIOS).length + ' scenarios');
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports = {SCENARIOS, ANSWERS, compare, plain, settle, readEverything, intakeSchema, instrument};
+module.exports = {SCENARIOS, ANSWERS, compare, compareLists, plain, settle, readEverything, schemaOf, instrument, runScenario};

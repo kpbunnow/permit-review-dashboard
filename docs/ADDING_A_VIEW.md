@@ -103,7 +103,35 @@ allowed exception: Site Plan's banner in `56-land-use.js`.
 2. Write a parse test for the source with synthetic fixture data only (never
    a real export).
 3. Add a browser scenario in its area file under `tools/smoke/`.
-4. Run the full command list in `AGENTS.md`.
+4. Add the view's synthetic answer to `tests/js/view-worlds.js` and run
+   `tools/view_coverage.cjs` (Node, with --write). It names what is still missing: `docs/VIEW_COVERAGE.json` takes the evidence, or the reason why the view does
+   not have a capability. Nothing else outside the declaration changes.
+5. Run the full command list in `AGENTS.md`.
+
+### What is checked without writing a test
+
+Registering the view is enough for these (FND-02); [VIEW_COVERAGE.md](VIEW_COVERAGE.md)
+shows the result for every view.
+
+- **Every surface says the same.** `tools/view_coverage.cjs` compares, for every
+  record the view lists: the row, its status card, the copied row, Full Details,
+  the Action Center, the state kept for Changed and the Daily Briefing, the Accela
+  link, and the messages offered with the values in them. A person, status, step,
+  age or limit that differs is reported with its view and record. It compares; it
+  never decides. What is *right* is in the hand-written decision cases.
+- **Every state of the data.** The three FND-02 scenarios in
+  `tools/smoke/foundation.cjs` open each view while its report is loading, failed, old, empty or
+  partly here, and after it recovers. They then search, copy, save, reset and use
+  the keyboard in it.
+
+The records compared are those of the decision cases, so these situations are in
+them (`tests/fixtures/*_cases.json`): a missing date (review G15, intake R06, issued
+Q29, Site Plan P19), sources that disagree (issuance R23), more than one open task or
+person (review S09, Site Plan P08), completed tasks (Site Plan W16),
+a reopened record (Site Plan P09), a reissued or reopened permit (issuance B32,
+issued L15, certificates R12), several fee lines (issuance R21, certificates F04),
+no professional (issuance P01), no usable contact (contacts K10 and K13). Answers
+that are partial or old are in the scenarios and in `issued-cases.test.js` (DV3). Every two records share one address.
 
 ## 5. Remove it
 

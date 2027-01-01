@@ -1,7 +1,7 @@
 // A long workday in one dashboard window (development only; never in CI).
 // Every request is answered by a local test server with synthetic data.
 //
-//   NODE_PATH=$(npm root -g) node tools/endurance.cjs [--cycles 24] [--minutes 0] [--seed 1] [--out FILE.json]
+//   NODE_PATH=$(npm root -g) node tools/endurance.cjs [--cycles N] [--minutes 0] [--seed 1] [--functional] [--out FILE.json]
 //
 // One window stays open. In each cycle the reports change or fail (FAULTS, each
 // kind once before any comes again), time moves on 25 minutes (so a run passes
@@ -20,6 +20,11 @@
 //     garbage collection, always in the same state, so growth is not the data's.
 // The first third counts as warm-up. Growth is reported only when the later
 // readings rise steadily (`trend`), never for one high reading.
+//
+// Two answers, kept apart (`judge`): does the window work like a new one, and do
+// its resources stay level? The second needs MIN_CYCLES cycles. With fewer, or
+// when the run stops early, the verdict is INCOMPLETE (exit code 2), never PASSED.
+// --functional asks for the first answer only and says so.
 //
 // --minutes N runs for that long in real time instead of a number of cycles. The
 // clock of the page is moved on, so this says nothing about a real eight hours.
@@ -47,19 +52,59 @@ const median = a => { const s = a.slice().sort((x, y) => x - y), h = Math.floor(
 
 // Steady growth after the first third (warm-up): the second half of the rest above
 // its first half by more than `least`, and later readings above earlier ones in most
-// pairs (Kendall's tau). Fewer than eight readings say nothing. Pure.
+// pairs (Kendall's tau). Fewer than MIN_READINGS say nothing. Pure.
+const KEPT = 6, after = n => n - Math.floor(n / 3);    // readings left after the warm-up
+const MIN_READINGS = (() => { let n = 1; while (after(n) < KEPT) n++; return n; })();
+const MIN_CYCLES = MIN_READINGS * CHECK, DEFAULT_CYCLES = MIN_CYCLES + CHECK;
 function trend(values, least){
   const kept = values.slice(Math.floor(values.length / 3)), half = Math.floor(kept.length / 2);
-  if (kept.length < 6) return {enough: false, grows: false};
+  if (kept.length < KEPT) return {enough: false, grows: false};
   let up = 0, pairs = 0;
   kept.forEach((a, i) => kept.slice(i + 1).forEach(b => { pairs++; up += Math.sign(b - a); }));
   const rise = +(median(kept.slice(half)) - median(kept.slice(0, half))).toFixed(2), tau = +(up / pairs).toFixed(2);
   return {enough: true, rise, tau, grows: rise > least && tau > .5};
 }
 
+// What a run shows. Pure. r: {readings, errors, differences, asked (cycles, 0 for
+// a run by time), completed, stopped (why it ended early)}.
+const LEAST = {heapMB: 2, nodes: 500, listeners: 50, timers: 3, storageKB: 20};
+function judge(r, functionalOnly){
+  const growth = Object.fromEntries(Object.entries(LEAST).map(([k, least]) => [k, trend(r.readings.map(x => x[k]), least)]));
+  const problems = [], missing = [], unread = Object.keys(LEAST).filter(k => r.readings.some(x => !Number.isFinite(x[k])));
+  // A value that was not read says nothing about growth.
+  if (unread.length) missing.push('not measured: ' + unread.join(', '));
+  if (r.errors.length) problems.push(r.errors.length + ' page errors');
+  if (r.differences.length) problems.push(r.differences.length + ' differences from a page just opened');
+  if (r.readings.some(x => x.requests)) problems.push('a request stayed open');
+  if (r.readings.some(x => x.repeatedRows)) problems.push('a record is listed twice');
+  if (r.stopped) missing.push('the run stopped in cycle ' + (r.completed + 1) + ': ' + r.stopped);
+  else if (r.completed < r.asked) missing.push(r.completed + ' of ' + r.asked + ' cycles completed');
+  if (!r.readings.length) missing.push('no comparison with a page just opened (' + CHECK + ' cycles are needed for one)');
+  const functional = problems.length ? 'failed' : missing.length ? 'incomplete' : 'passed';
+  const grows = Object.keys(growth).filter(k => growth[k].grows), enough = Object.values(growth).every(g => g.enough);
+  grows.forEach(k => problems.push(k + ' grows'));
+  if (!enough && !functionalOnly) missing.push('growth not judged: ' + r.readings.length + ' readings, ' + MIN_READINGS + ' are needed (' + MIN_CYCLES + ' cycles)');
+  const resources = grows.length ? 'grow' : enough && !unread.length ? 'level' : 'not judged';
+  const verdict = problems.length ? 'PROBLEMS' : missing.length ? 'INCOMPLETE' : functionalOnly && !enough ? 'FUNCTIONAL CHECKS PASSED, growth not judged' : 'PASSED';
+  return {functional, resources, growth, problems, missing, verdict, exit: problems.length ? 1 : missing.length ? 2 : 0};
+}
+
+// The dashboard's own timers, counted inside its script (`instrument`): those of
+// Playwright's clock and of this tool are not in it. Each leaves when it fires or
+// is cleared, so the count itself cannot grow. Also run by the test.
+function tapTimers(w){
+  const open = new Set();
+  return {open,
+    setTimeout(f, ms, ...a){ const id = w.setTimeout(() => { open.delete(id); f(...a); }, ms); open.add(id); return id; },
+    clearTimeout(id){ open.delete(id); w.clearTimeout(id); },
+    setInterval(f, ms, ...a){ const id = w.setInterval(f, ms, ...a); open.add(id); return id; },
+    clearInterval(id){ open.delete(id); w.clearInterval(id); }};
+}
+const TAP = 'var __tap = (' + tapTimers + ')(window), setTimeout = __tap.setTimeout, clearTimeout = __tap.clearTimeout, setInterval = __tap.setInterval, clearInterval = __tap.clearInterval; window.__timers = __tap.open;';
+
 async function run(o){
   const {chromium} = require('playwright'), {launchOffline} = require('./offline_browser.cjs');
-  const file = o.html || path.join(__dirname, '..', 'Permit_Review_Dashboard.html'), html = C.instrument(file);
+  const file = o.html || path.join(__dirname, '..', 'Permit_Review_Dashboard.html'), html = C.instrument(file, TAP).replace(/\bwindow\.((?:set|clear)(?:Timeout|Interval))\(/g, '$1(');
   let world = {}, now = START, open = 0;
   const server = http.createServer((q, r) => {
     const url = q.url.split('?')[0], say = (status, type, body, headers) => { r.writeHead(status, Object.assign({'Content-Type': type}, headers)); r.end(body); };
@@ -71,7 +116,7 @@ async function run(o){
     if (a === undefined) return say(404, 'text/plain', 'synthetic unavailable source');
     if (a.status) return say(a.status, 'text/plain', a.body);
     const body = typeof a === 'string' ? a : a.body, head = Object.assign({'X-Dashboard-Freshness': url === '/landuse.xml' ? 'unknown' : 'live',
-      'X-Dashboard-Fetched-At': new Date(now).toISOString(), 'X-Dashboard-Schema': url === '/db/intake.xml' ? C.intakeSchema(html) : url === '/db/issued.xml' ? '3' : '1'}, a.headers);
+      'X-Dashboard-Fetched-At': new Date(now).toISOString(), 'X-Dashboard-Schema': C.schemaOf(html, url)}, a.headers);
     if (a.drop) { r.writeHead(200, Object.assign({'Content-Type': 'application/xml', 'Content-Length': Buffer.byteLength(body)}, head)); r.write(cut(body)); return setTimeout(() => r.destroy(), 20); }
     open++; r.on('close', () => { open--; });
     setTimeout(() => say(200, 'application/xml', body, head), a.delay || 0);
@@ -80,12 +125,6 @@ async function run(o){
   const origin = 'http://127.0.0.1:' + server.address().port + '/', browser = await launchOffline(chromium), errors = [], differences = [], readings = [], steps = {};
   const size = {viewport: {width: 1600, height: 900}, timezoneId: 'America/Chicago'};
   const init = kept => {
-    const timers = new Set(), set = window.setTimeout, clear = window.clearTimeout, every = window.setInterval, stop = window.clearInterval;
-    window.__timers = timers;
-    window.setTimeout = (f, ms, ...a) => { const id = set(() => { timers.delete(id); if (typeof f === 'function') f(...a); }, ms); timers.add(id); return id; };
-    window.clearTimeout = id => { timers.delete(id); clear(id); };
-    window.setInterval = (f, ms, ...a) => { const id = every(f, ms, ...a); timers.add(id); return id; };
-    window.clearInterval = id => { timers.delete(id); stop(id); };
     Object.defineProperty(navigator, 'clipboard', {value: {writeText: () => Promise.resolve(), write: () => Promise.resolve()}});
     if (kept) for (const k in kept) localStorage.setItem(k, kept[k]);
   };
@@ -155,13 +194,13 @@ async function run(o){
   };
   const kept = p => p.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
   const context = await browser.newContext(size), rnd = random(o.seed), began = Date.now();
-  let cycle = 0, p = await page(context), deck = [];
+  let cycle = 0, completed = 0, stopped = '', p = await page(context), deck = [];
   const cdp = async q => { const c = await context.newCDPSession(q); await c.send('Performance.enable'); await c.send('HeapProfiler.enable'); return c; };
   let client = await cdp(p);
   // A section with nothing of its own, no filters, no panel: always the same.
   const rest = async q => { await section(q, 'bcr'); await press(q, '#clear'); await C.settle(q); };
   try {
-    for (cycle = 1; o.minutes ? Date.now() - began < o.minutes * 60e3 : cycle <= o.cycles; cycle++) {
+    for (cycle = 1; o.minutes ? Date.now() - began < o.minutes * 60e3 : cycle <= o.cycles; completed = cycle++) {
       if (!deck.length) deck = Object.keys(FAULTS).map(k => [rnd(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
       // Not right before a reading: the page holds one copy of the longer list (3.5 MB
       // for 1,500 permits) until it is used again with other data, and that is no growth.
@@ -200,28 +239,23 @@ async function run(o){
         timers: own2.timers, storageKB: +(own2.storage / 1024).toFixed(1), elements: own2.elements, repeatedRows: own2.ids});
       if (o.say) o.say(JSON.stringify(readings[readings.length - 1]));
     }
+  } catch (e) {
+    stopped = String(e && e.message || e).split('\n')[0];    // what was read so far is still reported
   } finally { await browser.close(); server.closeAllConnections(); server.close(); }
-  const col = k => readings.map(r => r[k]);
-  const growth = {heapMB: trend(col('heapMB'), 2), nodes: trend(col('nodes'), 500), listeners: trend(col('listeners'), 50), timers: trend(col('timers'), 3), storageKB: trend(col('storageKB'), 20)};
-  const problems = [];
-  if (errors.length) problems.push(errors.length + ' page errors');
-  if (differences.length) problems.push(differences.length + ' differences from a page just opened');
-  for (const k in growth) if (growth[k].grows) problems.push(k + ' grows');
-  if (readings.some(r => r.requests)) problems.push('a request stayed open');
-  if (readings.some(r => r.repeatedRows)) problems.push('a record is listed twice');
-  return {seed: o.seed, cycles: cycle - 1, minutes: +((Date.now() - began) / 60e3).toFixed(1), clockHours: +((now - START) / 3600e3).toFixed(1), done: did,
+  const said = judge({readings, errors, differences, asked: o.minutes ? 0 : o.cycles, completed, stopped}, o.functional);
+  return {seed: o.seed, asked: o.minutes ? o.minutes + ' minutes' : o.cycles, cycles: completed, minutes: +((Date.now() - began) / 60e3).toFixed(1), clockHours: +((now - START) / 3600e3).toFixed(1), done: did,
     ms: Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, {n: v.length, median: Math.round(median(v)), max: Math.round(Math.max(...v)), firstHalf: Math.round(median(v.slice(0, Math.ceil(v.length / 2)))), lastHalf: Math.round(median(v.slice(Math.floor(v.length / 2))))}])),
-    growth, readings, errors: errors.slice(0, 20), differences: differences.slice(0, 40), problems};
+    ...said, readings, errors: errors.slice(0, 20), differenceCount: differences.length, differences: differences.slice(0, 40)};
 }
 
 async function main(){
   const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
-  const out = await run({cycles: Number(arg('cycles', 24)), minutes: Number(arg('minutes', 0)), seed: Number(arg('seed', 1)), html: arg('html'), say: console.log});
+  const out = await run({cycles: Number(arg('cycles', DEFAULT_CYCLES)), minutes: Number(arg('minutes', 0)), seed: Number(arg('seed', 1)), html: arg('html'), functional: process.argv.includes('--functional'), say: console.log});
   if (arg('out')) fs.writeFileSync(arg('out'), JSON.stringify(out, null, 1) + '\n');
   const {readings, ...short} = out;
   console.log(JSON.stringify(short, null, 1));
-  console.log(out.problems.length ? 'PROBLEMS: ' + out.problems.join('; ') : 'PASSED');
-  if (out.problems.length) process.exitCode = 1;
+  console.log(out.verdict + (out.problems.concat(out.missing).length ? ': ' + out.problems.concat(out.missing).join('; ') : ''));
+  process.exitCode = out.exit;
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports = {run, trend, FAULTS};
+module.exports = {run, trend, judge, tapTimers, FAULTS, CHECK, MIN_READINGS, MIN_CYCLES, DEFAULT_CYCLES};

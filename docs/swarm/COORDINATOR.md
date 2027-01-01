@@ -72,6 +72,11 @@ same V, or a new one, checks the fixes and what they touch, not the whole change
 findings still have to be settled before the merge. Anything staff use keeps a new V and
 the full review of its level.
 
+**Drift.** `tools/safeguards.py`, `tools/view_coverage.cjs` and `tools/data_contracts.py` run with the
+tests. A new finding is corrected, not accepted, unless the change says why in
+[SAFEGUARDS.json](../SAFEGUARDS.json) or [VIEW_COVERAGE.json](../VIEW_COVERAGE.json); V reads each new reason or gap as part
+of the change. They add no agent and no step: `python tools/doctor.py` asks them all in seconds.
+
 **Realistic mixes.** For a view whose real counts are known, its cases also hold a mix in
 those proportions: the states, blanks and parent and child tasks as the city has them, with
 invented records. A list of special cases, each right by itself, does not show what the
