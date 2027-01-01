@@ -33,4 +33,9 @@ class ReleaseRecords(unittest.TestCase):
                     self.assertIn("/actions/runs/", section)
                 else:
                     self.assertRegex(section, r"(?i)handed (?:over|to)|handoff")
-        self.assertIn("| Staff use confirmed |", status)
+        # Six different facts; none follows from the one above it.
+        for label in ("Latest development revision", "Staff package built", "Publishing confirmed", "Staff use confirmed"):
+            self.assertIn("| " + label + " |", status)
+        # Nobody else keeps a second table.
+        for name in ("docs/ROADMAP.md", "docs/README.md", "docs/DEVELOPER_GUIDE.md"):
+            self.assertIn("swarm/BACKLOG.md#release-status", read(name))

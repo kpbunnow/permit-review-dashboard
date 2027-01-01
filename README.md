@@ -46,6 +46,8 @@ follow-ups and notes, observed changes, handoffs and workload. See
 
 ## For developers
 
+Start with the [developer guide](docs/DEVELOPER_GUIDE.md); `python tools/doctor.py` says whether your copy is ready.
+
 Requirements: Python 3.14+. Node 22+ for the JavaScript tests only.
 
 ```bash
@@ -96,7 +98,7 @@ matrix and browser checks (Actions → that main run → Artifacts). See
 | `source_registry.py` | Registering database views and the one definition of each data source (7.13, refactoring plan R6); reads the server's registries through the server module it is given. Ships with every release. |
 | `source_fallback.py` | Whether a report comes from the database or the report server, and the checks a database answer must pass (7.14, plan R6); the server passes in the fetch functions. Ships with every release. |
 | `diagnostics.py` | What the `--diagnose` report and the page's connection checks say about each report, database check and the Inspections section (7.15, plan R6); the probes that start PowerShell or call the local port stay in the server. Ships with every release. |
-| `arrival_engine.py`, `arrival_model.py`, `arrival_service.py` | Inspections section (in development, plan `docs/PLAN_INSPECTION_ARRIVALS.md`): the standard-library arrival-time engine, proven against the model lab's reference predictor by `tests/fixtures/arrival/`, and the strict model-pack reader, which also reads the share pointer with a time limit and keeps a last-good copy, and the derived answer builder (routes, positions and times for one Madison day; its route columns are still the plan's draft). They ship with the server since 6.65 (`/arrival_status.json`, `/arrival_predictions.json`); the route source is a placeholder until the IA0 intake, so the page shows nothing yet. |
+| `arrival_engine.py`, `arrival_model.py`, `arrival_service.py` | Inspections section (plan `docs/PLAN_INSPECTION_ARRIVALS.md`): the standard-library arrival-time engine, proven against the model lab's reference predictor by `tests/fixtures/arrival/`, and the strict model-pack reader, which also reads the share pointer with a time limit and keeps a last-good copy, and the derived answer builder (routes, positions and times for one Madison day). They ship with the server since 6.65 (`/arrival_status.json`, `/arrival_predictions.json`); live in the desktop app since 6.70 over the `route_day` view. |
 | `src/` | Dashboard source: `template.html` (page shell), `styles.css`, and `js/*.js` partials, one per section of the script, joined in filename order. `CONFIG` is `js/10-config.js`. |
 | `Permit_Review_Dashboard.html` | **Built** from `src/` and committed; the one file staff run. Do not edit by hand. |
 | `Install_Dashboard.bat`, `install_dashboard.py` | Staff run once: installs the desktop app for the current user and creates the desktop and Start-menu shortcut. |
