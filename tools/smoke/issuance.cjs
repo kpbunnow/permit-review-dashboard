@@ -1832,7 +1832,7 @@ module.exports = async function (scenario, origin) {
       await dlg.locator('#drFold-certificate-facts').click();await dlg.locator('#drFold-certificate-others').click();
       assert.match(await dlg.innerText(),/Other Related Records, Not Counted \(1\)[\s\S]*Early Start/);
       // 7.43: one sign-off table, Building first and Fire last.
-      assert.match(await dlg.innerText(),/Building[\s\S]*Electric[\s\S]*Plumbing[\s\S]*HVAC[\s\S]*Fire\s+Workflow Task/);
+      assert.match(await dlg.innerText(),/Building[\s\S]*Electric[\s\S]*Plumbing[\s\S]*HVAC[\s\S]*Fire\s+BLDN\S+\s+Workflow Task/);
       assert.match(await dlg.innerText(),/No plumbing permit linked/);
       assert.match(await dlg.innerText(),/Alex Sample/);
       assert.match(await dlg.innerText(),/estimated from the latest completed earlier workflow step/);

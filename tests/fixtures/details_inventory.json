@@ -413,7 +413,7 @@
    "Inspection: Electric | Record: ELE-2099-00511 | Record Status: Issued | Latest Result: Approved 11/20/2026 | Inspector: Pat Example",
    "Inspection: Plumbing | Record: No plumbing permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
    "Inspection: HVAC | Record: HVA-2099-00512 | Record Status: Withdrawn | Latest Result: No Final result yet | Inspector: (blank)",
-   "Inspection: Fire | Record: Workflow Task | Record Status: (blank) | Latest Result: Pending 11/29/2026 | Inspector: Lee Placeholder"
+   "Inspection: Fire | Record: BLDNCC-2099-00005 Workflow Task | Record Status: Issued | Latest Result: Pending 11/29/2026 | Inspector: Lee Placeholder"
   ],
   "side": [
    "Contacts And Email",
@@ -489,6 +489,7 @@
    "button 500 SAMPLE AVE Copy Address",
    "button Close permit details",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm BLDNCC-2099-00005",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm BLDNCC-2099-00005",
    "button 96085550107 (608) 555-0107",
    "checkbox pat@example.com",
    "button 96085550108 (608) 555-0108",
@@ -507,6 +508,7 @@
    "No time limit is set for Certificate Of Occupancy tasks yet, so this age is never flagged."
   ],
   "hover, work": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, side": [
@@ -535,7 +537,7 @@
    "Inspection: Electric | Record: ELE-2099-00711 | Record Status: Issued | Latest Result: Approved 11/20/2026 | Inspector: Pat Example",
    "Inspection: Plumbing | Record: No plumbing permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
    "Inspection: HVAC | Record: No HVAC permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
-   "Inspection: Fire | Record: Workflow Task | Record Status: (blank) | Latest Result: No Fire Inspection task | Inspector: (blank)"
+   "Inspection: Fire | Record: BLDNCC-2099-00007 Workflow Task | Record Status: Issued | Latest Result: No Fire Inspection task | Inspector: (blank)"
   ],
   "side": [
    "Contacts And Email",
@@ -589,6 +591,7 @@
    "button 700 SAMPLE AVE Copy Address",
    "button Close permit details",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm BLDNCC-2099-00007",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm BLDNCC-2099-00007",
    "button Email Templates ▾",
    "radio certificates_blank",
    "button Create Email",
@@ -602,6 +605,7 @@
    "No time limit is set for Certificate Of Occupancy tasks yet, so this age is never flagged."
   ],
   "hover, work": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ]
  },
@@ -1056,7 +1060,7 @@
    "Inspection: Electric | Record: ELE-2099-00711 | Record Status: Issued | Latest Result: Approved 11/20/2026 | Inspector: Pat Example",
    "Inspection: Plumbing | Record: No plumbing permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
    "Inspection: HVAC | Record: No HVAC permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
-   "Inspection: Fire | Record: Workflow Task | Record Status: (blank) | Latest Result: No Fire Inspection task | Inspector: (blank)"
+   "Inspection: Fire | Record: BLDNCC-2099-00010 Workflow Task | Record Status: Issued | Latest Result: No Fire Inspection task | Inspector: (blank)"
   ],
   "side": [
    "Contacts And Email",
@@ -1115,6 +1119,7 @@
    "button 1000 SAMPLE AVE Copy Address",
    "button Close permit details",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm BLDNCC-2099-00010",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm BLDNCC-2099-00010",
    "button Email Templates ▾",
    "radio certificates_blank",
    "button Create Email",
@@ -1128,6 +1133,7 @@
    "No time limit is set for Certificate Of Occupancy tasks yet, so this age is never flagged."
   ],
   "hover, work": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ]
  },
@@ -1710,7 +1716,7 @@
    "Inspection: Electric | Record: ELE-2099-00711 | Record Status: Issued | Latest Result: Approved 11/20/2026 | Inspector: Pat Example",
    "Inspection: Plumbing | Record: No plumbing permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
    "Inspection: HVAC | Record: No HVAC permit linked | Record Status: (blank) | Latest Result: (blank) | Inspector: (blank)",
-   "Inspection: Fire | Record: Workflow Task | Record Status: (blank) | Latest Result: No Fire Inspection task | Inspector: (blank)"
+   "Inspection: Fire | Record: BLDNCC-2099-00023 Workflow Task | Record Status: Issued | Latest Result: No Fire Inspection task | Inspector: (blank)"
   ],
   "side": [
    "Contacts And Email",
@@ -1783,6 +1789,7 @@
    "button 2300 MIXED ST Copy Address",
    "button Close permit details",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm BLDNCC-2099-00023",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm BLDNCC-2099-00023",
    "button Email Templates ▾",
    "radio certificates_blank",
    "button Create Email",
@@ -1796,6 +1803,7 @@
    "No time limit is set for Certificate Of Occupancy tasks yet, so this age is never flagged."
   ],
   "hover, work": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ]
  },

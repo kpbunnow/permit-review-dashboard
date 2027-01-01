@@ -187,8 +187,10 @@ function compareDetails(a, b) {
   }
 
   // ---- tables, texts, contacts, buttons -----------------------------------
+  // From 7.98 the Fire row also names the building permit its task is on, and that permit's status.
+  const rowText = x => x.text.replace(/^(inspection: fire \| record: )\S+ (workflow task \| record status: )[^|]+? \|/, "$1$2 |");
   for (const r of a.rows) {
-    const same = b.rows.find(x => x.text === r.text && !x.fold) || b.rows.find(x => x.text === r.text);
+    const same = b.rows.find(x => rowText(x) === r.text && !x.fold) || b.rows.find(x => rowText(x) === r.text);
     if (!same) add("lost", "row of " + r.section, r.text); else if (same.fold && !r.fold) add("moved", "row of " + r.section, r.text, "the fold " + same.fold);
   }
   const heads = new Set(line.cells.map(c => c.k)), decision = [].concat(...line.cells.map(c => c.v));
