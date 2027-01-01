@@ -515,7 +515,7 @@ a suitable pair exists.
 
 ## DV4 · Site Plan Review
 
-**Cases.** 71 hand-written cases and 24 filter checks in
+**Cases.** 86 hand-written cases and 24 filter checks in
 [`tools/make_site_plan_cases.py`](../tools/make_site_plan_cases.py) on the
 same fixed clock (Wednesday 18 March 2099). The window is records opened
 from 18 March 2098, a year back to the day. They cover:
@@ -527,12 +527,19 @@ from 18 March 2098, a year back to the day. They cover:
   only finished or inactive tasks, one active task beside an inactive
   finished one, and an active, complete task awaiting advance;
 - LM Agency Verification: every subtask complete (ready), one agency left,
-  two left, an inactive unfinished subtask (check, and not shown as work),
+  two left, an inactive unfinished subtask with a status (check, and not shown as work),
+  an agency never activated (not counted: P31 to P33, D-140),
   no subtasks reported, a subtask with no completion flag, a finished parent
   (its subtasks not read), two open parents, a reopened subtask, Approved
   text without the completion flag (not complete), a subprocess naming two
   parents, a subtask with no name, a closed record with everything complete
   (not listed), and a parent whose status says Approved while still open;
+- Waiting On Applicant (V01 to V07, D-138): every open agency waits for the
+  applicant, with no other open City task, in any order; not when one agency
+  reviews, another task is open, or an inactive agency has a status;
+- Traffic Engineering's two steps (T01 to T05, D-139): left out beside other
+  open work, shown when one names a person, is all that is open or is not
+  under that review;
 - filters: two people on two tasks and a finished task's assignee (F01),
   department alone, staff and department on the same task or on different
   tasks, Task type (LM Agency Verification includes its open subtasks), and
@@ -606,6 +613,11 @@ Engineering lists nothing, Sam with Traffic Engineering lists the Traffic
 subtask, and Lee, who only finished a task, is not offered.
 
 **Result.** Every stage agrees with every case. No product defect was found.
+
+**Decided (January 1, 2027).** Agencies never activated in Accela are not
+counted (D-140), Traffic Engineering's two steps are no work of their own
+(D-139), and a record on which only the applicant has something to do says
+Waiting On Applicant (D-138).
 
 **Decided (December 21, 2026).** An agency marked Not Required or Withdrawn is
 finished only when Accela marks it complete (D-17). A parent that is finished
@@ -941,7 +953,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 955 cases, including 308 certificate
+main case lists of the eight suites hold 970 cases, including 308 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written

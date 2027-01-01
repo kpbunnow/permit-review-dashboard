@@ -157,7 +157,8 @@ class Case(dc.Case):
         return self.task(name, active, done, status, proc, who, day, order)
 
     def expects(self, rows=(), shown=None, lm=None, total=0, completed=0, remaining=None, ages=None, refused=False,
-                order=None, repeats=0, tag=None, says=None, never=(), bare=False, none=None, unnamed=0):
+                order=None, repeats=0, tag=None, says=None, never=(), bare=False, none=None, unnamed=0,
+                row=None, waiting=False):
         """By hand. rows: the task labels the query returns (empty: not
         listed). shown: the tasks the record shows (default: every row).
         lm: the LM Agency Verification verdict (ready, one, check, progress,
@@ -172,7 +173,9 @@ class Case(dc.Case):
         show. bare: the record has no task to show, so it is listed in Check
         LM Workflow only (D-44). none: [what Full Details says under Reviews,
         what the age's hover text says in brackets] for such a record (D-68).
-        unnamed: rows the query returns without a task name."""
+        unnamed: rows the query returns without a task name.
+        row: the status the record's row reads. waiting: nobody at the City
+        has open work on it (D-138)."""
         rows = list(rows)
         self.expect = {"listed": bool(rows), "rows": sorted(rows),
                        "shown": sorted(rows if shown is None else shown), "lm": lm, "total": total,
@@ -182,6 +185,10 @@ class Case(dc.Case):
             self.expect["none"] = none
         if unnamed:
             self.expect["unnamed"] = unnamed
+        if row:
+            self.expect["row"] = row
+        if waiting:
+            self.expect["waiting"] = True
         return self
 
     def yesterday(self, before=None):
@@ -239,8 +246,70 @@ def hand_cases():
         .sub(ze, active="Y", done="N", status="In Review")
         .expects([LM, lm_child(fp), lm_child(te), lm_child(ze)], lm="progress", total=3, completed=1))
     add(Case(24, "P04", "an inactive unfinished subtask: check, and not shown as work").lm().sub(fp)
-        .sub(te, active="N", done="N", status=None)
+        .sub(te, active="N", done="N", status="In Review")
         .expects([LM, lm_child(fp), lm_child(te)], shown=[LM, lm_child(fp)], lm="check", total=2, completed=1))
+    # D-140: an agency that is inactive with no status was never activated, so never needed.
+    add(Case(54, "P31", "an agency never activated beside a finished one: not counted, ready").lm().sub(fp)
+        .sub(te, active="N", done="N", status=None)
+        .expects([LM, lm_child(fp), lm_child(te)], shown=[LM, lm_child(fp)], lm="ready", total=1, completed=1,
+                 tag="LM ready in loaded copy", says=["1 agency never activated in Accela is not counted."],
+                 never=["Check LM Workflow"]))
+    add(Case(55, "P32", "two agencies never activated, one left").lm().sub(fp).sub(te, active="Y", done="N", status="In Review")
+        .sub(ze, active="N", done="N", status=None).sub("Parks Division", active="N", done="N", status=None)
+        .expects([LM, lm_child(fp), lm_child(te), lm_child(ze), lm_child("Parks Division")],
+                 shown=[LM, lm_child(fp), lm_child(te)], lm="one", total=2, completed=1, remaining=te, row="In Review",
+                 says=["2 agencies never activated in Accela are not counted."]))
+    add(Case(56, "P33", "no agency activated yet: to check, never ready").lm().sub(te, active="N", done="N", status=None)
+        .expects([LM, lm_child(te)], shown=[LM], lm="check", says=["No agency has been activated."], never=["LM ready"]))
+
+    # --- D-138: Waiting On Applicant, when nobody at the City has open work.
+    info, asked = "Add'l Info Req'd", dict(active="Y", done="N", status="Add'l Info Req'd")
+    wait = dict(waiting=True, row="Waiting On Applicant", says=["Every open agency waits for the applicant."])
+    add(Case(57, "V01", "the one agency left waits for the applicant").lm(status="Ready to Review").sub(fp).sub(te, **asked)
+        .sub(ze, active="N", done="N", status=None)
+        .expects([LM, lm_child(fp), lm_child(te), lm_child(ze)], shown=[LM, lm_child(fp), lm_child(te)], lm="one",
+                 total=2, completed=1, remaining=te, **wait))
+    add(Case(58, "V02", "both open agencies wait for the applicant").lm(status="Ready to Review").sub(te, **asked).sub(ze, **asked)
+        .expects([LM, lm_child(te), lm_child(ze)], lm="progress", total=2, **wait))
+    add(Case(59, "V03", "one open agency waits, the other reviews").lm(status="Ready to Review").sub(te, **asked)
+        .sub(ze, active="Y", done="N", status="In Review")
+        .expects([LM, lm_child(te), lm_child(ze)], lm="progress", total=2))
+    add(Case(60, "V04", "every open agency waits, but another task is open with the City").lm(status="Ready to Review")
+        .sub(te, **asked).task("Issuance", status=None)
+        .expects([LM, lm_child(te), "Issuance"], lm="one", total=1, remaining=te, row="Ready to Review"))
+    add(Case(63, "V05", "a review outside the round waits for the applicant too").lm(status="Ready to Review")
+        .sub(te, **asked).task(PR, status=info)
+        .expects([LM, lm_child(te), PR], lm="one", total=1, remaining=te, **wait))
+    add(Case(64, "V06", "the agencies come before their parent in the workflow: the parent still speaks").sub(te, **asked)
+        .sub(ze, **asked).lm(status="Ready to Review")
+        .expects([LM, lm_child(te), lm_child(ze)], lm="progress", total=2, **wait))
+    add(Case(65, "V07", "an inactive agency with a status: to check, not waiting").lm(status="Ready to Review")
+        .sub(te, **asked).sub(ze, active="N", done="N", status="In Review")
+        .expects([LM, lm_child(te), lm_child(ze)], shown=[LM, lm_child(te)], lm="check", total=2, row="Ready to Review"))
+
+    # --- D-139: Traffic Engineering's two steps, left open and assigned to nobody.
+    # They hang under that review, not under the round, so their label is their name.
+    traffic = "Traffic Engineering Review"
+    inside = LM + ">" + traffic
+    es, sm = "Electrical Review", "Signing and Marking"
+
+    def steps(case, **kw):
+        return case.task(es, status=None, proc=3, day=None, **kw).task(sm, status=None, proc=3, day=None).group(3, inside)
+    add(steps(Case(67, "T01", "the two steps are left open beside an agency waiting for the applicant")
+              .lm(status="Ready to Review").sub(traffic, **asked))
+        .expects([LM, lm_child(traffic), es, sm], shown=[LM, lm_child(traffic)], lm="one", total=1,
+                 remaining=traffic, **wait))
+    add(steps(Case(68, "T02", "one step names a person: it is City work, the other is not").lm(status="Ready to Review")
+              .sub(traffic, **asked), who="Sam Test")
+        .expects([LM, lm_child(traffic), es, sm], shown=[LM, lm_child(traffic), es], lm="one", total=1,
+                 remaining=traffic))
+    add(steps(Case(69, "T03", "only the steps are open: shown, so the record stays listed")
+              .lm(active="N", done="Y", status="Approved").sub(traffic))
+        .expects([es, sm]))
+    add(steps(Case(70, "T04", "the round is finished and the steps left open: ready").lm().sub(traffic))
+        .expects([LM, lm_child(traffic), es, sm], shown=[LM, lm_child(traffic)], lm="ready", total=1, completed=1))
+    add(Case(84, "T05", "a task of the same name outside Traffic Engineering's review is work").task(PR).task(es, status=None)
+        .expects([PR, es]))
     add(Case(25, "P05", "no subtasks reported").lm().expects([LM], lm="check"))
     add(Case(26, "P06", "a subtask with no completion flag").lm().sub(fp).sub(te, active="Y", done=None)
         .expects([LM, lm_child(fp), lm_child(te)], lm="check", total=2, completed=1))

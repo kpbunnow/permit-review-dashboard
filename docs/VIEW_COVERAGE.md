@@ -10,7 +10,7 @@ only declares something has no letter for it. To add a view, see [ADDING_A_VIEW.
 
 | Capability | `plan` | `zon` | `sign` | `hist` | `issue` | `intake` | `needinfo` | `intakeother` | `issued` | `needinsp` | `nextinsp` | `failinsp` | `expiring` | `renewal` | `expired` | `co` | `lu` | `insp` | `act` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Records compared | 104 | 42 | 26 | 33 | 133 | 25 | 29 | 11 | 141 | 31 | 32 | 22 | 9 | 7 | 9 | 296 | 50 |  |  |
+| Records compared | 104 | 42 | 26 | 33 | 133 | 25 | 29 | 11 | 141 | 31 | 32 | 22 | 9 | 7 | 9 | 296 | 65 |  |  |
 | Data source | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | T | T |
 | Record grain and identity | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | T | T |
 | Duplicate prevention | C | C | C | C | C | C | C | C | C | C | C | C | C | C | C | C | C | T | T |

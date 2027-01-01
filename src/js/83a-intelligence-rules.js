@@ -120,13 +120,14 @@ function atIssuance(x){ return x.t.cat === CAT_READY; }
 });
 
 // --- Site Plan: LM Agency Verification --------------------------------------
-// The answer is landReadinessFor's, unchanged (rule changes wait for the staff).
+// The answer is landReadinessFor's. Where every open agency waits for the
+// applicant (D-138), PI-SPR-APPLICANT says so.
 function landFor(x){ return landReadinessFor(x.p); }
 function landLive(x){ return x.ctx.landLive === undefined ? (x.ctx.landLive = landSourceCurrent(x.ctx.reports.landuse, x.ctx.now)) : x.ctx.landLive; }
 function lmParent(x){ return !x.none && x.t.id === landFor(x).parentId; }
 [
   {id: "PI-SPR-ADVANCE", exception: "EX05", name: "LM Agency Verification ready to advance", kind: "ready", priority: 1,
-    when: "The LM Agency Verification task is active and every reported agency review under it is explicitly complete, in live data",
+    when: "The LM Agency Verification task is active and every agency review activated under it is explicitly complete, in live data", version: 2,
     applies: function(x){ return lmParent(x) && landFor(x).ready === true && landLive(x); }, leads: yes,
     action: function(){ return "Verify and advance LM Agency Verification"; },
     why: function(x){ return "All " + landFor(x).total + " agency reviews are complete"; },
@@ -144,8 +145,8 @@ function lmParent(x){ return !x.none && x.t.id === landFor(x).parentId; }
     why: function(x){ var r = landFor(x), f = landUseFlagText(x.p, r, ""); return f ? f.heading : r.problems.concat(r.setAside.length ? ["Inactive unfinished subtasks: " + r.setAside.join(", ")] : []).join(" ").replace(/\.$/, ""); },
     facts: ["agencies"]},
   {id: "PI-SPR-AGENCIES", exception: "", name: "LM Agency Verification waits for agencies", kind: "review", priority: 3,
-    when: "The LM Agency Verification task is active and at least one agency review under it is not complete",
-    applies: function(x){ return lmParent(x) && !landFor(x).ready && !landFor(x).check; }, leads: yes,
+    when: "The LM Agency Verification task is active, and an agency or another task of the record waits for the City", version: 2,
+    applies: function(x){ return lmParent(x) && !landFor(x).ready && !landFor(x).check && !landFor(x).waiting; }, leads: yes,
     action: function(x){ return landFor(x).remainingId ? "Wait for the last agency" : "Wait for the agencies"; },
     why: function(x){ var r = landFor(x); return r.remainingId ? landUseRemainingText(x.p, r).replace(/\.$/, "") : r.completed + " of " + r.total + " agency reviews complete"; },
     facts: ["agencies"]},

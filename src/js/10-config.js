@@ -455,6 +455,9 @@ var CONFIG = {
   // --- Site Plan Review (56-land-use.js) ---------------------------------
   LAND_USE: {
     AGENCY_PARENT_TASK: "LM Agency Verification",
+    // D-139: steps of Traffic Engineering's own review. Staff close them with
+    // it or not at all, so an open one that names nobody is not City work.
+    TRAFFIC_STEPS: { TASKS: ["electrical review", "signing and marking"], PARENT: "traffic engineering review" },
     // The building plans approved at the same place (56a-site-approvals.js):
     // the answer's name and the columns that tell its rows apart.
     APPROVALS_NAMESPACE: "DashboardSiteApprovals",
@@ -789,6 +792,8 @@ var SUB_UNDER        = "Under Review";
 var SUB_REV_RECEIVED = "Revision Received";
 var SUB_REV_NEEDED   = "Revisions Needed";
 var SUB_APPROVED     = "Approved";
+// LM Agency Verification when every open agency waits for the applicant (D-138).
+var SUB_LM_APPLICANT = "Waiting On Applicant";
 
 // Status text -> [category, sub_status]. Keys lowercased + whitespace-collapsed.
 // The sub-status is kept so the per-reviewer sub-filters still work.

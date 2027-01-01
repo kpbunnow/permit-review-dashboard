@@ -215,7 +215,8 @@ function primaryReviewTask(tasks, track){
   return tasks.reduce(function(best, task){
     if (!best) return task;
     var a = priority.indexOf(task.cat), b = priority.indexOf(best.cat);
-    return a >= 0 && (b < 0 || a < b) ? task : best;
+    // D-138: among tasks that wait for the applicant, the LM parent speaks for all.
+    return a >= 0 && (b < 0 || a < b || a === b && task.sub === SUB_LM_APPLICANT) ? task : best;
   }, null);
 }
 

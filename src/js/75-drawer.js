@@ -525,7 +525,8 @@ function drawerWorkHtml(p, rt, t, tasks){
     // flags and dates are never out of sight.
     if (drawerTaskDone(p, t)) rest = [t].concat(rest);
     // The heading counts the rows; the first line has every remaining agency.
-    return table("Open Agencies Under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left.rows, true) + table(left.all.length ? "Other Open Tasks" : "Open Tasks", rest);
+    return table("Open Agencies Under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left.rows, true) + table(left.all.length ? "Other Open Tasks" : "Open Tasks", rest) +
+      (landUseSpareStepsText(p) ? '<p class="rd-note">' + esc(landUseSpareStepsText(p)) + '</p>' : '');   // D-139
   }
   if (!t) return '<p class="rd-note">' + esc(noOpenTasksText(p)) + '</p>';   // D-68
   // Online Permits' comment is the list of what holds it up, said above.

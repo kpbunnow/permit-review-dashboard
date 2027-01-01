@@ -637,6 +637,8 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=section][value=lu]').locator('..').click();
       const cases=doc.cases.filter(c=>!c.expect.refused),listed=cases.filter(c=>c.expect.listed),withTask=listed.filter(c=>!c.expect.bare);
       await count(p,withTask.length);
+      // D-138: the row's own status, and its card.
+      for(const c of listed.filter(x=>x.expect.waiting))assert.match(await p.locator('.rec[data-record-id="'+c.record+'"]').innerText(),/Waiting On Applicant/,c.id);
       const shown=async()=>(await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.dataset.recordId))).sort();
       assert.deepEqual(await shown(),withTask.map(c=>c.record).sort());
       for(const [preset,lm] of [['ready','ready'],['lmone','one'],['lmcheck','check']]){

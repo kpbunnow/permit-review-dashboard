@@ -268,7 +268,7 @@ function workOpen(t){
   if ((REVIEW_TRACKS[t.track] || {}).taskOpen) return trackTaskOpen(t.track, t);
   return workOwner(t) !== "done" && t.cat !== CAT_READY;
 }
-// Evidence-based handoffs only: LM readiness (every reported subtask
+// Evidence-based handoffs only: LM readiness (every activated subtask
 // explicitly complete) and Permit Issuance. Nothing is inferred from text.
 // `lost`: its reports that are not current; then it stays a reported fact and
 // `doubt` says what to check first. Issuance is never ready on an old copy.
@@ -280,7 +280,7 @@ function workHandoffs(p, tasks){
     out.push({
       type: "LM verification", lost: lost,
       doubt: identityConflict(p) ? INTEL_IDENTITY_ACTION + ". " : lost.length ? INTEL_SOURCE_ACTION + ". " + notCurrentText(lost) + ". " : "",
-      reason: "Active LM parent; every reported subtask explicitly complete.",
+      reason: "Active LM parent; every activated subtask explicitly complete.",
       owner:
         (ready.parentId
           ? (

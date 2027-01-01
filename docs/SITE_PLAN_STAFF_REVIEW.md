@@ -72,4 +72,5 @@ stop, and when they go to Accela. Then ask.
 - The three places where the person you watched stopped or went to Accela.
 - The wording of the common emails, without names.
 
-Changes to what counts as ready, waiting or late are made only from these answers.
+Changes to what counts as ready, waiting or late are made only from these answers. Questions 1 and 2, and agencies never
+activated, were decided by the maintainer on January 1, 2027 (D-138 to D-140, 8.03): staff only confirm them.

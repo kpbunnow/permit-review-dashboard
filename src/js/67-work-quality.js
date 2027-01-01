@@ -144,7 +144,7 @@ function landUseStatusMeaning(status){
 // still matter, because readiness depends on them.
 function checkLandUseTask(t, lm, add, dates){
   var status = collapse(t.status);
-  if (STATUS_INACTIVE[status]) return;
+  if (STATUS_INACTIVE[status] || landUseTrafficStep(t)) return;
   var m = landUseStatusMeaning(status);
   var child = !!lm.parentId && collapse(t.parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK);
   if (t.completionKnown && m.meaning && !!t.complete !== (m.meaning.cat === "done"))

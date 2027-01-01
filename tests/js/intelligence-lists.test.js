@@ -129,7 +129,7 @@ function sitePlanProblem(s, isLive, old) {
     if (old) { if (!got.length && (e.lm === 'one' || e.lm === 'check')) return c.id + ': silent'; continue; }
     if (has('SOURCE') !== (e.lm === 'ready' && !isLive)) return c.id + ': not live';
     if (has('CHECK') !== (e.lm === 'check')) return c.id + ': check is ' + has('CHECK') + ', LM is ' + e.lm;
-    if (has('AGENCIES') !== (e.lm === 'one' || e.lm === 'progress')) return c.id + ': waiting for agencies, LM is ' + e.lm;
+    if (has('AGENCIES') !== (!e.waiting && (e.lm === 'one' || e.lm === 'progress'))) return c.id + ': waiting for agencies, LM is ' + e.lm + ' ' + got;
   }
   return seen.size > 40 ? null : 'only ' + seen.size + ' cases compared';
 }

@@ -46,7 +46,16 @@ var LU_RULE_CATEGORIES = {
   applicant: function(){ return [CAT_ON_APPL, SUB_REV_NEEDED]; },
   done: function(){ return [CAT_REV_DONE, SUB_APPROVED]; }
 };
-function landUseCategory(t){
+// With its record `p`, two rules more: a Traffic Engineering step left open is
+// not listed beside other work (D-139), and the LM parent waits for the
+// applicant when every open agency does (D-138).
+function landUseCategory(t, p){
+  if (p && landUseSpareStep(t, p)) return [null, null];
+  if (p && collapse(t.task) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK) && landUseTaskOpen(t) && landUseReadiness(p).waiting)
+    return [CAT_ON_APPL, SUB_LM_APPLICANT];
+  return landUseStatusCategory(t);
+}
+function landUseStatusCategory(t){
   var status = collapse(t.status);
   if (t.complete) return [CAT_REV_DONE, SUB_APPROVED];
   // Inactive unfinished children are retained as readiness evidence, not
@@ -300,6 +309,31 @@ function landUseTaskOpen(task){
   return taskOutstanding(task) && !STATUS_INACTIVE[collapse(task.status)];
 }
 
+// D-139 (the maintainer, January 1, 2027). In three years every entry on
+// Electrical Review and Signing and Marking was made the same day as one on
+// Traffic Engineering Review, and 92% stayed open after the agency round was
+// over. So an open one under that review that names nobody is no work of its
+// own. One with a person, or outside that review, still is.
+function landUseTrafficStep(t){
+  var steps = CONFIG.LAND_USE.TRAFFIC_STEPS;
+  return taskOutstanding(t) && !t.reviewer && steps.TASKS.indexOf(collapse(t.task)) >= 0 && collapse(t.parent).indexOf(steps.PARENT) >= 0;
+}
+// Left out only beside other open work, so no record leaves the list.
+function landUseSpareStep(t, p){
+  return landUseTrafficStep(t) && (p.lu_tasks || []).some(function(o){ return landUseTaskOpen(o) && !landUseTrafficStep(o); });
+}
+function landUseSpareStepsText(p){
+  var names = (p.lu_tasks || []).filter(function(t){ return landUseSpareStep(t, p); }).map(function(t){ return t.task; })
+    .filter(function(n, i, all){ return all.indexOf(n) === i; });
+  return names.length ? "Also open in Accela, as part of Traffic Engineering Review and assigned to nobody: " + names.join(", ") + "." : "";
+}
+
+// D-140: Accela lists about 20 agencies on every record and activates those
+// that are asked. 5,923 of 5,930 finished rounds (January 1, 2027) still had
+// some that were never active and have no status: they were not needed. One
+// that is inactive with a status was active once, and is still to be checked.
+function landUseNeverActive(t){ return taskSetAside(t) && !clean(t.status); }
+
 function landUseRecordOpen(p){ return collapse(p.lu_record_status) !== "closed"; }
 
 // Read-only readiness assessment of the reported snapshot. Missing flags,
@@ -309,7 +343,8 @@ function landUseReadiness(p){
   var tasks = p.lu_tasks || [];
   var parents = tasks.filter(function(t){ return collapse(t.task) === name && !taskCompleted(t) && (t.active || !t.activityKnown); });
   var parent = parents.filter(landUseTaskOpen)[0];
-  var children = tasks.filter(function(t){ return collapse(t.parent) === name && collapse(t.task) !== name; });
+  var listed = tasks.filter(function(t){ return collapse(t.parent) === name && collapse(t.task) !== name; });
+  var children = listed.filter(function(t){ return !landUseNeverActive(t); }), unused = listed.length - children.length;
   var completed = children.filter(taskCompleted).length;
   var problems = [];
   if (identityConflict(p)) problems.push("Record identifiers disagree.");
@@ -320,7 +355,7 @@ function landUseReadiness(p){
     problems.push(CONFIG.LAND_USE.AGENCY_PARENT_TASK + ' is still open with status "' + parents[0].status + '".');
   else if (!parent && parents.length) problems.push("Parent workflow flags are missing or inconsistent.");
   if (p.lu_missing_task) problems.push("A task has no name in Accela, so what is shown here is incomplete.");
-  if (!children.length) problems.push("No subtasks reported.");
+  if (!children.length) problems.push(unused ? "No agency has been activated." : "No subtasks reported.");
   var unknown = children.filter(function(t){ return !t.completionKnown; });
   if (unknown.length) problems.push("Check completion for " + unknown.map(function(t){ return t.task; }).join(", ") + ".");
   var inactive = children.filter(taskSetAside).map(function(t){
@@ -344,6 +379,14 @@ function landUseReadiness(p){
   var one = open && !!parent && !problems.length && !inactive.length &&
     unfinished.length === 1 && landUseTaskOpen(unfinished[0]);
   var ready = open && !!parent && !problems.length && completed === children.length;
+  // D-138: nobody at the City has open work on the record: every open task
+  // but the parent itself and Traffic Engineering's steps waits for the applicant.
+  // A task whose flags are missing may be City work, so it is never waiting.
+  var work = tasks.filter(function(t){
+    return t !== parent && !taskCompleted(t) && !taskSetAside(t) && !landUseTrafficStep(t) && !STATUS_INACTIVE[collapse(t.status)];
+  });
+  var waiting = open && !!parent && !problems.length && !inactive.length && unfinished.length > 0 &&
+    work.every(function(t){ return landUseTaskOpen(t) && landUseStatusCategory(t)[0] === CAT_ON_APPL; });
   // D-18: with no unfinished parent, an agency that is open again, or a
   // parent Accela marks complete but has not moved on. Both are listed in
   // Check LM workflow (D-25) and never count as ready. The queries leave out
@@ -366,7 +409,7 @@ function landUseReadiness(p){
   // hover text, not on the row, which it made taller (D-42).
   var undated = ready ? children.filter(function(t){ return !t.date; }).map(function(t){ return t.task; }) : [];
   var since = ready && !undated.length ? children.reduce(function(d, t){ return !d || t.date > d ? t.date : d; }, null) : null;
-  return {ready: ready, since: since, undated: undated,
+  return {ready: ready, waiting: waiting, unused: unused, since: since, undated: undated,
     flag: flag, openIds: flag ? openChildren.map(function(t){ return t.id; }) : [],
     check: open && (!!flag || (!!parents.length && !!(problems.length || inactive.length))),
     parentId: parent ? parent.id : "", total: children.length, completed: completed,
@@ -426,6 +469,12 @@ function landUseTagText(p){
   return result.check ? "Check LM Workflow" : "LM " + result.completed + "/" + result.total + " complete" + (result.remainingId ? " \u00b7 1 left" : "");
 }
 
+// What the agency count leaves out, in words (D-140); "" when nothing.
+function landUseUnusedText(result){
+  return !result.unused ? "" : " " + result.unused + (result.unused === 1 ? " agency" : " agencies") + " never activated in Accela " +
+    (result.unused === 1 ? "is" : "are") + " not counted.";
+}
+
 // Copy list's cell (7.65): the row's words, with what the row shows beside or
 // behind them: that the copy is not live, and which agency is the last one.
 function landUseCopyText(p){
@@ -440,11 +489,12 @@ function landUseReadyHtml(p, detail){
   var result = landReadinessFor(p);
   if (!result.ready) {
     if (!result.parentId && !result.check) return "";
-    var progress = result.completed + " of " + result.total + " reported subtasks explicitly complete.";
+    var progress = result.completed + " of " + result.total + " reported subtasks explicitly complete." + landUseUnusedText(result);
     var reasons = result.problems.slice();
     if (result.setAside.length) reasons.push("Inactive unfinished subtasks: " + result.setAside.join(", ") + ".");
     var left = landUseRemainingText(p, result);
     if (left) reasons.push(left);
+    if (result.waiting) reasons.push("Every open agency waits for the applicant.");
     var flagged = landUseFlagText(p, result, progress);
     if (flagged) {
       var said = [flagged.text].concat(reasons).join(" ");
@@ -460,7 +510,7 @@ function landUseReadyHtml(p, detail){
   }
   var copy = '<span class="land-copy-note"> in loaded copy</span>';
   var since = result.since ? "All agencies complete since " + fmtDate(result.since) : "";
-  var why = "All " + result.total + " reported subtasks are explicitly complete and the parent task is active. " +
+  var why = "All " + result.total + " reported subtasks are explicitly complete and the parent task is active." + landUseUnusedText(result) + " " +
     (since ? since + ". " : "All agencies complete; status date not reported for " + result.undated.join(", ") + ". ") +
     "Verify the current workflow before advancing in Accela.";
   return detail ? '<div class="land-ready-detail"><strong>LM Agency Verification ready to advance' + copy + '</strong><p>' + esc(why) + '</p></div>'
@@ -542,14 +592,14 @@ function renderLandUseAdvanceAlert(){
     pill.classList.toggle("hidden", ready === 0);
     pill.textContent = ready + (current ? " ready" : " ready*");
     pill.setAttribute("aria-label", ready + (current ? " records ready to advance" : " records ready in the loaded copy; verify current workflow"));
-    pill.title = "LM Agency Verification: all reported subtasks complete, parent active. Check report freshness.";
+    pill.title = "LM Agency Verification: all activated subtasks complete, parent active. Check report freshness.";
   }
   var banner = document.getElementById("landAdvanceAlert");
   banner.classList.toggle("hidden", ready === 0 || reviewType() !== "lu");
   banner.classList.toggle("is-cached", !current);
   document.getElementById("landAdvanceTitle").textContent = ready + (ready === 1 ? " record" : " records") +
     (current ? " ready to advance" : " ready in the loaded copy");
-  document.getElementById("landAdvanceText").textContent = "LM Agency Verification is active and every reported subtask is explicitly complete. " +
+  document.getElementById("landAdvanceText").textContent = "LM Agency Verification is active and every agency activated in Accela is explicitly complete. " +
     (current ? "Review the current workflow before advancing." : "Data may be out of date; refresh or verify the current workflow before advancing.");
 }
 
