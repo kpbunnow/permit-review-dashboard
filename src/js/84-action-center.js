@@ -28,8 +28,8 @@ function actionsOpen(){ return layoutOpen("actions"); }
 // (rerenderIfEvidenceChanged) redraws everything.
 function actionSnapshot(){
   var was = ACT.snapshot, now = new Date();
-  var key = [STATE.evidenceKey, STATE.today && STATE.today.getTime(), STATE.onlineBlocked, REVIEW_TYPES.map(function(v){
-    return intelRulesFor(v.track).length ? intelSourceKey(v.report || "main", now) : "";
+  var key = [STATE.evidenceKey, STATE.today && STATE.today.getTime(), STATE.onlineBlocked, Object.keys(REPORT_SOURCES).map(function(id){
+    return intelSourceKey(id, now);          // any report: a finding also names who has it, from Assignments
   }).join(), landSourceCurrent((STATE.reports || {}).landuse, now), certificateDataCurrent(STATE.reports || {}, now)].join("|");
   if (was && was.permits === STATE.permits && was.key === key) return was;
   var ctx = intelContext(now, STATE.reports || {});

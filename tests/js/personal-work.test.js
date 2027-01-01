@@ -104,6 +104,18 @@ test('a Zoning Letter rests on the list of assignments alone, in My Work and in 
   assert.deepEqual(Array.from(s.D.findingEvidence(f, ctx), e => e.source + ' ' + e.state), ['tasks known']);
 });
 
+test('the Action Center keeps its findings only while every report they rest on stays as it was', () => {
+  for (const [id, view, change] of [['ZONZL-2099-00030', 'sign', { ok: false, stale: true }], ['ZONZL-2099-00030', 'sign', OLD], [MIXED, 'zon', OLD]]) {
+    const s = open('reviews', ''), lead = () => s.D.actionSnapshot().records.find(r => r.p.record_id === id).findings.find(f => f.destination === view);
+    const before = s.D.actionSnapshot(), said = lead().action;
+    assert.equal(s.D.actionSnapshot(), before);                // nothing changed: worked out once
+    s.set({ tasks: change });                                  // only Assignments, and no new permits
+    if (id === MIXED) assert.equal(lead().owner, 'stale'); else assert.match(lead().action, CHECK);
+    s.set({ tasks: { at: new Date(), ok: true, stale: false } });
+    assert.equal(lead().action, said); assert.notEqual(lead().owner, 'stale');
+  }
+});
+
 test('the general sentence names only what is current, and needs the list of assignments', () => {
   const x = open('reviews', 'Pat Example', { main: OLD }).say(MIXED, 'hist').next;
   assert.match(x, /before acting on Zoning Review\. Not current: Active Workflow\. Review Landmark Review and coordinate with the assigned staff\.$/);
