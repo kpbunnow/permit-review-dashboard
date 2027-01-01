@@ -20799,7 +20799,7 @@ function checkedVals(cls){
 // the data and the review type, never on the search term, so recomputing
 // them on every keystroke was work whose result could not differ.
 var _appliedView = null;
-var _healthSection = null;   // the section the data notes were last written for
+var _healthView = null;      // the view the data notes were last written for: its reports' skipped rows (RA-01)
 // One filter pass: read the controls, show/hide every row, then refresh the
 // counts and notices. The work is split into the steps below; when the view
 // itself changed, the per-view layout is redone as well (applyViewChange).
@@ -21328,7 +21328,7 @@ function applyViewChange(f){
   ensureSources();                    // the new section's reports, if not loaded yet
   syncSectionPills(rt);
   updateLoadedMeta(rt);
-  if (sectionOf(rt) !== _healthSection) { _healthSection = sectionOf(rt); updateDataHealth(_lastGoodData); }
+  if (rt !== _healthView) { _healthView = rt; updateDataHealth(_lastGoodData); }
   if (drawerIsOpen()) fillDrawer();   // the new view's review leads the drawer, with its templates
 
   layoutTracks(rt);

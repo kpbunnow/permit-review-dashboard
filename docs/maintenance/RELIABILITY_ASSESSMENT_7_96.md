@@ -33,9 +33,9 @@ computer; no city system was contacted.
 the skipped rows of the reports of the open list. It is worked out when a report arrives or the section
 changes, not when the list changes inside a section. So after Issued Permits, going back to Building Code still
 shows Issued Permits' number until the next refresh. *Effect:* a wrong number in that notice, or none where
-there is one. No permit, count, card or status is wrong. *Reproduce:* `node tools/endurance.cjs --cycles 8 --seed 1 --strict`.
+there is one. No permit, count, card or status is wrong. *Reproduce:* `node tools/endurance.cjs --cycles 8 --seed 1` with the page of 7.96 (`--html`).
 *Cause:* `80-filtering.js` line 683 compares `sectionOf(rt)`. *Proposed correction, not made:* compare `rt`. With that
-one change in a copy, the strict run passes. It needs the maintainer's approval and a browser scenario with it.
+one change in a copy, the run passes. *Approved by the maintainer on January 1, 2027, for the next version* (D-137).
 
 ## Long sessions (M1)
 
@@ -108,7 +108,7 @@ has it after going back); the email signature is not used since 7.72; what My Wo
 `tools/mutation_check.cjs` made 31 mistakes one at a time in copies: issuance 9, intake 2, reviews 2, certificates 7, issued 1,
 email 4, change tracking 4, SQL 2. Not noticed, each now tested: a `+` in an email address sent unencoded; the page ticking an address
 while two reports disagree about the record; a permit that moved to another list called gone. None was a defect in the page.
-One timing check (`test_work_states`) failed once on a busy computer with nothing wrong; it now measures its own work, and still fails on a slow rule.
+One timing check (`test_work_states`) failed once on a busy computer with nothing wrong; it now measures again when a reading looks slow, and still fails on a slow rule.
 
 ## Structure (M3)
 
@@ -139,7 +139,7 @@ The swarm's instructions were not changed.
 ## Use of computing
 
 Model use is not visible to the swarm, so no figure is given. One agent did the work, with one independent check; no specialist was started,
-because scripts answered the questions. Test runs are in [ledger.json](ledger.json). The full suites ran once, on the final revision, in GitHub Actions.
+because scripts answered the questions. Test runs are in [ledger.json](ledger.json). The full suites ran in GitHub Actions: once on the first revision, which failed one Windows timing test, and once on the final one.
 
 ## Next, in order of value
 
@@ -147,7 +147,7 @@ because scripts answered the questions. Test runs are in [ledger.json](ledger.js
 |---|---|---|---|---|---|---|---|
 | N-1 | 1 | The seven queries of 7.87 confirmed live | Never run on a city PC | `sql_dev.py check NAME --live` | City PC | 30 min | Seven "ok" |
 | N-2 | 2 | Windows acceptance of 7.96 | Synthetic runs cannot show it | The rollout sheet | City PC | 1 hour | Sheet filled in |
-| N-3 | 3 | RA-01 corrected | Above | One line and a scenario | Approval | 1 hour | `--strict` passes |
+| N-3 | 3 | RA-01 corrected | Above | One line and a scenario | Approved (D-137) | 1 hour | The endurance run passes |
 | N-4 | 3 | The remaining queries compared with Accela | Table above, "comparison pending" | Spot checks by staff | City PC | 2 hours | Recorded in RELEASE_ACCEPTANCE |
 | N-5 | 3 | One real workday measured | No eight-hour baseline | Note the memory of the window and server at 8, 12 and 4 | City PC | 10 min | Level after noon |
 
@@ -161,7 +161,7 @@ locked by Windows; a person without rights to the update folder; Outlook drafts;
 `NODE_PATH` as in the README. None of them ships, and none runs in GitHub Actions.
 
 ```bash
-node tools/endurance.cjs --cycles 24 --seed 1          # 2 minutes; --minutes 25 for a soak; --strict counts RA-01
+node tools/endurance.cjs --cycles 24 --seed 1          # 2 minutes; --minutes 25 for a soak
 python tools/endurance_server.py --seconds 75          # Linux
 node tools/rehearse_profiles.cjs 7.58=8f14ac9 7.86=fead40d 7.94=14f4fe8 7.95=08edfac
 python tools/rehearse_update.py OLD.zip NEW.zip

@@ -246,6 +246,20 @@ module.exports = async function (scenario, origin) {
       await p.locator('#saveFiltersBtn').click();assert.deepEqual(await kept(),['plan']);
     });
 
+    await scenario("the skipped rows beside the count are those of the open list, after every change of list", async p=>{
+      // RA-01: the number of the list before stayed until the next refresh.
+      const now=new Date().toISOString().slice(0,11)+'09:00:00',row=(id,type)=>'<Details RecordID="'+id+'" IssuedDate="'+now+'" Status="Issued" RecordGroup="Permitting" RecordType="'+type+'" RecordSubType="Residential" />';
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:
+        '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+row('ISD-2026-0001','Building')+['2','3','4'].map(n=>row('ISD-2026-000'+n,'Fire')).join('')+'</Details_Collection></Issued></Report>'}));
+      const said=()=>p.locator('#dataWarnBtn').innerText(),open=async(view,n)=>{await p.locator('input[name=rt][value='+view+']').locator('..').click();await count(p,n);};
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.match(await said(),/^1 row skipped/);
+      await open('issued',1);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.match(await said(),/^3 rows skipped/);
+      await open('plan',4);assert.match(await said(),/^1 row skipped/);
+      await open('issued',1);assert.match(await said(),/^3 rows skipped/);
+    });
+
     await scenario("Issued Permits (S1 trial): lists issued permits as records, cards by recency, Full Details, saved view reopens", async p=>{
       const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T09:00:00';};
       const row=(id,days,extra)=>'<Details RecordID="'+id+'" IssuedDate="'+ago(days)+'" Status="Issued" RecordGroup="Permitting" RecordType="Building" RecordSubType="Residential" Address="'+id.slice(-2)+' EXAMPLE ST" '+(extra||'')+' />';

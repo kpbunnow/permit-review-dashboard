@@ -239,6 +239,7 @@ When authors finished was not recorded then.
 | D-134 | Staff follow up with an applicant who is overdue | the same: "Yes staff follow up with applicants who are overdue" |
 | D-135 | The "last check" may stay on each computer; one shared place would be better, if it can be done | the same; see D-136 |
 | D-136 | A shared last check is personal: each person's follows them to any computer | the maintainer, December 31, 2026, choosing the recommendation; it needs a folder that staff can write to |
+| D-137 | The "rows skipped" notice is corrected in the next version (RA-01, TRIAL-183-P) | the maintainer, January 1, 2027: "Approve the notice fix for the next version" |
 | D-116 | Refresh Data stays on the screen while a list scrolls, in every section | the maintainer, December 29, 2026: "I'd like that to always be available to them" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
@@ -597,7 +598,16 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
 
+## 7.97 Rows skipped
+
+- D-137, TRIAL-183-P: RA-01 of the [reliability assessment](../maintenance/RELIABILITY_ASSESSMENT_7_96.md), older than 7.96. The skipped rows are added up again when the list changes, not only when the section does. The scenario fails on the page of 7.96, and the endurance run, which left this difference out until now, passes without that.
+- No staff package. 7.96 stays the approved production release until the maintainer asks for another.
+- D-94: staff benefit: a warning about rows that could not be listed belongs to the list it stands beside.
+
 ## 7.96 Counting lists from now
+
+- [#459](https://github.com/kpbunnow/permit-review-dashboard/pull/459) merged at `f79cc50`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53066512466/job/164327666773).
+- The production package (SHA-256 `221380ae081b126fec89267b0cf94a6afd6c9690460ecb7cddd1b0a44b4758d7`) was handed to the maintainer on December 31, 2026, with the maintainer's authorization. Sharing of the last check is off. Publishing is not reported.
 
 The maintainer's directive of December 31, 2026: V795-01 and V795-02, both with sharing off, too. Reproduced on 08edfac in the browser and with the page's functions before the change. No feature, no staff package.
 
