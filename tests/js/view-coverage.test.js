@@ -70,6 +70,19 @@ test('FND-02: a new view is asked for its records, its evidence and its reasons 
   assert.deepEqual(V.matrix(views, base.sections, register, base.decided, results).problems, []);
 });
 
+// 7.98: also where no task leads, where the copy is not live, and with two records under one number.
+test('FND-03: a Site Plan step is the Action Center\'s, without a task, in an old copy and in doubt', () => {
+  const s = W.world('sitePlan'), v = s.D.REVIEW_TYPES.find(x => x.id === 'lu'), ready = s.permits.get('LNDUSE-2099-00051');
+  const step = id => { s.found = new Map(); return V.surfaces(s, v, s.permits.get(id)).cells['Next Step'] || ''; };
+  assert.match(step('LNDUSE-2099-00043'), /^Check the LM workflow in Accela LM Agency Verification not ready/);
+  assert.match(step('LNDUSE-2099-00051'), /^Verify and advance LM Agency Verification/);
+  ready.identity_conflicts = [{keptFrom: 'landuse', source: 'tasks'}];
+  assert.match(step('LNDUSE-2099-00051'), /^Check record identity/);
+  delete ready.identity_conflicts;
+  s.D.STATE.reports.landuse.at = new Date(Date.now() - 72 * 3600 * 1000);
+  assert.match(step('LNDUSE-2099-00051'), /^Refresh Data, or check Accela/);
+});
+
 test('FND-02: a skipped test is no evidence', () => {
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'coverage-')), js = path.join(dir, 'a.test.js'), py = path.join(dir, 'b.py');
   fs.writeFileSync(js, "test('runs', () => {});\ntest.skip('left out', () => {});\ntest('later', {todo: true}, () => {});\ntest('off', { skip: 'x' }, () => {});\n  await scenario('in the browser', async () => {});\n// see ('mentioned')\n");
