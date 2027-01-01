@@ -151,6 +151,18 @@ because scripts answered the questions. Test runs are in [ledger.json](ledger.js
 | N-4 | 3 | The remaining queries compared with Accela | Table above, "comparison pending" | Spot checks by staff | City PC | 2 hours | Recorded in RELEASE_ACCEPTANCE |
 | N-5 | 3 | One real workday measured | No eight-hour baseline | Note the memory of the window and server at 8, 12 and 4 | City PC | 10 min | Level after noon |
 
+## Correction, January 1, 2027 (FND-01)
+
+Three of the tools above could say more than they knew. They are corrected, each with tests (`tests/js/maintenance-tools.test.js`):
+
+- `compare_releases.cjs` read every number with two decimals as a version, so a balance of $25.00 and one of $0.00 looked the same.
+  **Its comparisons before this date could not see a changed amount.** Repeated with the corrected tool, 7.96 and 7.97 differ only in
+  the "rows skipped" notice of RA-01, in 8 situations and 18 screens. Earlier pairs were not repeated.
+- `endurance.cjs` said PASSED when it had too few readings to judge growth (fewer than 32 cycles). The long runs above had enough.
+  Repeated on 7.97 with the corrected tool: 36 cycles, no problem, no growth.
+- `mutation_check.cjs` passed over test files that do not exist and counted a test that could not run as a detection. Repeated after the
+  correction: 31 mistakes, 31 detected by a test that ran and failed.
+
 ## Only on a city PC
 
 Memory of the Edge window and of real PowerShells over a day; sleep and wake; an update while a window is open and files are
@@ -161,7 +173,7 @@ locked by Windows; a person without rights to the update folder; Outlook drafts;
 `NODE_PATH` as in the README. None of them ships, and none runs in GitHub Actions.
 
 ```bash
-node tools/endurance.cjs --cycles 24 --seed 1          # 2 minutes; --minutes 25 for a soak
+node tools/endurance.cjs --seed 1                      # 36 cycles, 3 minutes; --minutes 25 for a soak; --functional for a short run
 python tools/endurance_server.py --seconds 75          # Linux
 node tools/rehearse_profiles.cjs 7.58=8f14ac9 7.86=fead40d 7.94=14f4fe8 7.95=08edfac
 python tools/rehearse_update.py OLD.zip NEW.zip

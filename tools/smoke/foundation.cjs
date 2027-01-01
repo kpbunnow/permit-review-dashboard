@@ -343,4 +343,122 @@ module.exports = async function (scenario, origin) {
       await p.waitForSelector('#historyRefresh');
       assert.doesNotMatch(await p.locator('#mHistory').innerText(),/refresh failed/);
     });
+
+    // FND-02 (docs/VIEW_COVERAGE.md): every view the page registers, found on the
+    // page itself, in each state its data can be in. A view added later is held
+    // to the same without a change here. The answers are those of the
+    // hand-written decision cases, on the day those cases are written for.
+    const everyView = require('../../tests/js/view-worlds.js'), DAY = new Date('2099-03-18T09:00:00-05:00');
+    const noRows = text => text.replace(/<Details\b[^>]*\/>/g, '');
+    async function everyViewPage(p){
+      const file = {'/ssrs.xml': 'review_cases_main.xml', '/historic.xml': 'review_cases_historic.xml', '/db/tasks.xml': 'review_cases_tasks.xml', '/db/issuance.xml': 'issuance_cases_answer.xml',
+        '/db/intake.xml': 'intake_cases_answer.xml', '/landuse.xml': 'site_plan_cases_answer.xml', '/site_approvals.xml': 'site_approvals.xml', '/db/issued.xml': 'issued_cases_answer.xml',
+        '/db/issued_inspections.xml': 'issued_inspections_cases_answer.xml', '/db/issued_contacts.xml': 'issued_contacts.xml', '/db/certificates.xml': 'co_cases_answer.xml', '/db/certificate_contacts.xml': 'certificate_contacts.xml'};
+      const made = JSON.parse(fs.readFileSync(path.join(root, 'docs/SOURCE_MANIFEST.json'), 'utf8')).database_views, held = [], state = {mode: 'ok', only: null, held};
+      await p.clock.setFixedTime(DAY);
+      for (const [url, name] of Object.entries(file)) await p.route('**' + url, async r => {
+        const mode = state.only && !state.only.includes(url) ? 'ok' : state.mode, body = everyView.fixture(name), view = made[(/^\/db\/(\w+)\.xml$/.exec(url) || [])[1]];
+        const fine = () => r.fulfill({contentType: 'application/xml', body: mode === 'empty' ? noRows(body) : body, headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': String(view ? view.schema : 1),
+          'X-Dashboard-Fetched-At': new Date(DAY - (mode === 'old' ? 80 * 3600e3 : 0)).toISOString()}});
+        // The first load waits for the main report with a page of its own, and
+        // says so there (the area sources); here it is the one that has come.
+        if (url === '/ssrs.xml' && state.first && mode !== 'empty') return r.fulfill({contentType: 'application/xml', body});
+        if (mode === 'fail') return r.fulfill({status: 503, contentType: 'text/plain', body: 'synthetic unavailable source'});
+        return mode === 'hold' ? held.push(fine) : fine();
+      });
+      return state;
+    }
+    const viewsOf = p => p.evaluate(() => Array.from(document.querySelectorAll('input[name=rt]')).map(e => ({id: e.value, section: e.parentElement.dataset.section, queue: e.parentElement.dataset.queueOf || ''})));
+    const at = (p, v) => p.evaluate(id => { const e = document.querySelector('input[name=rt]:checked'); return !!e && e.value === id; }, v.id);
+    async function openView(p, v){
+      if (!await p.locator('input[name=section][value="' + v.section + '"]').isChecked()) await p.locator('input[name=section][value="' + v.section + '"]').locator('..').click();
+      if (!await at(p, v)) {
+        if (v.queue) { await openView(p, {id: v.queue, section: v.section}); await p.locator('#queueChips [data-queue-view="' + v.id + '"]').click(); }
+        else await p.locator('input[name=rt][value="' + v.id + '"]').locator('..').click();
+      }
+      assert.ok(await at(p, v), v.id + ' does not open');
+    }
+    const quiet = p => p.waitForFunction(() => !document.querySelector('#refreshBtn:disabled') && !document.querySelector('#reportBadges [data-state=loading], #reportBadges [data-state=refreshing]'));
+    const say = p => p.evaluate(() => { const t = id => { const e = document.getElementById(id); return e && e.getClientRects().length ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
+      return {count: t('countbar'), empty: t('emptyState'), told: [t('sourceBanner'), t('viewIncomplete'), t('loadNotice'), t('loadFailure')].join(' ').trim(), rows: document.querySelectorAll('#list .rec:not(.hidden)').length}; });
+
+    await scenario("FND-02: every view says it is loading, failed, old or empty, each in its own words, and recovers", async p => {
+      p.setDefaultTimeout(8000); const state = await everyViewPage(p); state.mode = 'hold'; state.first = true;
+      await p.goto(origin);
+      const views = await viewsOf(p); assert.ok(views.length >= 17, views.length + ' views');
+      const own = v => ['plan', 'zon'].includes(v.id);     // read the main report alone
+      for (const v of views.filter(v => !own(v))) {
+        await openView(p, v); const now = await say(p); if (v.id === 'sign' && now.rows) { assert.ok(now.told, 'sign does not say that more may come'); continue; }
+        assert.equal(now.rows, 0, v.id); assert.doesNotMatch(now.count, /\d/, v.id + ' counts before its report is here: ' + now.count);
+        assert.equal(now.empty, '', v.id + ' calls a list that is still loading empty: ' + now.empty);
+      }
+      state.mode = 'ok'; state.first = false; while (state.held.length) await state.held.shift()();
+      await quiet(p);
+      for (const v of views) { await openView(p, v); await quiet(p); const now = await say(p); assert.ok(now.rows > 0 && /^\d/.test(now.count), v.id + ' has no rows once its report is here: ' + now.count); v.rows = now.count; }
+      // Refresh Data reads a report loaded on request only where it is open.
+      const again = async v => { await openView(p, v); await quiet(p); await p.locator('#refreshBtn').click(); await quiet(p); };
+      // Everything failed after a good load: the earlier rows stay, and that is said.
+      state.mode = 'fail';
+      for (const v of views) { await again(v); const now = await say(p); assert.ok(now.told, v.id + ' does not say that its refresh failed'); assert.ok(now.rows > 0 || !/\b0 of 0\b/.test(now.count) && now.empty, v.id + ' shows a failed refresh as an empty list: ' + now.count); }
+      state.mode = 'ok';
+      for (const v of views) { await again(v); assert.equal((await say(p)).count, v.rows, v.id + ' does not recover'); }
+      state.mode = 'empty';
+      for (const v of views) { await again(v); const now = await say(p); assert.equal(now.rows, 0, v.id); assert.match(now.empty, /^No (permits|records) /, v.id + ' does not say that it is empty: ' + now.empty); }
+    });
+
+    await scenario("FND-02: a view that never loaded its report, has an old one or misses a part says so", async p => {
+      p.setDefaultTimeout(8000); const state = await everyViewPage(p); state.mode = 'fail'; state.first = true;
+      await p.goto(origin); await quiet(p);
+      const all = await viewsOf(p), views = all.filter(v => !['plan', 'zon'].includes(v.id));
+      for (const v of views) { await openView(p, v); await quiet(p); const now = await say(p); if (v.id === 'sign' && now.rows) { assert.ok(now.told, 'sign does not say that letters may be missing'); continue; } assert.doesNotMatch(now.count, /\d/, v.id + ' counts what never loaded: ' + now.count); assert.ok(now.told && !/^No (permits|records) /.test(now.empty), v.id + ': ' + now.empty); }
+      state.mode = 'old'; state.first = false; await p.locator('#refreshBtn').click(); await quiet(p);
+      for (const v of all) { await openView(p, v); await quiet(p); assert.match((await say(p)).told, /\d+ (hours|days) ago|out of date/, v.id + ' does not say how old its data is'); }
+      // One companion at a time: each view that reads it names it.
+      const partial = {'/db/issued_inspections.xml': ['issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired'], '/db/certificate_contacts.xml': ['co'], '/site_approvals.xml': ['lu'], '/db/issuance.xml': ['issue', 'intake', 'needinfo', 'intakeother', 'sign'], '/db/tasks.xml': ['sign']};
+      for (const [url, ids] of Object.entries(partial)) {
+        await p.unrouteAll(); const next = await everyViewPage(p); next.mode = 'fail'; next.only = [url];
+        await p.goto(origin); await quiet(p);
+        for (const v of all.filter(x => ids.includes(x.id))) { await openView(p, v); await quiet(p); assert.match((await say(p)).told, /could not be|unavailable|missing|incomplete/i, v.id + ' does not say that ' + url + ' failed'); }
+      }
+    });
+
+    await scenario("FND-02: in every view search, sort, count, Copy List, a saved filter and the keyboard work on its own records", async p => {
+      await p.addInitScript(() => { window.__clip = []; Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
+        write: async items => { window.__clip.push(await (await items[0].getType('text/plain')).text()); }, writeText: async t => { window.__clip.push(t); }}}); });
+      p.setDefaultTimeout(8000); await everyViewPage(p); await p.goto(origin); await quiet(p);
+      const views = await viewsOf(p);
+      for (const v of views) {
+        await openView(p, v); await quiet(p);
+        await p.evaluate(() => { window.__clip = []; }); await p.locator('#copyListBtn').click(); await p.waitForFunction(() => window.__clip.length);
+        const lines = (await p.evaluate(() => window.__clip[0])).split('\r\n').map(l => l.split('\t')), first = lines.findIndex(l => l[0] === 'Record'), rows = lines.slice(first + 1), ids = rows.map(r => r[0]);
+        const shown = Number(/^([\d,]+) of ([\d,]+)/.exec((await say(p)).count)[1].replace(',', ''));
+        assert.equal(rows.length, shown, v.id + ': the count is not the copied list');
+        assert.equal(new Set(ids).size, ids.length, v.id + ' lists a record twice');
+        const drawn = await p.locator('#list .rec:not(.hidden)').evaluateAll(l => l.map(r => r.dataset.recordId)); assert.deepEqual(drawn, ids.slice(0, drawn.length), v.id + ': the copied order is not the list\'s');
+        // One direction by age, whatever the direction; a row without an age is last.
+        const days = rows.map(r => r[6]).filter(d => d !== '').map(Number), steps = days.slice(1).map((d, i) => Math.sign(d - days[i])).filter(Boolean); v.mixed = new Set(steps).size > 1;
+        const id = ids[Math.min(2, ids.length - 1)];
+        await p.locator('#q').fill(id); await p.waitForFunction(id => { const r = document.querySelectorAll('#list .rec:not(.hidden)'); return r.length === 1 && r[0].dataset.recordId === id; }, id);
+        // By keyboard: into Full Details of this record and back to where it was.
+        const open = p.locator('#list .rec:not(.hidden) .details-btn'); await open.focus(); await p.keyboard.press('Enter');
+        await p.waitForFunction(id => document.querySelector('#drawer [data-record-id="' + id + '"]'), id);
+        assert.ok(await p.evaluate(() => document.getElementById('drawer').contains(document.activeElement)), v.id + ': the focus stays behind the window');
+        await p.keyboard.press('Escape'); await p.waitForFunction(() => document.activeElement && document.activeElement.matches('#list .rec:not(.hidden) .details-btn'));
+        await p.locator('#q').fill('nothing has this'); await p.waitForFunction(() => !document.querySelector('#list .rec:not(.hidden)'));
+        assert.match((await say(p)).empty, /match this view and your filters/, v.id);
+        await p.locator('#clear').click(); await p.waitForFunction(n => document.querySelectorAll('#list .rec:not(.hidden)').length === n, drawn.length);
+        assert.ok(await at(p, v), v.id + ': Reset leaves the view');
+      }
+      assert.deepEqual(views.filter(v => v.mixed).map(v => v.id), [], 'lists whose ages go up and down');
+      // A saved filter opens its view with the card chosen in it.
+      const cards = () => p.evaluate(() => Array.from(document.querySelectorAll('.f-cat:checked')).map(e => e.value));
+      for (const v of views) {
+        await openView(p, v); await quiet(p); const card = await p.evaluate(() => { const l = Array.from(document.querySelectorAll('.f-cat')).map(e => e.closest('label')).find(l => l.getClientRects().length); if (l) l.click(); return !!l; }); const chosen = await cards(), n = (await say(p)).count;
+        assert.equal(chosen.length, card ? 1 : 0, v.id);   // a queue of one status has no cards
+        await p.locator('#saveFiltersBtn').click();
+        await p.reload(); await quiet(p); assert.ok(await at(p, v), v.id + ': its saved filter opens another view');
+        assert.deepEqual([await cards(), (await say(p)).count], [chosen, n], v.id);
+        await p.locator('#clear').click();
+      }
+    });
 };

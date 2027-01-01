@@ -46,7 +46,7 @@ async function rehearse(browser, name, oldHtml, newHtml){
     const body = world[url] || C.ANSWERS[url];
     if (!body) { r.writeHead(404); return r.end(); }
     say('application/xml', body, {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Fetched-At': at,
-      'X-Dashboard-Schema': url === '/db/intake.xml' ? C.intakeSchema(html) : url === '/db/issued.xml' ? '3' : '1'});
+      'X-Dashboard-Schema': C.schemaOf(html, url)});
   });
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   const origin = 'http://127.0.0.1:' + server.address().port + '/';
