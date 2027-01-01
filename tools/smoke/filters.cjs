@@ -192,7 +192,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await row.locator('.track.on-line .trk-who').getAttribute('title'),/^Last Action By: Pat Reviewer/);
       assert.equal(await row.locator('.track.on-line .trk-who .visually-hidden').evaluate(e=>e.getBoundingClientRect().width<=1),true);
       await row.getByText('Full Details').click();
-      assert.match(await p.locator('#drawer').innerText(),/Not reported\s*\(last action by Pat Reviewer\)/);
+      assert.match(await p.locator('#drawer').innerText(),/Not Reported\s*\(last action by Pat Reviewer\)/);
     });
 
     await scenario("load, review types, search and highlighting", async p => {
