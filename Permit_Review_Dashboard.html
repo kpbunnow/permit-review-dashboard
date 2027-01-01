@@ -20087,7 +20087,7 @@ function decisionDoubtHtml(f){ return decisionInDoubt(f) ? drawerSub(f.explanati
 function drawerDecisionHtml(p, view, t, tasks, lead){
   var cells = [], v = t && t.track === "cof" ? p.cof_item.verdict : null;
   // What to do is the Action Center's own answer, asked once for this window.
-  var own = t || view.track === "lu" ? recordDecision(p, view, t, intelContext(new Date(), STATE.reports || {})) : null;
+  var own = t || p.has_lu ? recordDecision(p, view, t, intelContext(new Date(), STATE.reports || {})) : null;
   function step(more){ cell("Next Step", (own ? '<strong>' + esc(own.action) + '</strong>' + decisionDoubtHtml(own) : '') + (more || ''), "dd-next"); }
   function cell(label, html, cls){ cells.push('<div class="dd-cell' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
   if (t) cell(t.label, decisionStatusHtml(p, t, view.track === t.track && t.track !== "lu" &&
@@ -20111,7 +20111,8 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     var lm = landUseReadyHtml(p, true), left = landRemaining(p, tasks);
     var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t, own), said = cells.length;
     // My work's sentence: under the next step, or beside the person without one.
-    var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
+    // In doubt, nobody is told to review anything.
+    var mine = t && WORK.person && !decisionInDoubt(own) ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
     // A Site Plan record's next step is what its LM workflow says; where it
     // has no LM review, its own task's.
     // FND-03: first the step itself, then how far the agencies are.
@@ -22732,7 +22733,7 @@ function recordDecision(p, view, t, ctx){
     return recordFindings(p, views, ctx).filter(function(f){
       return f.leads && (!t || f.task.id === t.id && f.task.track === track || f.action === INTEL_IDENTITY_ACTION ||
         // At Permit Issuance the issuance task answers for the review.
-        t.cat === CAT_READY && f.task.track === "iss");
+        false);
     })[0] || null;
   }
   var listed = searchAllViewsFor(permitMembershipRow(p), p, all);

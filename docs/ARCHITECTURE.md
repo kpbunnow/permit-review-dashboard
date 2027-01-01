@@ -250,6 +250,8 @@ Differences that are meant:
 - One record can ask different things in different views. The open view answers
   first. Where it asks nothing, the other views that list the record do.
 - The Issued Permits list has no recommendation of its own; its six queues do.
+- My work's sentence about the chosen person (`workNext`) says which open tasks are
+  theirs, beside the next step, and is left out while the data is in doubt.
 - "Waiting On" (the applicant, another review) is shown in place of a next
   step, unless the applicant is overdue or the data is in doubt.
 
