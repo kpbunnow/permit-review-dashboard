@@ -16,7 +16,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '..');
 const W = require('../tests/js/view-worlds.js');
-const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+const read = name => fs.readFileSync(path.resolve(root, name), 'utf8');
 const words = html => String(html).replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
 // One record as every surface shows it. s: a world; v: the view.
@@ -26,7 +26,7 @@ function surfaces(s, v, p){
   const task = D.selectedTask(p, v.track), mine = (s.found.get(p.record_id) || []).filter(f => f.destination === v.id);
   return {D, s, v, p, row, html, cells, first: words(Object.values(cells)[0] || ''), task, mine, copied: D.listCopyRow(row, v.id), clock: D.rowClock(row, v.id),
     // What the Action Center says of the task the row shows.
-    lead: task && mine.find(f => f.leads && f.task.id === task.id && f.task.track === task.track) || null};
+    lead: (task ? mine.find(f => f.leads && f.task.id === task.id && f.task.track === task.track) : mine.find(f => f.leads)) || null};
 }
 
 // Full Details says some steps in words of its own (7.54, 7.79): a certificate
@@ -104,7 +104,9 @@ function conform(made){
     at.n += listed.length;
     const note = (id, why) => { if (!(id in at.results) || (why && !at.results[id])) at.results[id] = why; };
     for (const p of listed) { const x = surfaces(s, v, p); for (const id of Object.keys(CHECKS)) { let why; try { why = CHECKS[id](x); } catch (e) { why = 'broke: ' + e.message; } note(id, why ? p.record_id + ': ' + why : ''); } }
-note('duplicates', new Set(listed.map(p => p.record_id.toUpperCase())).size === listed.length ? '' : 'a record is listed twice');
+    // Listed for its workflow alone, without a task (Site Plan): its step, too.
+    for (const p of s.records.filter(p => !listed.includes(p) && s.D.searchAllWithoutTask(v, p))) { const why = CHECKS.action(surfaces(s, v, p)); note('action', why ? p.record_id + ': ' + why : ''); }
+    note('duplicates', new Set(listed.map(p => p.record_id.toUpperCase())).size === listed.length ? '' : 'a record is listed twice');
     for (const again of s.twice || []) { const y = again.records && again.records.filter(p => again.D.permitInReviewType(p, v.id)); if (y && y.map(p => p.record_id).sort().join() !== listed.map(p => p.record_id).sort().join()) note('duplicates', 'a repeated answer changes the list'); }
     if (v.track && s.D.visitViews().some(w => w.id === v.id)) note('changes', unchanged(s, v, listed));
   }
@@ -124,8 +126,16 @@ const files = new Map();
 function resolves(ref){
   const at = ref.indexOf('::'), file = ref.slice(0, at), title = ref.slice(at + 2);
   if (at < 0 || !title) return false;
-  if (!files.has(file)) files.set(file, fs.existsSync(path.join(root, file)) ? read(file).replace(/\\(['"])/g, '$1') : '');
-  return /\.py$/.test(file) ? files.get(file).includes('def ' + title) : ['"', "'", '`'].some(q => files.get(file).includes('(' + q + title));
+  if (!files.has(file)) files.set(file, fs.existsSync(path.resolve(root, file)) ? read(file).replace(/\\(['"])/g, '$1') : '');
+  // A test that is skipped or still to do proves nothing.
+  const text = files.get(file), off = /\b(skip|todo)\b/i;
+  if (/\.py$/.test(file)) { const i = text.indexOf('def ' + title); return i >= 0 && !/@unittest\.skip/.test(text.slice(0, i).split('\n').slice(-4).join('\n')); }
+  return ['"', "'", '`'].some(q => {
+    const i = text.indexOf('(' + q + title);
+    if (i < 0 || !/(^|[^.\w])(test|scenario)$/.test(text.slice(Math.max(0, i - 40), i))) return false;
+    const rest = text.slice(i + 1 + title.length);          // the options stand between the title and the function
+    return !off.test((/^[^\n]*?[^\\]['"`],\s*(\{[^}]*\})/.exec(rest) || ['', ''])[1]);
+  });
 }
 
 // The matrix, and everything wrong with it. views, sections: what the page
