@@ -401,6 +401,32 @@ function recordFindings(p, views, ctx){
   return out.length > 1 ? out.sort(compareFindings) : out;
 }
 
+// The one answer to "what now" for a task of a record as `view` shows it
+// (ARCH-02): the finding that leads, or null where nothing is asked. It holds
+// the action and why, who has it, its age, the evidence and whether the reports
+// are current. The Action Center shows the same finding, so a screen that
+// wants a next step asks here and never decides one.
+// The open view answers first. Where it asks nothing, or the task is another
+// track's, the views that list the record answer, best first: an issued permit's
+// queues ask different things, and it has the same step wherever it is opened.
+// No task: the record itself (a Site Plan record listed for its LM workflow).
+// Two records under one number concern every task, though it is said at the first.
+function recordDecision(p, view, t, ctx){
+  var track = t ? t.track : "lu", all = REVIEW_TYPES.filter(function(v){ return v.track === track; });
+  function lead(views){
+    return recordFindings(p, views, ctx).filter(function(f){
+      return f.leads && (!t || f.task.id === t.id && f.task.track === track || f.action === INTEL_IDENTITY_ACTION ||
+        // At Permit Issuance the issuance task answers for the review.
+        t.cat === CAT_READY && f.task.track === "iss");
+    })[0] || null;
+  }
+  var listed = searchAllViewsFor(permitMembershipRow(p), p, all);
+  return view.track === track && lead([view]) || lead(listed.length ? listed : all.slice(0, 1));
+}
+// Nothing may be advised of it until this is settled: its reports are not
+// current, or two records share its number.
+function decisionInDoubt(f){ return !!f && (f.category === "source" || f.action === INTEL_IDENTITY_ACTION); }
+
 // The views the engine has rules for, whose report has a copy.
 function intelViews(reports){
   return searchAllScope(reports).ready.filter(function(v){ return intelRulesFor(v.track).length > 0; });

@@ -80,6 +80,9 @@
 //              reviewer and name, for a track with several fixed tasks.
 //   statusFromSub  sub-statuses shown in place of the task's status text.
 //   emptyReviewer  what a task row says when nobody is named.
+//   assigneeOnly  true: a task's Staff is who it is assigned to, and Unassigned
+//              when nobody is; never the last person who acted.
+//   clockBasis  what the age counts from when it is not a review's status date.
 //   calendarAge  true: ages count calendar days, not business days.
 //   startDate(p, t)  the task's own start date (else the record's intake).
 //   taskOpen(t)  whether a listed task is current work (default: the Site
@@ -106,7 +109,7 @@ var REVIEW_TRACKS = {
   // asked for no warnings until they are agreed): ages are shown, never
   // flagged. A finished task says "Review done", as elsewhere.
   lu: { suppress: function(p){ return !landUseRecordOpen(p); }, name: "Site Plan", otherName: "", others: [], present: "has_lu", pickup: false,
-        reviewerLabel: "Assigned To", emptyStatus: "Not Started",
+        reviewerLabel: "Assigned To", assigneeOnly: true, emptyStatus: "Not Started",
         taskList: function(p){ return p.lu_tasks || []; },
         categorize: function(t){ return landUseCategory(t); },
         taskOpen: function(t){ return landUseTaskOpen(t); },
@@ -118,8 +121,8 @@ var REVIEW_TRACKS = {
   // categorized from the reported balance, invoicing, holds and other open
   // tasks. No time limits have been agreed, so ages are never flagged.
   iss: { reviewSubs: false, pickup: "Ready To Issue", name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
-         reviewerLabel: "Assigned To", emptyStatus: "Not Started",
-         startDate: issuanceStart,
+         reviewerLabel: "Assigned To", assigneeOnly: true, emptyStatus: "Not Started",
+         startDate: issuanceStart, clockBasis: function(){ return "the Permit Issuance status date"; },
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
          // The workflow status is context in Full details. The row and
@@ -148,7 +151,7 @@ var REVIEW_TRACKS = {
          })(),
          // 6.36 (staff request): Days is calendar days since the permit was
          // issued, not business days; an issued permit is not waiting on staff.
-         calendarAge: true,
+         calendarAge: true, clockBasis: function(){ return "the issue date"; },
          ageThresholds: [], // record age is not a review deadline
          ageDefault: { warn: null, alert: null },
          // IWF-B (7.35): the status is the permit's workflow stage
@@ -163,7 +166,8 @@ var REVIEW_TRACKS = {
   // status is set). 6.53: limits from CONFIG.INTAKE.AGE_LIMITS; Left at
   // Intake (sub INTAKE_LEFT_SUB) is never flagged.
   itk: { kind: "record", name: "Online Intake", otherName: "", others: [], present: "has_itk", pickup: false,
-         startDate: function(p, t){ return t.filed; },
+         startDate: function(p, t){ return t.filed; }, assigneeOnly: true,
+         clockBasis: function(p){ return "the " + (p.itk_item.requestFrom || "Intake status date"); },
          statusFromSub: ["Waiting On Building Permit", "Building Permit Issued"],
          namesTasks: false, reviewerLabel: "Intake", emptyReviewer: "Not Assigned", emptyStatus: "New Submission",
          taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },

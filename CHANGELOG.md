@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.00
+
+- **Full Details and the Action Center now always give the same next step.** An issued permit that needs inspection work shows its next step wherever you open it: My Work, Inspections, Issued Permits or another list. Before, Full Details showed it only from that permit's own queue.
+- **Old data is not advised on.** When a report is old, was opened from a file or could not be refreshed, Next Step in Full Details says Refresh Data, or check Accela, as the Action Center already did. What the loaded copy says stays below it. Before, it could still say Confirm in Accela before issuing.
+- A person that is not reported reads Not Reported in Full Details, as in the Action Center.
+- **Two records under one number:** Next Step says Check record identity and why, on certificates and issued permits too.
+- No list, count, status, date or rule changed.
+
 ## 7.99
 
 - **An empty list from an old copy says so.** When the copy of a report is old or incomplete, an empty list now says that some permits may be missing, also when nothing else is loaded and after you choose a filter or a Site Plan queue. Before, it could say that there are none. Contacts that did not load never cause this.

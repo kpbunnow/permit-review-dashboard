@@ -371,7 +371,7 @@ function trackAttrs(p, f, a, onlyTrack){
 function taskStaff(t){
   if (t.rev) return t.rev;
   var def = REVIEW_TRACKS[t.track] || {};
-  if (t.track === "lu" || t.track === "iss" || (def.kind === "record" && !def.showsActor) || !clean(t.status)) return "";
+  if (def.assigneeOnly || (def.kind === "record" && !def.showsActor) || !clean(t.status)) return "";
   return clean(t.actionBy);
 }
 
@@ -387,9 +387,9 @@ function taskStaff(t){
 //   none        its list has no assignee (Issued Permits)
 function isTeamName(name){ return Object.keys(REVIEW_TRACKS).some(function(k){ return !!name && REVIEW_TRACKS[k].team === name; }); }
 function taskOwner(t){
-  var team = (REVIEW_TRACKS[t.track] || {}).team;
+  var def = REVIEW_TRACKS[t.track] || {}, team = def.team;
   if (team) return {state: "team", name: team, actor: t.actionBy || ""};
-  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return {state: "none", name: "", actor: t.actionBy || ""};
+  if (def.kind === "record" && !def.assigneeOnly) return {state: "none", name: "", actor: t.actionBy || ""};
   if (t.assignment === "conflict") return {state: "conflict", name: "", actor: t.rev || t.actionBy || ""};
   if (t.assignment === "unknown") return {state: "unknown", name: "", actor: t.rev || t.actionBy || ""};
   return {state: !t.rev ? "unassigned" : t.assignment === "approval" ? "approval" : "assigned", name: t.rev || "", actor: t.actionBy || ""};

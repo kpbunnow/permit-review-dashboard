@@ -863,7 +863,7 @@
   "first line": [
    "Local Historic Review: Application In Line",
    "Next Step: Start the review",
-   "Assigned To: Not reported",
+   "Assigned To: Not Reported",
    "Age: Overdue · 198 business days Counted from intake, 03/02/2026 (no review action recorded yet)"
   ],
   "controls": [
@@ -949,7 +949,7 @@
   "first line": [
    "Local Historic Review: Revisions Needed Workflow Status: Resubmit Shown in the list",
    "Next Step: Follow up with the applicant",
-   "Assigned To: Not reported (last action by Hannah Historian)",
+   "Assigned To: Not Reported (last action by Hannah Historian)",
    "Age: Overdue · 194 business days Counted from the review's status date, 03/06/2026"
   ],
   "controls": [
@@ -1666,7 +1666,7 @@
   "first line": [
    "Building Code Review: Revision Received Balance Due $250 (Active Workflow) Balance $0 (Issued Permits)",
    "Next Step: Review the revision",
-   "Assigned To: Not reported (last action by Pat Example)",
+   "Assigned To: Not Reported (last action by Pat Example)",
    "Age: Overdue · 12 business days Counted from the review's status date, 11/20/2026"
   ],
   "controls": [
@@ -2225,7 +2225,7 @@
   ],
   "first line": [
    "Building Code Review: Assigned For Initial Review Workflow Status: Assigned for Review",
-   "Next Step: Check record identity",
+   "Next Step: Check record identity The reports disagree on which Accela record this is; verify it in Accela",
    "Assigned To: Check Assignment In Accela Reported: Pat Example since 11/25/2026 Also active: Lee Placeholder since 11/22/2026 Example Section",
    "Age: Overdue · 26 business days Counted from intake, 11/02/2026 (no review action recorded yet)"
   ],
@@ -2300,7 +2300,7 @@
   "first line": [
    "Zoning Review: Assigned For Initial Review Workflow Status: Assigned for Review",
    "Next Step: Continue the review",
-   "Assigned To: Not reported (last action by Sam Test)",
+   "Assigned To: Not Reported (last action by Sam Test)",
    "Age: Overdue · 26 business days Counted from intake, 11/02/2026 (no review action recorded yet)"
   ],
   "controls": [
@@ -2552,7 +2552,7 @@
   "first line": [
    "Building Code Review: Revision Received",
    "Next Step: Review the revision",
-   "Assigned To: Not reported (last action by Pat Example)",
+   "Assigned To: Not Reported (last action by Pat Example)",
    "Age: Overdue · 12 business days Counted from the review's status date, 11/20/2026"
   ],
   "controls": [

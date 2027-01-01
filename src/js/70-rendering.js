@@ -1006,8 +1006,7 @@ function onlineAction(b){
 // something else. The row, the search and Copy list read this one answer.
 function noStaffText(track, rev, status, cat){
   if (rev) return "";
-  if (track === "iss" || track === "itk") return "Unassigned";
-  if (track !== "lu" || cat === CAT_REV_DONE) return "";
+  if (!(REVIEW_TRACKS[track] || {}).assigneeOnly || cat === CAT_REV_DONE) return "";
   return status === "Check workflow flags" ? "Verify in Accela" : "Unassigned";
 }
 

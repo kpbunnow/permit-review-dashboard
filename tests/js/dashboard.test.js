@@ -490,6 +490,10 @@ test("details window: every open review with its stage and owner; text escaped; 
     ZoningReview_STATUS: "Resubmit", ZoningReview_STATUS_DATE: "2026-03-10T00:00:00",
     ZoningReview_COMMENTS: "Need <setback> plan",
     Prof_Business_Name: "Example Builders", Prof_Email: "builder@example.com" });
+  // Without a current report nothing is advised (ARCH-02); what the copy says stays.
+  D.STATE.reports = {};
+  assert.match(D.drawerHtml(p, "zon"), /<dt>Next Step<\/dt><dd><strong>Refresh Data, or check Accela<\/strong>.*Not current: .*Waiting On: The applicant/);
+  D.STATE.reports = {main: {ok: true, loading: false, requested: true, at: new Date(), source: "server", freshness: "live"}};
   const html = D.drawerHtml(p, "zon");
   assert.match(html, /data-record-id="BLDRES-2026-90001"/);
   assert.match(html, /Need &lt;setback&gt; plan/);

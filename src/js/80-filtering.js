@@ -624,7 +624,7 @@ function emptyStateText(f, inType){
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
-  if (!viewReport || !viewReport.at) return "This view has no " + (f.view.noun || (f.track === "lu" ? "records" : "permits")) + " until the " +
+  if (!viewReport || !viewReport.at) return "This view has no " + (f.view.noun || "permits") + " until the " +
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
   // Its own report has a copy here, but one that decides its rows cannot vouch
   // for an empty list (sourceWait): the inspection summary of an Issued
@@ -659,7 +659,7 @@ function emptyAnswer(f, inType, gap){
     (siteApprovalGap() ? ", in the copy shown. That copy may be out of date." : ".");
   if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
-  var noun = f.view.noun || (f.track === "lu" ? "records" : "permits");
+  var noun = f.view.noun || "permits";
   // Nothing is filtered away: there is nothing to reset (FND-03).
   if (gap && (inType === 0 || !STATE.permits.length)) return "No " + noun + " are in the copy shown, but some may be missing: " + gap.detail + " Refresh Data to check again.";
   if (STATE.permits.length === 0) return "No " + noun + " in this report. Refresh Data to check again later.";

@@ -144,29 +144,19 @@ Delete:
 Then regenerate the manifest. A saved filter that named the view opens the
 first view (Building Code; `reviewTypeDef`).
 
-## Track policies not yet declared
+## Track conditions that stay in shared code
 
-Some track-level wording and rules still check a track id in shared code:
-- `35-review-tasks.js`: the intake status text (`taskStatusText`), the Staff
-  name for Site Plan and issuance tasks (`taskStaff`), and the unassigned
-  queue's rule for issuance (`taskMatchesQueue`);
-- `36-record-facts.js`: Site Plan's clock reads its default task
-  (`clockTask`);
-- `65-work-center.js`: closed Site Plan records are left out
-  (`calculateWorkTasks`), and an LM verification's owner is its Site Plan
-  parent task's;
-- `70-rendering.js`: the issuance and intake next step in Full details (`onlineAction`),
-  "Unassigned" on issuance, intake and Site Plan rows (`trackRowHtml`), the
-  stage and balance left off issuance, intake and certificate rows, the
-  intake status colour (`statusPillHtml`), the issuance and intake words a
-  search finds (`buildSearchBlob`), and the Building Code date styling
-  (`trackOpenTag`);
-- `75-drawer.js`: the "whose turn" wording and the issuance workflow status
-  (`reviewsTableHtml`), the issuance start date (`drawerHtml`), and Site Plan's
-  workflow flags (`reviewFlagsHtml`);
-- `80-filtering.js`: "All records" on Site Plan (`syncFilterControls`);
-- `81-list-copy.js`: the status notes for issuance, intake and certificates
-  (`listCopyRow`);
+Since 8.00 a track declares who its Staff column may name (`assigneeOnly`),
+what its age counts from (`clockBasis`), its team and whether it names who
+acted last. What still tests a track id is behaviour of one track only, where
+a field would only move the condition:
+- Site Plan: its LM workflow (readiness, agencies, workflow flags, "All
+  records"), its default task, closed records left out of My work, and
+  "Unassigned" as a search word;
+- Permit Issuance and Online Intake: the next-step words (`onlineAction`), the
+  balance pill, and the workflow status under the decision;
+- Issued Permits and certificates: their own first line in Full Details;
+- Building Code: the date styling of its rows (`trackOpenTag`);
 - `91-history.js`: only the tracks in `HISTORY_TRACKS` have a review history.
 
 A new track needs none of these: the synthetic track uses none. Move one into

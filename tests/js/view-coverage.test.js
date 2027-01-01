@@ -32,7 +32,7 @@ const MISTAKES = [
   ['sitePlan', 'lu', 'copy', replace('listCopyRow', 'r.length = 3;')],
   ['intake', 'intake', 'contacts', replace('drawerHtml', 'r = r.replace(/contact-([0-9]+)@/g, function(m, n){ return "contact-" + (Number(n) + 1) + "@"; });')],
   ['reviews', 'zon', 'search', replace('buildSearchBlob', 'r = "";')],
-  ['issuance', 'issue', 'action', replace('onlineAction', 'if (r === "Issue the building permit first") r = "Confirm in Accela";')],
+  ['issuance', 'issue', 'action', replace('drawerDecisionHtml', 'r = r.replace(/Issue the building permit first/g, "Confirm in Accela");')],
 ];
 test('FND-02: a decision that differs on one surface is named, with its view and record', () => {
   const clean = new Map();
@@ -79,6 +79,54 @@ test('FND-02: a new view is asked for its records, its evidence and its reasons 
 });
 
 // 7.98: also where no task leads, where the copy is not live, and with two records under one number.
+// A second view of a track is one entry of REVIEW_TYPES and nothing else: its
+// rows, steps, people, ages, copies and drafts come from the shared code.
+test('ARCH-03: a new view on a track that exists needs its entry alone', () => {
+  for (const [world, like] of [['reviews', 'zon'], ['issuance', 'issue'], ['sitePlan', 'lu'], ['certificates', 'co']]) {
+    const s = W.world(world, 'REVIEW_TYPES.push(Object.assign({}, reviewTypeDef("' + like + '"), {id: "another", label: "Another"}));');
+    const got = V.conform([s]), made = got.another, was = got[like];
+    assert.ok(made.n > 0 && made.n === was.n, like);
+    assert.deepEqual(made.results, was.results, like);
+    assert.deepEqual(Object.entries(made.results).filter(r => r[1]), [], like);
+  }
+});
+
+// ARCH-02/03: one record, one answer. Until 8.00 Full Details judged another
+// view's task as the first view of its track does: an issued permit opened from
+// My work or Inspections showed no next step while the Action Center had one,
+// and a copy that was old advised as if it were current.
+const ASK = 'var asked = emailChoices; emailChoices = function(how, b){ if (how !== "__ask") return asked.apply(this, arguments);' +
+  ' var t = drawerTask(b[0], b[1], drawerTasks(b[0], b[1])); if (!t && !b[0].has_lu) return null; WORK.person = "Sam Test";' +
+  ' var html = drawerDecisionHtml(b[0], b[1], t, drawerTasks(b[0], b[1]), null); WORK.person = "";' +
+  ' return {id: t ? t.id : "", track: t ? t.track : "lu", ready: !!t && t.cat === CAT_READY, html: html, action: (recordDecision(b[0], b[1], t, intelContext(new Date(), STATE.reports)) || {}).action}; };';
+for (const state of ['current', 'old', 'two records']) test('ARCH-02: the next step is the Action Center\'s from whichever view it is opened (' + state + ')', () => {
+  let n = 0, without = 0, issuing = 0;
+  for (const name of Object.keys(W.WORLDS)) {
+    const s = W.world(name, ASK), D = s.D;
+    if (state === 'old') for (const id of Object.keys(s.reports)) s.reports[id].at = new Date(Date.now() - 80 * 3600e3);
+    if (state === 'two records') for (const p of s.records) p.identity_conflicts = [{keptFrom: 'main', source: 'tasks'}];
+    const found = new Map(D.snapshotFindings(s.records, D.intelContext(new Date(), s.reports)).map(r => [r.p.record_id, r.findings]));
+    for (const p of s.records) for (const v of D.REVIEW_TYPES) {
+      const got = D.emailChoices('__ask', [p, v]), all = (found.get(p.record_id) || []).filter(f => f.leads);
+      if (!got) continue;
+      let own = all.filter(f => f.task.id === got.id && f.task.track === got.track);
+      // At Permit Issuance the issuance task answers for the review.
+      if (!own.length && got.ready) { own = all.filter(f => f.destination === v.id && f.task.track === 'iss'); if (own.length) issuing++; }
+      if (!own.length) continue;
+      const where = p.record_id + ' from ' + v.id;
+      assert.ok(own.some(f => f.action === got.action), where + ': ' + own[0].action + ', Full Details ' + got.action);
+      if (state !== 'current') {
+        assert.match(got.html, state === 'old' ? /<strong>Refresh Data, or check Accela/ : /<strong>Check record identity/, where);
+        assert.doesNotMatch(got.html, /Your next action/, where);
+      }
+      if (got.track === 'isd') assert.match(got.html, /Counted from the issue date|dd-age is-nodate/, where);
+      if (!got.id) without++;
+      n++;
+    }
+  }
+  assert.ok(n > 500 && without > 50 && (issuing > 10 || state !== 'current'), [n, without, issuing] + ' compared');
+});
+
 test('FND-03: a Site Plan step is the Action Center\'s, without a task, in an old copy and in doubt', () => {
   const s = W.world('sitePlan'), v = s.D.REVIEW_TYPES.find(x => x.id === 'lu'), ready = s.permits.get('LNDUSE-2099-00051');
   const step = id => { s.found = new Map(); return V.surfaces(s, v, s.permits.get(id)).cells['Next Step'] || ''; };

@@ -78,7 +78,7 @@ test('the Full Details window lists every review in one table, this view first a
   assert.match(html, /<td data-label="Status Date">12\/01\/2026<\/td>/);           // dates live here now
   assert.match(html, /Waiting On revised &lt;site&gt; plan\./);   // comments escaped, in full
   // Without the live task list the report only knows who acted last, and says so.
-  assert.match(html, /Not reported<\/span> <span class="kv-dept">\(last action by Pat Reviewer\)/);
+  assert.match(html, /Not Reported<\/span> <span class="kv-dept">\(last action by Pat Reviewer\)/);
   assert.match(html, /class="rd-age age [^"]*" title="[^"]+">/);   // the age, its limit in the tooltip
   // The window holds the table, not one card per review.
   const win = D.drawerHtml(permit(D), 'zon');
