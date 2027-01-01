@@ -608,7 +608,7 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 ## Architecture consolidation (January 1, 2027)
 
-The maintainer's program of January 1, 2027: [#464](https://github.com/kpbunnow/permit-review-dashboard/pull/464) (7.99), [#465](https://github.com/kpbunnow/permit-review-dashboard/pull/465) (8.00) and the documents and clean-up above it. All wait for the maintainer's review. No staff package.
+The maintainer's program of January 1, 2027: [#464](https://github.com/kpbunnow/permit-review-dashboard/pull/464) (7.99), [#465](https://github.com/kpbunnow/permit-review-dashboard/pull/465) (8.00) and [#466](https://github.com/kpbunnow/permit-review-dashboard/pull/466) (8.01, the documents and the clean-up). The maintainer asked on January 1, 2027 to merge them once the checks pass; that also approves the rule [Before something new is added](COORDINATOR.md#before-something-new-is-added). No staff package.
 
 - **ARCH-01** An empty list from an old copy says so in every view and every Site Plan queue. Dates that do not exist are refused by the column contracts. The coverage matrix calls a test that is only named no proof; the comparison of contacts had never compared anything, and does now.
 - **ARCH-02, ARCH-03** [who decides what about a record](../ARCHITECTURE.md#who-decides-what-about-a-record). The next step had four places in Full Details; it has one, `recordDecision`, which the Action Center's findings answer. Reproduced before: 69 issued permits without their step when opened from their list or another one, and advice on old data. Tests of a track id in `src/js`: 91, now 75.

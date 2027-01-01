@@ -20,7 +20,7 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Latest development version | 8.00, in review |
+| Latest development version | 8.01, in review |
 | Latest merged revision | 7.98 at `d668606`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
 | Merged and built by CI | [7.98](HISTORY.md#798-the-next-step-in-full-details) |
 | Staff package built | 7.96, from `f79cc50`, on December 31, 2026. No later version has one |
