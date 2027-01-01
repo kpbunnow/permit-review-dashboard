@@ -301,6 +301,29 @@ test('V795-02: a start in a window with an older load leaves the later load of a
   assert.equal(Object.keys(kept.ack.issue.n).length, 10);
   assert.equal(kept.cur.issue.at, at(2).toISOString());
 });
+// The lock passes to another window before what was saved does (Chromium: some
+// milliseconds). Here 30; `cleared`: the saved data never comes.
+test('V795-02: a window that gets the lock waits until it can read what the last one saved', async () => {
+  for (const cleared of [false, true]) {
+    const held = new Map(), queue = [], R = RESET(), {at, many, list} = R;
+    const pump = () => { for (const r of queue.slice()) if (!held.has(r.name)) { queue.splice(queue.indexOf(r), 1); held.set(r.name, 1); Promise.resolve(r.f()).then(v => { held.delete(r.name); r.ok(v); pump(); }); } };
+    const locks = {request: (name, f) => new Promise(ok => { queue.push({name, f, ok}); pump(); }), query: async () => ({held: [...held.keys()].map(name => ({name})), pending: []})};
+    const views = [new Map(), new Map()], seen = i => ({getItem: k => views[i].has(k) ? views[i].get(k) : null, removeItem: k => views[i].delete(k),
+      setItem: (k, v) => { views[i].set(k, String(v)); if (!cleared) setTimeout(() => views[1 - i].set(k, String(v)), 30); }});
+    const open = i => load({localStorage: seen(i), navigator: {locks}, setTimeout});
+    const a = open(0), b = open(1), now = {issue: list(0, many(40))};
+    const turn = (D, work) => new Promise(ok => D.visitLocked(work, ok));
+    await turn(a, () => a.visitWrite({v: 2, ack: {issue: list(0, many(40, R.paid), {seen: at(0).toISOString()})}, prev: {}, cur: now}));
+    let got;
+    await turn(b, () => { got = b.visitRead(at(1)).ack.issue; });
+    assert.equal(got ? got.n['BLD-2099-100'] : null, cleared ? null : R.paid);
+    // The other way round, and a turn that fails does not hold the next one up.
+    await turn(b, () => { b.visitWrite({v: 2, ack: {issue: list(1, many(40), {seen: at(1).toISOString()})}, prev: {}, cur: now}); });
+    await turn(a, () => { got = a.visitRead(at(1)).ack.issue; });
+    assert.equal(got.n['BLD-2099-100'], cleared ? R.paid : R.st);
+    assert.ok([...held.keys()].filter(k => /-turn-/.test(k)).length <= 2, 'one number for each window');
+  }
+});
 test('V795-02: a mark for all takes no list that was named as not compared, though it can be by now', () => {
   const R = RESET(), {at, many, list} = R, w = R.open();
   w.take({issue: list(0, many(40)), hist: list(0, many(33))}, 0);

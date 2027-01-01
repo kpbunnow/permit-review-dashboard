@@ -320,6 +320,19 @@ module.exports = async function (scenario, origin) {
     assert.deepEqual(await listed(q), [id]);
     await p.locator("#actSearch").fill(""); await rowsOf(p, 1);
     assert.deepEqual(await listed(p), [id]);
+    // The same again and again: the lock passes on faster than what was saved.
+    for (let again = 0; again < 4; again++) {
+      await q.locator("#actUnseen").click(); await rowsOf(q, all); await rowsOf(p, all);
+      await p.locator("#actSearch").fill(id); await rowsOf(p, 1);
+      await p.locator("#actSeen").click(); await focused(p); await rowsOf(q, all - 1);
+      await hold();
+      await p.locator("#actUnseen").click(); await waiting(1);
+      await q.locator("#actSeen").click(); await waiting(2);
+      await free();
+      await rowsOf(q, 1);
+      assert.deepEqual(await listed(q), [id], "again " + again);
+      await p.locator("#actSearch").fill(""); await rowsOf(p, 1);
+    }
     // Its own Undo brings back what it marked, and nothing twice.
     await q.locator("#actUnseen").click(); await rowsOf(q, all); await rowsOf(p, all);
     // New data while the mark waits: nothing is marked, and it is said.

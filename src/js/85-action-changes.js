@@ -371,10 +371,39 @@ function visitWrite(data){
 // browser) it runs at once; the checks in visitMark and visitUndo still hold.
 function visitLocked(work, done){
   var locks = typeof navigator !== "undefined" && navigator.locks;
-  if (!locks || !locks.request) { work(); if (done) done(); return; }
+  if (!locks || !locks.request || !locks.query) { try { work(); } finally { if (done) done(); } return; }
   var ran = false;
   function run(){ if (!ran) { ran = true; work(); } }
-  locks.request(VISIT_KEY, function(){ run(); }).catch(function(){ run(); }).then(function(){ if (done) done(); });
+  locks.request(VISIT_KEY, function(){
+    return visitArrived(locks).then(function(turn){ run(); return visitAnnounce(locks, turn + 1); });
+  }).catch(function(){ run(); }).then(function(){ if (done) done(); });
+}
+// The lock reaches the next window some milliseconds before what the last one
+// saved does (measured in Chromium, 7.96), and a change would be made on old
+// copies. So each turn is numbered: its number is saved after the copies, and
+// the window holds a lock with that number in its name. The next one waits until
+// it can read the highest number held. Two seconds is no lag any more (the
+// browser's data was cleared): it goes on with what it has.
+var VISIT_TURN = VISIT_KEY + "-turn", visitTurnEnd = null;
+function visitTurnRead(){ try { return Number(localStorage.getItem(VISIT_TURN)) || 0; } catch(e) { return 0; } }
+function visitArrived(locks){
+  return locks.query().then(function(all){
+    var last = all.held.reduce(function(n, l){ return l.name.indexOf(VISIT_TURN + "-") ? n : Math.max(n, Number(l.name.slice(VISIT_TURN.length + 1)) || 0); }, 0);
+    return new Promise(function(go){
+      var tries = 0;
+      (function look(){ if (visitTurnRead() >= last || ++tries > 400) go(Math.max(last, visitTurnRead())); else setTimeout(look, 5); })();
+    });
+  });
+}
+function visitAnnounce(locks, turn){
+  try { localStorage.setItem(VISIT_TURN, String(turn)); } catch(e) { return; }    // nothing could be saved
+  return new Promise(function(held){
+    locks.request(VISIT_TURN + "-" + turn, function(){
+      if (visitTurnEnd) visitTurnEnd();
+      held();
+      return new Promise(function(end){ visitTurnEnd = end; });
+    }).catch(held);
+  });
 }
 // `was` with what `is` first says of it; `is` is one state, `was` may be several.
 function visitLearned(was, is){

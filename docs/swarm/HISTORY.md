@@ -607,6 +607,7 @@ The maintainer's directive of December 31, 2026: V795-01 and V795-02, both with 
 | V795-02, a start that waited changed its target | confirmed: it worked out its lists when it ran | it runs only if the load, the last check and the lists are those that were drawn; else it changes nothing and says so |
 
 - The same fault next to them, corrected: Mark All could take a list that was named as not compared when it was selected and could be compared when it ran; Undo could take back another marking than the one shown; a start took away the Undo of marks in other lists, and could replace a later load of another window. A double click no longer runs twice.
+- Found by V, older than 7.95: the browser passes its lock to the next window some milliseconds before what the last window saved, so a mark or a start chosen in two windows at once could be made on an old copy and take away an Undo without a word. Each turn is numbered now, and a window waits until it can read the last one (`visitArrived`).
 - Decided by the coordinator: any change of the last check, also in another list, refuses a start that waits. Selecting it again is one click; a wrong start cannot be taken back.
 - Not tested: a real Windows share (A15).
 
