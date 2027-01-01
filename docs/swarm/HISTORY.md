@@ -614,13 +614,13 @@ The maintainer's program of January 1, 2027: [#464](https://github.com/kpbunnow/
 - **ARCH-02, ARCH-03** [who decides what about a record](../ARCHITECTURE.md#who-decides-what-about-a-record). The next step had four places in Full Details; it has one, `recordDecision`, which the Action Center's findings answer. Reproduced before: 69 issued permits without their step when opened from their list or another one, and advice on old data. Tests of a track id in `src/js`: 91, now 75.
 - **ARCH-04** One home for each status: the roadmap went from 598 to 146 lines; the plans it held are [word for word here](../plans/ROADMAP_ITEMS.md). Six finished plans and the used prompts are in [archive](../archive/).
 - **ARCH-05** [three levels of checking](../DEVELOPER_GUIDE.md#three-levels). The quick check takes 2.5 s instead of 10.0: it ran the tests of its own document checker each time. The complete check still takes 3 min 32 s; its two suites are nearly all of it.
-- Found by V before the merge: Site Plan queues still said "none" from an old copy when the view was empty; a Site Plan record without a task lost its step when opened from another section; My Work's sentence still told a person to review while the data was in doubt.
+- Found by V before the merge: the clean-up had removed `.arr-incomplete`, the amber warning on an inspector's day without times, whose name the page puts together from parts; Site Plan queues still said "none" from an old copy when the view was empty; a Site Plan record without a task lost its step when opened from another section; My Work's sentence still told a person to review while the data was in doubt.
 
 **ARCH-06, what was looked at.** Every function and variable of the page, every class, id and colour of the style sheet, every function and constant of the server and the tools, every fixture.
 
 | Decision | What |
 |---|---|
-| Removed: no reader, no saved data, no document, no test | `ACTION_SORTS`, `ARRIVAL_REVIEW_HEAD`, `ARRIVAL_REVIEW_TILE_FILTERS`, `VISIT` in `make_field_trace.py`, the styles `.arr-incomplete` and `#emContext` |
+| Removed: no reader, no saved data, no document, no test | `ACTION_SORTS`, `ARRIVAL_REVIEW_HEAD`, `ARRIVAL_REVIEW_TILE_FILTERS`, `VISIT` in `make_field_trace.py`, the style `#emContext` |
 | Made one | the intake and certificate word lists: `wordListed` |
 | Kept for compatibility | the server's second names of moved functions (`_report_not_published`, `_both_sources_failed`, ...), held by tests |
 | Kept for recovery | report-server fallback, opening a report file, saved-settings migration, tracking and last-check recovery, plain email fallback, browser fallbacks: none was touched |

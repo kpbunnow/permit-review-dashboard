@@ -72,6 +72,12 @@ The Changed card and the Daily Briefing stay on trial, and the dashboard still o
    Do not contact city SQL/SSRS/Accela during automation or commit real rows,
    staff information, credentials or raw upstream errors. Metadata visibility
    is not proof of row-read permission or business meaning.
+7. **Before wider rollout** use the [updated pilot checklist](DEPLOYMENT_CHECKS_2026-12-14.md),
+   pin the application/model, keep rollback ready and record the second-account, Q-7,
+   live-progress and comparison results. Failed or unavailable cases remain
+   Fail/Blocked. Keep existing defaults; use explicit per-computer switches if a pilot
+   feature needs to be held. Freeze new features during this check. Automated evidence
+   does not promote S1/I1/N1/OP1 or IA acceptance.
 
 ## Authoritative status register
 

@@ -52,7 +52,8 @@ class Safeguards(unittest.TestCase):
         said = safeguards.problems(found, names, BASELINE)
         self.assertEqual(said, ['setting new_setting is new: add it to "public"', "view sign was removed or renamed: what is saved under it is lost"])
         old = json.loads(json.dumps(BASELINE))
-        old["accepted"]["same function"][0].update(items=["gone = there"], why=" ")
+        old["accepted"]["same function"] = [{"items": ["gone = there"], "why": " "}]
+        old["accepted"]["same block"].pop(0)
         said = safeguards.problems(found, BASELINE["public"], old)
         self.assertEqual(len(said), 3)
         self.assertIn("same function: gone = there is accepted but no longer there; remove it", said)
