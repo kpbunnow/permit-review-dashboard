@@ -20,9 +20,9 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Latest development version | 8.01, in review |
-| Latest merged revision | 7.98 at `d668606`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
-| Merged and built by CI | [7.98](HISTORY.md#798-the-next-step-in-full-details) |
+| Latest development version | 8.01, in [#466](https://github.com/kpbunnow/permit-review-dashboard/pull/466) |
+| Latest merged revision | 8.00 at `378caff`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
+| Merged and built by CI | [7.99](HISTORY.md#799-empty-lists-from-old-copies) |
 | Staff package built | 7.96, from `f79cc50`, on December 31, 2026. No later version has one |
 | Package handed to maintainer | [7.96](HISTORY.md#796-counting-lists-from-now) on December 31, 2026, the approved production release. Its checks and publishing are not reported |
 | Publishing confirmed | 7.58 on December 26, 2026, by the maintainer. No later publication confirmed |
@@ -30,17 +30,6 @@ number shown is a link (D-87).
 
 This table is the one place for it: other documents link here. A merge, a build or a package says nothing about the rows below it.
 The coordinator updates each row only on evidence of that step. Record the date, version and source in history. Keep city checks below until reported.
-
-### Architecture consolidation (January 1, 2027)
-
-The maintainer's program; its pull requests wait for the maintainer's review. Site Plan rules, lists and decisions stay as they are.
-
-| Item | Owner / reviewer | What and benefit | Depends on | Accepted when |
-|---|---|---|---|---|
-| ARCH-01 | coordinator / V | Empty lists, dates, coverage evidence and release records that say only what is known. Benefit: no list says none when its data is old | none | in review, 7.99 |
-| ARCH-04, ARCH-05 | coordinator / V | One current place for each instruction; shared development helpers; three levels of checking | ARCH-02 | in review |
-| ARCH-02, ARCH-03 | coordinator / V | One place for each decision about a record and for each track's own rules. Benefit: every screen says the same | ARCH-01 | in review, 8.00 |
-| ARCH-06 | coordinator / V | Remove what is shown to be unused | the others | in review |
 
 ### The two priorities of December 27, 2026
 

@@ -610,6 +610,7 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 The maintainer's program of January 1, 2027: [#464](https://github.com/kpbunnow/permit-review-dashboard/pull/464) (7.99), [#465](https://github.com/kpbunnow/permit-review-dashboard/pull/465) (8.00) and [#466](https://github.com/kpbunnow/permit-review-dashboard/pull/466) (8.01, the documents and the clean-up). The maintainer asked on January 1, 2027 to merge them once the checks pass; that also approves the rule [Before something new is added](COORDINATOR.md#before-something-new-is-added). No staff package.
 
+- #464 merged at `d535379`, #465 at `378caff`, as the maintainer asked: "Merge 464, 465 and 466 once the checks pass". Completed: ARCH-01 to ARCH-06.
 - **ARCH-01** An empty list from an old copy says so in every view and every Site Plan queue. Dates that do not exist are refused by the column contracts. The coverage matrix calls a test that is only named no proof; the comparison of contacts had never compared anything, and does now.
 - **ARCH-02, ARCH-03** [who decides what about a record](../ARCHITECTURE.md#who-decides-what-about-a-record). The next step had four places in Full Details; it has one, `recordDecision`, which the Action Center's findings answer. Reproduced before: 69 issued permits without their step when opened from their list or another one, and advice on old data. Tests of a track id in `src/js`: 91, now 75.
 - **ARCH-04** One home for each status: the roadmap went from 598 to 152 lines; the plans it held are [word for word here](../plans/ROADMAP_ITEMS.md). Six finished plans and the used prompts are in [archive](../archive/).
@@ -626,6 +627,10 @@ The maintainer's program of January 1, 2027: [#464](https://github.com/kpbunnow/
 | Kept for recovery | report-server fallback, opening a report file, saved-settings migration, tracking and last-check recovery, plain email fallback, browser fallbacks: none was touched |
 | Kept: the page does not call them, tests and tools do | the 18 functions in [SAFEGUARDS.json](../SAFEGUARDS.json): registration checks, the record foundation F1 to F8 |
 | For the maintainer | none |
+
+## 7.99 Empty lists from old copies
+
+- [#464](https://github.com/kpbunnow/permit-review-dashboard/pull/464) merged at `d535379`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53181175653). ARCH-01 above. No staff package: 7.96 stays the approved production release.
 
 ## Foundation program (January 1, 2027)
 
