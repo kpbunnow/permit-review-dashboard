@@ -42,7 +42,9 @@ test('compare: a record outside the drawn rows is missed by the rows and found i
   assert.deepEqual(whats(all, [all[0], ['B', 'Ready'], all[2]]), ['record B']);
   assert.deepEqual(whats(all, all.concat([all[2]])), ['record C'], 'a record listed twice');
   assert.deepEqual(whats(all, [all[1], all[0], all[2]]), ['order of the records']);
-  assert.deepEqual(C.compare(page(all), {screens: {'bcr/issued': {rows: ['first']}}}).map(d => d.what), ['complete list not compared']);
+  const none = {screens: {'bcr/issued': {rows: ['first']}}};
+  assert.deepEqual(C.compare(page(all), none).map(d => d.what), ['complete list not compared']);
+  assert.deepEqual(C.compare(none, none).map(d => d.what), ['complete list not compared'], 'also when neither page gives it');
 });
 
 test('compare: the page still has what the tool watches', () => {
@@ -74,6 +76,11 @@ test('endurance: level use passes, growing use does not', () => {
 });
 
 test('endurance: too few readings or a run that stopped is never a pass', () => {
+  // A value that was not read is not a level one.
+  for (const bad of [undefined, NaN]) {
+    const r = judge(long(12, () => ({nodes: bad})));
+    assert.equal(r.exit, 2); assert.equal(r.resources, 'not judged'); assert.match(r.missing.join(), /not measured: nodes/);
+  }
   const few = judge(long(E.MIN_READINGS - 1, i => ({heapMB: 8 + i * 5})));
   assert.deepEqual([few.verdict, few.functional, few.resources, few.exit], ['INCOMPLETE', 'passed', 'not judged', 2]);
   assert.match(few.missing[0], /growth not judged: 7 readings, 8 are needed \(32 cycles\)/);

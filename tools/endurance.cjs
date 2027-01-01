@@ -70,7 +70,9 @@ function trend(values, least){
 const LEAST = {heapMB: 2, nodes: 500, listeners: 50, timers: 3, storageKB: 20};
 function judge(r, functionalOnly){
   const growth = Object.fromEntries(Object.entries(LEAST).map(([k, least]) => [k, trend(r.readings.map(x => x[k]), least)]));
-  const problems = [], missing = [];
+  const problems = [], missing = [], unread = Object.keys(LEAST).filter(k => r.readings.some(x => !Number.isFinite(x[k])));
+  // A value that was not read says nothing about growth.
+  if (unread.length) missing.push('not measured: ' + unread.join(', '));
   if (r.errors.length) problems.push(r.errors.length + ' page errors');
   if (r.differences.length) problems.push(r.differences.length + ' differences from a page just opened');
   if (r.readings.some(x => x.requests)) problems.push('a request stayed open');
@@ -82,7 +84,7 @@ function judge(r, functionalOnly){
   const grows = Object.keys(growth).filter(k => growth[k].grows), enough = Object.values(growth).every(g => g.enough);
   grows.forEach(k => problems.push(k + ' grows'));
   if (!enough && !functionalOnly) missing.push('growth not judged: ' + r.readings.length + ' readings, ' + MIN_READINGS + ' are needed (' + MIN_CYCLES + ' cycles)');
-  const resources = grows.length ? 'grow' : enough ? 'level' : 'not judged';
+  const resources = grows.length ? 'grow' : enough && !unread.length ? 'level' : 'not judged';
   const verdict = problems.length ? 'PROBLEMS' : missing.length ? 'INCOMPLETE' : functionalOnly && !enough ? 'FUNCTIONAL CHECKS PASSED, growth not judged' : 'PASSED';
   return {functional, resources, growth, problems, missing, verdict, exit: problems.length ? 1 : missing.length ? 2 : 0};
 }

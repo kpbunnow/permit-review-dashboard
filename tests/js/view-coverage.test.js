@@ -70,6 +70,16 @@ test('FND-02: a new view is asked for its records, its evidence and its reasons 
   assert.deepEqual(V.matrix(views, base.sections, register, base.decided, results).problems, []);
 });
 
+test('FND-02: a skipped test is no evidence', () => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'coverage-')), js = path.join(dir, 'a.test.js'), py = path.join(dir, 'b.py');
+  fs.writeFileSync(js, "test('runs', () => {});\ntest.skip('left out', () => {});\ntest('later', {todo: true}, () => {});\ntest('off', { skip: 'x' }, () => {});\n  await scenario('in the browser', async () => {});\n// see ('mentioned')\n");
+  fs.writeFileSync(py, 'class T:\n    def test_a(self):\n        pass\n\n    @unittest.skip("x")\n    def test_b(self):\n        pass\n');
+  const at = (file, title) => V.resolves(path.relative(ROOT, file).replace(/\\/g, '/') + '::' + title);
+  assert.deepEqual(['runs', 'left out', 'later', 'off', 'in the browser', 'mentioned', 'gone'].map(t => at(js, t)), [true, false, false, false, true, false, false]);
+  assert.deepEqual(['test_a', 'test_b'].map(t => at(py, t)), [true, false]);
+  fs.rmSync(dir, {recursive: true});
+});
+
 test('FND-02: a wrong register is refused', () => {
   const b = collected(), check = change => { const r = JSON.parse(JSON.stringify(b.register)); change(r, id => r.capabilities.find(c => c.id === id)); return V.matrix(b.views, b.sections, r, b.decided, b.results).problems; };
   assert.deepEqual(check((r, c) => { c('search').evidence = ['tests/js/none.test.js::x']; }), ['no such test: tests/js/none.test.js::x']);
