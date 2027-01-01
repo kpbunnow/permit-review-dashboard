@@ -22,11 +22,11 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Latest development version | 8.02, in review (ARCH-07, ARCH-08) |
-| Latest merged revision | 8.01 at `518ef33`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
-| Merged and built by CI | [7.99](HISTORY.md#799-empty-lists-from-old-copies) |
-| Staff package built | 7.96, from `f79cc50`, on December 31, 2026. No later version has one |
-| Package handed to maintainer | [7.96](HISTORY.md#796-counting-lists-from-now) on December 31, 2026, the approved production release. Its checks and publishing are not reported |
+| Latest development version | 8.02, the release candidate (ARCH-01 to ARCH-08) |
+| Latest merged revision | 8.02 at `53e1b08`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
+| Merged and built by CI | [8.02](HISTORY.md#802-the-release-candidate) |
+| Staff package built | 8.02, from `53e1b08`, on January 1, 2027 |
+| Package handed to maintainer | [8.02](HISTORY.md#802-the-release-candidate) on January 1, 2027, for the City computer checks. It takes the place of 7.96, whose publishing was never reported |
 | Publishing confirmed | 7.58 on December 26, 2026, by the maintainer. No later publication confirmed |
 | Staff use confirmed | 7.58, the version published. The maintainer has tried 7.60 and 7.81 on a PC; that is neither publishing nor staff acceptance |
 
