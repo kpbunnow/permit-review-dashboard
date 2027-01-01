@@ -85,7 +85,7 @@ test('the empty-state reason is the most specific one', () => {
   d.STATE.reports.main.at = new Date(Date.now() - 72 * 3600 * 1000);
   assert.match(d.emptyStateText(f(), 0), /^No permits are in the copy shown, but some may be missing: Active Workflow was last loaded .* Refresh Data to check again\.$/);
   // Contacts that did not load take no permit off a list.
-  d.STATE.reports = { issued: Object.assign({}, d.STATE.reports.main, { at: new Date() }), issuedContacts: { ok: false, loading: false, requested: true } };
+  d.STATE.reports = { issued: Object.assign({}, d.STATE.reports.main, { at: new Date(), schema: 9 }), issuedContacts: { ok: false, loading: false, requested: true } };
   assert.match(d.emptyStateText(f({ view: d.reviewTypeDef('issued'), rt: 'issued' }), 0), /^No permits are in this view now\.$/);
   // 7.92: a queue by person, while nobody reported who has the review.
   const p = d.makePermit('BLDRES-2026-88010'); p.has_plan = true;
