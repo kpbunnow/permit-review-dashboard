@@ -18,7 +18,7 @@ What is planned and why. Each fact has one home:
    [Action Center acceptance](acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md) and the
    [pilot checks](DEPLOYMENT_CHECKS_2026-12-14.md). Everything marked "city check pending" in the register waits for it.
 2. **Site Plan answers from staff** (January 5, 2027). No Site Plan rule changes before them.
-3. **The architecture program** of January 1, 2027: [tasks](swarm/HISTORY.md#architecture-consolidation-january-1-2027), left open for the maintainer's review.
+3. **Staff use the next package the maintainer asks for.** The [architecture program](swarm/HISTORY.md#architecture-consolidation-january-1-2027) is completed; nothing else is started without a request.
 
 New views and sources wait until the City computer session is recorded. A verified defect comes before all of this.
 
