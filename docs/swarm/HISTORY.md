@@ -600,6 +600,7 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 ## 7.97 Rows skipped
 
+- [#461](https://github.com/kpbunnow/permit-review-dashboard/pull/461) merged at `7e06eca`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53089255916/job/164399712931).
 - D-137, TRIAL-183-P: RA-01 of the [reliability assessment](../maintenance/RELIABILITY_ASSESSMENT_7_96.md), older than 7.96. The skipped rows are added up again when the list changes, not only when the section does. The scenario fails on the page of 7.96, and the endurance run, which left this difference out until now, passes without that.
 - No staff package. 7.96 stays the approved production release until the maintainer asks for another.
 - D-94: staff benefit: a warning about rows that could not be listed belongs to the list it stands beside.

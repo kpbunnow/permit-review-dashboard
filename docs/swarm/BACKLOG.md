@@ -20,7 +20,7 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Merged and built by CI | [7.96](HISTORY.md#796-counting-lists-from-now) |
+| Merged and built by CI | [7.97](HISTORY.md#797-rows-skipped) |
 | Package handed to maintainer | [7.96](HISTORY.md#796-counting-lists-from-now) on December 31, 2026, the approved production release. Its checks and publishing are not reported |
 | Staff use confirmed | 7.58 on December 26, 2026. No later publication confirmed |
 
