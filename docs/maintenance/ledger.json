@@ -1,0 +1,86 @@
+{
+ "_about": "Test runs of the 7.96 maintenance cycle (RELIABILITY_ASSESSMENT_7_96.md). Synthetic data; never shipped. 'valid' false: a later change replaced the run.",
+ "fingerprint": {
+  "page": "Permit_Review_Dashboard.html and src/ of f79cc50 (7.96), unchanged"
+ },
+ "runs": [
+  {
+   "id": "E1",
+   "purpose": "Endurance, one window, 25 minutes real time (seed 11, 308 cycles)",
+   "result": "Memory and recovery level; comparison not counted (first 40 of 1,099 differences kept, all RA-01)",
+   "agent": "coordinator",
+   "valid": true
+  },
+  {
+   "id": "E2",
+   "purpose": "Endurance, seeds 21, 22, 23, 44 cycles each",
+   "result": "No difference from a fresh page, no page error. Seed 23 reported memory growth: two of its last readings followed the 1,500-permit list",
+   "agent": "coordinator",
+   "valid": false,
+   "replaced_by": "E3"
+  },
+  {
+   "id": "E3",
+   "purpose": "Endurance, seeds 21, 23, 31, 44 cycles each, the longer list never right before a reading",
+   "result": "PASSED: no difference, no page error, memory rises 0.35 to 0.48 MB and levels",
+   "agent": "coordinator",
+   "valid": true
+  },
+  {
+   "id": "E4",
+   "purpose": "Endurance, planted faults: memory leak; an older, larger answer kept",
+   "result": "Both reported",
+   "agent": "coordinator",
+   "valid": true
+  },
+  {
+   "id": "E5",
+   "purpose": "RA-01: strict run, and strict run with the one-line correction in a copy",
+   "result": "Differences; then none",
+   "agent": "coordinator",
+   "valid": true
+  },
+  {
+   "id": "S1",
+   "purpose": "Server, 75 seconds, seed 1",
+   "result": "PASSED, 2,120 requests, level at 85 to 95 MB",
+   "agent": "coordinator",
+   "valid": true
+  },
+  {
+   "id": "S2",
+   "purpose": "Server, planted leak",
+   "result": "Reported",
+   "agent": "coordinator",
+   "valid": true
+  },
+  {
+   "id": "U1",
+   "purpose": "Choices in the browser, 7.58, 7.86, 7.94, 7.95 to 7.96, back, again, both open",
+   "result": "PASSED",
+   "agent": "coordinator",
+   "valid": true
+  },
+  {
+   "id": "U2",
+   "purpose": "The same with two storage names changed in a copy",
+   "result": "Losses reported",
+   "agent": "coordinator",
+   "valid": true
+  },
+  {
+   "id": "U3",
+   "purpose": "Files: the four packages to 7.96, back, again",
+   "result": "PASSED",
+   "agent": "coordinator",
+   "valid": true
+  },
+  {
+   "id": "T1",
+   "purpose": "31 deliberate mistakes",
+   "result": "28 noticed, 3 not; after three new tests all noticed",
+   "agent": "coordinator",
+   "valid": true
+  }
+ ]
+}

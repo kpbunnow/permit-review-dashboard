@@ -773,3 +773,14 @@ test('R4: marks that could not be saved give way to those another window saved',
   a.mark(['BLDRES-2099-00220']);
   assert.deepEqual(b.ids(), [], 'both are kept');
 });
+
+test('PI6: a permit that is in another list now is not called gone', () => {
+  const s = between(), base = plain(s.now), now = plain(s.now), views = Object.keys(now).filter(v => now[v].n);
+  const from = views.find(v => Object.keys(now[v].n).some(id => views.filter(o => now[o].n[id] !== undefined).length === 1));
+  const id = Object.keys(now[from].n).find(r => views.filter(o => now[o].n[r] !== undefined).length === 1), to = views.find(v => v !== from);
+  now[to].n[id] = now[from].n[id]; delete now[from].n[id];
+  const kinds = out => plain(out.rows.filter(r => r.id === id).flatMap(r => r.changes.map(c => c.kind)));
+  assert.deepEqual(kinds(s.D.visitChanges(s.records, now, base, () => false)), ['new']);
+  delete now[to].n[id];
+  assert.deepEqual(kinds(s.D.visitChanges(s.records, now, base, () => false)), ['gone']);
+});

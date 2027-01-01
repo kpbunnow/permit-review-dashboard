@@ -6,8 +6,8 @@ Both are zips made here (tools/make_update_package.py or tools/make_release.py).
 In a temporary folder it plays the update folder and one computer: the old
 version is installed, takes the new one, goes back, and takes it again. Each step
 runs the launcher of the version that is installed then, as on a real computer.
-A copy with one damaged file must be refused, and each version's programs must load. Nothing outside that folder is
-read or changed. Exit code 0 only when every step did what it should.
+A copy with one damaged file must be refused, each version's programs must load, and the
+person's own files must stay as they were. Nothing outside that folder is read or changed. Exit code 0 only when every step did what it should.
 """
 
 import os
@@ -46,6 +46,13 @@ else:
     launch_app.check_for_update(root, {"update_source": share}, launch_app.current_version(root))
 print(launch_app.current_version(root))
 """
+
+
+# What a person's computer holds beside the versions: no update may touch it.
+# (The choices kept inside the browser profile: tools/rehearse_profiles.cjs.)
+OWN = {"settings.ini": "[launcher]\nupdate_source = synthetic\nland_use_source = report\nwindow = browser\n",
+       "data/browser-profile/Default/Local Storage/leveldb/000003.log": "synthetic",
+       "arrival_history/2099-01-05.json": "{}"}
 
 
 def version_folder(zip_path, into):
@@ -109,10 +116,23 @@ def rehearse(old_zip, new_zip, say=print):
         expect("a damaged %s is refused" % new, step(installed(old), root, share, "update"), old)
         with open(page, "wb") as handle:
             handle.write(whole)
+        for name, text in OWN.items():
+            os.makedirs(os.path.dirname(os.path.join(root, name)), exist_ok=True)
+            with open(os.path.join(root, name), "w", encoding="utf-8") as handle:
+                handle.write(text)
+
+        def own_files():
+            for name, text in OWN.items():
+                with open(os.path.join(root, name), encoding="utf-8") as handle:
+                    if handle.read() != text:
+                        return name + " changed"
+            return "kept"
+
         now = old
         for version, what in ((new, "%s to %s" % (old, new)), (old, "back to %s" % old), (new, "to %s again" % new)):
             publish(version)
             expect(what, step(installed(now), root, share, "update"), version)
+            expect("  own files", own_files(), "kept")
             now = version
         say("PASSED" if not faults else "FAILED: %d" % faults)
         return 1 if faults else 0

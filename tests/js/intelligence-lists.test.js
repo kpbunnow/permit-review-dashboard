@@ -505,3 +505,41 @@ test('V794-06: VISIT_ORDER goes up with every change of how a list is read', () 
     fs.writeFileSync(file, JSON.stringify({order: D.VISIT_ORDER, rules}, null, 1) + '\n');
   } else assert.deepEqual({order: D.VISIT_ORDER, rules}, kept, 'raise VISIT_ORDER in 85-action-changes.js, then run with UPDATE_GOLDEN=1');
 });
+
+// One permit, every surface (maintenance cycle, January 2027): for every record
+// of the decision cases the list's row, the copied row and the Action Center
+// name the same person, date's age and list. `disagree` returns the first
+// record on which they do not.
+function rowOf(D, p) {
+  const attrs = {};
+  for (const m of D.recordDataAttrs(p, D.recordFilterState(p), D.recordAgeState(p), null).matchAll(/ ([a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  return {getAttribute: n => n in attrs ? attrs[n] : null, hasAttribute: n => n in attrs};
+}
+function disagree(s, seen) {
+  const D = s.D;
+  for (const [id, list] of s.found) for (const f of list) {
+    const p = s.permits.get(id), view = D.REVIEW_TYPES.find(v => v.id === f.destination), picked = p && D.selectedTask(p, view.track);
+    if (!D.permitInReviewType(p, view.id) && !(f.task.none && view.listsWithoutTask && view.listsWithoutTask(p, view.withoutTaskQueue))) return id + ': ' + f.ruleId + ' opens ' + view.id + ', which does not list it';
+    if (!picked || !f.task || f.task.id !== picked.id || f.task.track !== picked.track) continue;
+    const row = rowOf(D, p), copied = D.listCopyRow(row, view.id), clock = D.rowClock(row, view.id);
+    seen.push(id + view.id);
+    if (copied[0] !== id) return id + ': copied as ' + copied[0];
+    if (copied[5] !== clock.date || (copied[6] === '' ? null : copied[6]) !== (clock.days === undefined ? null : clock.days)) return id + ': the copied date is not the row\'s';
+    if (f.days !== null && clock.days !== null && f.days !== clock.days) return id + ' ' + view.id + ': ' + f.days + ' days in the Action Center, ' + clock.days + ' on the row';
+    if (f.staff && (D.REVIEW_TRACKS[view.track] || {}).team !== f.staff && copied[3] !== f.staff) return id + ' ' + view.id + ': ' + f.staff + ' in the Action Center, ' + copied[3] + ' on the row';
+  }
+  return null;
+}
+test('M2: the row, the copied row and the Action Center agree on the list, person and age of every case', () => {
+  const made = {reviews: reviews(), sitePlan: sitePlan(), issued: issued(), certificates: certificates()};
+  for (const [name, s] of Object.entries(made)) {
+    const seen = [];
+    assert.equal(disagree(s, seen), null, name);
+    assert.ok(new Set(seen).size > 10, name + ': ' + new Set(seen).size + ' compared');
+  }
+  // A wrong person or age on one surface shows.
+  const s = reviews(), one = Array.from(s.found.values()).flat().find(f => f.staff && f.days !== null && f.task.id === s.D.selectedTask(f.p, s.D.REVIEW_TYPES.find(v => v.id === f.destination).track).id);
+  const {staff, days} = one;
+  one.staff = 'Sam Wrong'; assert.match(disagree(s, []), /Sam Wrong in the Action Center/);
+  one.staff = staff; one.days = days + 1; assert.match(disagree(s, []), /days in the Action Center/);
+});

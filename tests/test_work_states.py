@@ -163,11 +163,13 @@ def synthetic_actuals(n):
 
 
 def best_of(fn, repeat=3):
+    # This thread's own work, not the clock on the wall: beside other programs
+    # a 6 ms reading was held up and the check failed with nothing wrong.
     best = None
     for _ in range(repeat):
-        started = time.perf_counter()
+        started = time.thread_time()
         fn()
-        took = time.perf_counter() - started
+        took = time.thread_time() - started
         best = took if best is None else min(best, took)
     return best
 
