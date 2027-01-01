@@ -371,10 +371,41 @@ function visitWrite(data){
 // browser) it runs at once; the checks in visitMark and visitUndo still hold.
 function visitLocked(work, done){
   var locks = typeof navigator !== "undefined" && navigator.locks;
-  if (!locks || !locks.request) { work(); if (done) done(); return; }
+  if (!locks || !locks.request || !locks.query) { try { work(); } finally { if (done) done(); } return; }
   var ran = false;
   function run(){ if (!ran) { ran = true; work(); } }
-  locks.request(VISIT_KEY, function(){ run(); }).catch(function(){ run(); }).then(function(){ if (done) done(); });
+  locks.request(VISIT_KEY, function(){
+    return visitArrived(locks).then(function(turn){ run(); return visitAnnounce(locks, turn + 1); });
+  }).catch(function(){ run(); }).then(function(){ if (done) done(); });
+}
+// The lock reaches the next window some milliseconds before what the last one
+// saved does (measured in Chromium, 7.96), and a change would be made on old
+// copies. So each turn is numbered: its number is saved after the copies, and
+// the window holds a lock with that number in its name. The next one waits until
+// it can read the highest number held. Two seconds is no lag any more (the
+// browser's data was cleared): it goes on with what it has.
+var VISIT_TURN = VISIT_KEY + "-turn", visitTurnEnd = null;
+function visitTurnRead(){ try { return Number(localStorage.getItem(VISIT_TURN)) || 0; } catch(e) { return 0; } }
+function visitArrived(locks){
+  return locks.query().then(function(all){
+    var last = all.held.reduce(function(n, l){ return l.name.indexOf(VISIT_TURN + "-") ? n : Math.max(n, Number(l.name.slice(VISIT_TURN.length + 1)) || 0); }, 0);
+    return new Promise(function(go){
+      var late = false;
+      // One timer for the end, not a count of looks: a hidden window's are slow.
+      (function look(){ if (late || visitTurnRead() >= last) go(Math.max(last, visitTurnRead())); else setTimeout(look, 5); })();
+      setTimeout(function(){ late = true; }, 2000);
+    });
+  });
+}
+function visitAnnounce(locks, turn){
+  try { localStorage.setItem(VISIT_TURN, String(turn)); } catch(e) { return; }    // nothing could be saved
+  return new Promise(function(held){
+    locks.request(VISIT_TURN + "-" + turn, function(){
+      if (visitTurnEnd) visitTurnEnd();
+      held();
+      return new Promise(function(end){ visitTurnEnd = end; });
+    }).catch(held);
+  });
 }
 // `was` with what `is` first says of it; `is` is one state, `was` may be several.
 function visitLearned(was, is){
@@ -471,6 +502,15 @@ function visitSharedNote(){
   if (VISIT.saved) try { rec = JSON.parse(localStorage.getItem(VISIT_REV_KEY) || "null"); } catch (e) { rec = null; }
   SHARE.rec = rec;                                 // cleared in the browser is cleared here
   return rec && typeof rec.id === "string" && typeof rec.rev === "string" && Array.isArray(rec.fresh) ? rec : {id: "", rev: "", fresh: [], dirty: false, sent: ""};
+}
+// What the file had when this computer last went on with it. Its rev is that of
+// its content, and a mark taken back brings the same one again, so each save
+// of a window here leaves a new value, too.
+var VISIT_SAVES_KEY = VISIT_REV_KEY + "-saves";
+function visitSharedAt(){
+  var saves = "";
+  try { saves = localStorage.getItem(VISIT_SAVES_KEY) || ""; } catch (e) {}
+  return saves + "/" + visitSharedNote().rev;
 }
 function visitSharedKeep(rec){
   SHARE.rec = rec;
@@ -587,16 +627,22 @@ function visitShare(){
     }).then(function(a){ clearTimeout(timer); return a; }, function(){ clearTimeout(timer); return {state: "away"}; });
   }
   function round(left){
+    var noted = visitSharedAt(), old = false;
     return ask().then(function(a){
       if (a.state !== "ok") return a.state === "off" ? "off" : "away";
       return new Promise(function(done){
         var step = null;
         visitLocked(function(){ try { take(); } catch (e) { step = null; } }, function(){
+          if (old) { done(left ? round(left - 1) : "away"); return; }
           if (!step) { done("away"); return; }        // never without an answer
           if (!step.send) { done("on"); return; }
           send();
         });
         function take(){
+          // Another window went on with the file while this one asked (an Undo,
+          // say): this answer may be older than that, so it asks again (7.96).
+          old = visitSharedAt() !== noted;
+          if (old) return;
           var now = new Date(), data = visitRead(now);
           step = visitRound(a, data.ack, visitSharedNote(), {rev: SHARE.rev, base: SHARE.base}, now);
           if (Object.keys(step.ack).some(function(id){ return !data.ack[id] || !visitSame(step.ack[id], data.ack[id]); })) {
@@ -615,6 +661,7 @@ function visitShare(){
             }
             if (b.state !== "ok") { done("away"); return; }
             visitLocked(function(){
+              try { localStorage.setItem(VISIT_SAVES_KEY, String(Math.random())); } catch (e) {}
               // Another window may have gone on with a later copy meanwhile.
               var rec = visitSharedNote();
               if (rec.rev !== a.rev || rec.id !== a.id) return;
@@ -771,7 +818,8 @@ function visitMark(rows, whole, when, shown){
   }
   // Not in the list, with no line that says so: it is in another list now, which
   // counts it from this mark on or did before, or it stays in this copy.
-  var lists = whole ? Object.keys(now).filter(function(id){ return open(id) && !visitApart(out.ack[id], now[id]); }) : [];
+  var lists = whole ? Object.keys(now).filter(function(id){ return open(id) && !visitApart(out.ack[id], now[id]) &&
+    (!shown || shown[id] && !visitApart(shown[id], now[id])); }) : [];     // named as not compared when it was chosen: nothing of it was shown
   function leaves(id, r){
     return rows.some(function(c){ return c.id === r && c.change.views.indexOf(id) >= 0; }) ||
       Object.keys(now).some(function(o){ return o !== id && now[o].n && now[o].n[r] !== undefined && (lists.indexOf(o) >= 0 || data.ack[o] && data.ack[o].n[r] !== undefined); });
@@ -808,10 +856,27 @@ function visitCopy(c, when){ return {at: c.at, via: c.via, rules: c.rules, by: c
 function visitRestarts(data, now){
   return Object.keys(now).filter(function(id){ return now[id].n && data.ack[id] && visitApart(data.ack[id], now[id]) && !visitOlder(data.ack[id], now[id]); });
 }
-function visitRestart(when){
+// `shown` is what the page had drawn when the person chose it: the lists it
+// named (restart), its load (taken) and its last check (base). If anything of
+// that is another by now, nothing starts again and it is said (7.96). With both
+// the same, the lists are, too: they follow from them (visitRestarts).
+function visitRestart(when, shown){
   var data = visitRead(when), now = VISIT.taken.now, out = {v: VISIT_VERSION, ack: Object.assign({}, data.ack), prev: Object.assign({}, data.prev), cur: Object.assign({}, data.cur)};
-  visitRestarts(data, now).forEach(function(id){ out.ack[id] = out.cur[id] = visitCopy(now[id], when); delete out.prev[id]; });
-  VISIT.undo = null;
+  var ids = shown.restart, base = shown.base || {};
+  if (!ids.length || VISIT.taken !== shown.taken ||
+      Object.keys(Object.assign({}, base, data.ack)).some(function(id){ return !base[id] || !data.ack[id] || !visitSame(base[id], data.ack[id]); })) {
+    VISIT.notes.refused = "New information arrived before the comparison could be reset. Review the affected lists and try again.";
+    return;
+  }
+  ids.forEach(function(id){
+    out.ack[id] = visitCopy(now[id], when);
+    // Another window may have a later load of it.
+    if (!out.cur[id] || !visitOlder(out.cur[id], now[id])) { out.cur[id] = out.ack[id]; delete out.prev[id]; }
+    // Marks in the other lists can still be taken back.
+    if (VISIT.undo) delete VISIT.undo[id];
+  });
+  if (VISIT.undo && !Object.keys(VISIT.undo).length) VISIT.undo = null;
+  VISIT.notes.refused = "";
   visitSharedChanged([], true);
   visitWrite(out);
 }
@@ -824,7 +889,9 @@ function visitStillMarked(left, now){
   var a = left.split("~"), b = now.split("~");
   return a.every(function(part, i){ return part === b[i] || i === 2 && part.split(",").indexOf("?") >= 0 || i === 4 && !part; });
 }
-function visitUndo(when){
+// `shown`: the marking whose Undo was on the page, if it is not the last one.
+function visitUndo(when, shown){
+  if (shown && shown !== VISIT.undo) { VISIT.notes.refused = "New data arrived before the marks could be taken back, so nothing was changed. Look at the list again."; return; }
   var undo = VISIT.undo, data = visitRead(when || new Date()), kept = 0, anew = false;
   VISIT.undo = null;
   if (!undo) return;
@@ -862,20 +929,25 @@ function changeSince(data, part){
   return all.length ? visitTime(all[0]) : "";
 }
 function visitNotes(){ return Object.keys(VISIT.notes).map(function(k){ return VISIT.notes[k]; }).filter(Boolean); }
-function actionChangeBarHtml(changes, result, x, alike){
+// restart: the lists its button would count from now, and no others (visitRestart).
+function actionChangeBarHtml(changes, result, x, alike, restart){
   var data = visitRead(new Date()), ack = changeSince(data, "ack"), prev = changeSince(data, "prev");
-  var apart = changes.apart.map(function(a){ return searchAllViewName(a.view) + " (" + a.why + ")"; });
+  function named(yes){
+    return changes.apart.filter(function(a){ return (restart.indexOf(a.view.id) >= 0) === yes; }).map(function(a){ return searchAllViewName(a.view) + " (" + a.why + ")"; }).join(", ");
+  }
+  var apart = named(false), again = named(true);
   return '<label class="fb-field">Compared With <select id="actSince">' +
       '<option value="ack"' + (x.since !== "prev" ? " selected" : "") + '>My Last Check' + (ack ? ", " + esc(ack) : "") + '</option>' +
       '<option value="prev"' + (x.since === "prev" ? " selected" : "") + (prev ? "" : " disabled") + '>The Load Before' + (prev ? ", " + esc(prev) : "") + '</option></select></label>' +
     (x.since === "prev" ? '' : result.rows.length ? '<button type="button" class="fb-btn" id="actSeen">Mark ' + (result.rows.length === 1 ? "1 Record" : "All " + fmtCount(result.rows.length) + " Matching Records") + ' As Seen</button>' : '') +
     (VISIT.undo && x.since !== "prev" ? '<button type="button" class="fb-link" id="actUnseen">Undo</button>' : '') +
-    '<span class="act-asof">' + (apart.length ? 'Not compared: ' + esc(apart.join(", ")) + '. ' : '') + 'Issued Permits is not compared.' +
+    '<span class="act-asof">' + (again ? 'Not compared until counted from now: ' + esc(again) + '. ' : '') + (apart ? 'Not compared: ' + esc(apart) + '. ' : '') +
+      (x.since === "prev" && VISIT.taken && visitRestarts(data, VISIT.taken.now).length ? 'To count a list from now, choose My Last Check. ' : '') + 'Issued Permits is not compared.' +
       (alike && alike.length ? ' Not told apart: ' + esc(alike.join("; ")) + '.' : '') +
       (VISIT.saved ? '' : ' Changes can be reviewed now, but this browser could not save the comparison: it lasts until the page closes.') +
       (SHARE.state === "away" ? ' Your last check on other computers cannot be reached now; this computer\'s is used.' : '') + '</span>' +
     visitNotes().map(function(t){ return '<strong class="act-visit-note" role="status">' + esc(t) + '</strong>'; }).join("") +
-    (VISIT.taken && visitRestarts(data, VISIT.taken.now).length ? '<button type="button" class="fb-link" id="actRestart">Count These Lists From Now</button>' : '');
+    (restart.length ? '<button type="button" class="fb-link" id="actRestart">Count These Lists From Now</button>' : '');
 }
 function actionChangeKindsHtml(result, x){
   var kinds = CHANGE_KINDS.filter(function(k){ return result.kinds[k.id] || x.kind === k.id; });

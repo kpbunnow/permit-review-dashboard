@@ -320,6 +320,19 @@ module.exports = async function (scenario, origin) {
     assert.deepEqual(await listed(q), [id]);
     await p.locator("#actSearch").fill(""); await rowsOf(p, 1);
     assert.deepEqual(await listed(p), [id]);
+    // The same again and again: the lock passes on faster than what was saved.
+    for (let again = 0; again < 4; again++) {
+      await q.locator("#actUnseen").click(); await rowsOf(q, all); await rowsOf(p, all);
+      await p.locator("#actSearch").fill(id); await rowsOf(p, 1);
+      await p.locator("#actSeen").click(); await focused(p); await rowsOf(q, all - 1);
+      await hold();
+      await p.locator("#actUnseen").click(); await waiting(1);
+      await q.locator("#actSeen").click(); await waiting(2);
+      await free();
+      await rowsOf(q, 1);
+      assert.deepEqual(await listed(q), [id], "again " + again);
+      await p.locator("#actSearch").fill(""); await rowsOf(p, 1);
+    }
     // Its own Undo brings back what it marked, and nothing twice.
     await q.locator("#actUnseen").click(); await rowsOf(q, all); await rowsOf(p, all);
     // New data while the mark waits: nothing is marked, and it is said.
@@ -330,6 +343,68 @@ module.exports = async function (scenario, origin) {
     await q.waitForFunction(() => /New data arrived while you marked, so nothing was marked/.test(document.getElementById("actChange").textContent));
     await rowsOf(q, all);
     await q.close(); await third.close();
+  });
+
+  // V795-01: The Load Before names other lists than My Last Check would count
+  // from now, so nothing can be counted from there.
+  await scenario("Action Center: only the lists named under My Last Check are counted from now", async p => {
+    const xml = require("fs").readFileSync(require("path").join(__dirname, "../tests/fixtures/issuance_cases_answer.xml"), "utf8"), id = "BLDRES-2099-00002";
+    let minute = 0;
+    // This share of the records, spread over them, and always the one that is paid.
+    const cut = (share, paid) => { const ids = [...new Set([...xml.matchAll(/<Details [^>]*RecordID="([^"]+)"/g)].map(m => m[1]))], keep = new Set(ids.filter((_, i) => i * 37 % 100 < share * 100).concat(id));
+      return [xml.replace(/<Details [^>]*RecordID="([^"]+)"[^>]*>/g, (r, one) => !keep.has(one) ? "" : one === id && paid ? r.replace(/ Balance="[^"]*"/, ' Balance="0"') : r), 7]; };
+    const load = async a => { p.answers["db/issuance"] = a; await p.clock.setFixedTime(new Date(D.TODAY.getTime() + ++minute * 6e4)); await p.locator("#refreshBtn").evaluate(e => e.click()); await quiet(p); await settled(p); };
+    const bar = () => p.locator("#actChange").innerText(), paidRow = () => p.locator('#actBody tbody tr[data-record-id="' + id + '"]').count();
+    const press = async sel => { await p.locator(sel).click(); await p.waitForFunction(() => document.activeElement.id === "actCount"); };
+    await start(p, {"db/issuance": cut(1)}); await open(p); await load(cut(1));
+    await load(cut(.74)); await load(cut(.47, true));
+    await card(p, "changed").click();
+    assert.match(await bar(), /Not compared until counted from now: [^.]*Online Permits \(it is much shorter/);
+    const list = async () => /Not compared until[^]*?\./.exec(await bar())[0], named = await list();
+    await p.locator("#actSince").selectOption("prev");
+    assert.equal(await paidRow(), 1, "the payment shows against the load before");
+    assert.doesNotMatch(await bar(), /Online Permits \(/);
+    assert.match(await bar(), /To count a list from now, choose My Last Check/);
+    assert.equal(await p.locator("#actRestart").count(), 0);
+    const kept = () => p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("permit-dash-visit-2")).ack));
+    const before = await kept();
+    await load(cut(.74, true));
+    await p.locator("#actSince").selectOption("ack");
+    assert.equal(await kept(), before);
+    assert.equal(await paidRow(), 1, "and is still there in My Last Check");
+    // Chosen there, with the lists named: it works, and only for those.
+    await load(cut(.47, true));
+    assert.equal(await list(), named);
+    await press("#actRestart");
+    assert.doesNotMatch(await bar(), /counted from now/);
+    const was = JSON.parse(before), is = JSON.parse(await kept());
+    const names = {issue: "Online Permits", plan: "Building Code", zon: "Zoning", sign: "Sign/Letter", hist: "Historic", co: "Certificate Of Occupancy", lu: "Site Plan"};
+    for (const v of Object.keys(was)) assert.equal(is[v].at !== was[v].at, !!names[v] && named.includes(names[v] + " ("), v);
+  });
+
+  // V795-02: the same button while the browser's lock is held elsewhere.
+  await scenario("Action Center: a start that waited while data arrived is refused, and says so", async p => {
+    await start(p); await open(p);
+    let minute = 0, nth = 0;
+    const load = async () => { await p.clock.setFixedTime(new Date(D.TODAY.getTime() + ++minute * 6e4)); await p.locator("#refreshBtn").evaluate(e => e.click()); await quiet(p); await settled(p); };
+    const all = p.answers["db/certificates"], third = await p.context().newPage();
+    await third.goto(origin + "/version");
+    await load();
+    p.answers["db/certificates"] = [all[0].replace(/<Details [^>]*>/g, r => nth++ % 6 ? "" : r), all[1]]; await load();
+    await card(p, "changed").click();
+    assert.match(await p.locator("#actChange").innerText(), /until counted from now: Certificate Of Occupancy \(/);
+    const kept = () => p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("permit-dash-visit-2")).ack)), before = await kept();
+    await third.evaluate(() => new Promise(got => navigator.locks.request("permit-dash-visit-2", () => { got(); return new Promise(r => { window.free = r; }); })));
+    await p.locator("#actRestart").click();
+    await p.locator("#actRestart").click();      // the second is not taken
+    await load();
+    await third.evaluate(() => window.free());
+    await p.waitForFunction(() => /New information arrived before the comparison could be reset/.test(document.getElementById("actChange").textContent));
+    assert.equal(await kept(), before);
+    await p.locator("#actRestart").click();
+    await p.waitForFunction(() => !document.getElementById("actRestart"));
+    assert.doesNotMatch(await p.locator("#actChange").innerText(), /New information arrived/);
+    await third.close();
   });
 
   // D-136: the answers of serve_dashboard.last_check_answer, on one kept file.
@@ -344,7 +419,7 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(Object.keys(b).sort(), ["lists", "rev"]);
       for (const l of b.lists) assert.deepEqual(Object.keys(l).sort(), ["at", "by", "n", "rules", "seen", "via", "view"]);
       if (b.rev !== file.rev) return r.fulfill({status: 409, contentType: "application/json", body: '{"state":"changed"}'});
-      file.rev = String(++file.saves).padStart(64, "0"); file.lists = b.lists;
+      file.saves++; file.lists = b.lists; file.rev = require("crypto").createHash("sha256").update(JSON.stringify(b.lists)).digest("hex");
       return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev, id: "f"})});
     });
     let n = 0;
@@ -395,6 +470,43 @@ module.exports = async function (scenario, origin) {
       await q.evaluate(() => localStorage.removeItem("permit-dash-visit-2"));
       await q.clock.setFixedTime(at(30)); await q.reload(); await quiet(q); await open(q); await shows(q, all - 3);
       await load(p, 31); await shows(p, all - 3);
+      // A second window here asks for the file and gets its answer late: what
+      // the first one took back meanwhile stays taken back (7.96).
+      const w = await p.context().newPage();
+      await start(w, p.answers); await open(w); await load(w, 31); await shows(w, all - 3);
+      await p.waitForTimeout(300);
+      // `during`: the mark, too, comes while it asks, so the file is at the end
+      // what it was before (the same rev).
+      for (const during of [false, true]) {
+        const mark = async () => { s = file.saves; await markOne(p); await saved(s + 1); await shows(w, all - 4); await p.waitForTimeout(300); };
+        const before = file.rev;
+        let read, free, took = false, body = "";
+        const reads = new Promise(r => { read = r; }), held = new Promise(r => { free = r; });
+        if (!during) { await mark(); read(); }
+        await w.route("**/last_check.json", async r => {
+          if (took || r.request().method() !== "GET") return r.fallback();
+          took = true; await reads;
+          body = JSON.stringify({state: "ok", rev: file.rev, id: "f", lists: file.lists});
+          await held;
+          return r.fulfill({contentType: "application/json", body});
+        });
+        await load(w, during ? 33 : 32); await until("asked", async () => took);
+        if (during) { await mark(); read(); }
+        await until("read", async () => body);
+        s = file.saves; await p.locator("#actUnseen").click(); await saved(s + 1); await shows(w, all - 3); await p.waitForTimeout(300);
+        if (during) assert.equal(file.rev, before);
+        // Not for a moment either: the next answer would hide that it was wrong.
+        await w.evaluate(() => {
+          const put = window.put = window.put || Storage.prototype.setItem, key = "permit-dash-visit-2", ack = raw => JSON.stringify(Object.values(JSON.parse(raw).ack).map(c => c.n)), now = ack(localStorage.getItem(key));
+          window.wrong = 0;
+          Storage.prototype.setItem = function(k, v) { if (k === key && ack(v) !== now) window.wrong++; return put.call(this, k, v); };
+        });
+        s = file.asked; free(); await until("asked again", async () => file.asked > s);
+        await p.waitForTimeout(500);
+        assert.equal(await w.evaluate(() => window.wrong), 0, "the late answer is not used, during " + during);
+        await shows(w, all - 3); await shows(p, all - 3);
+        assert.doesNotMatch(await w.locator("#actChange").innerText(), /cannot be reached now/);
+      }
     } finally { await other.close(); }
     // Nothing but numbers and codes: no address, contact or name of anybody.
     assert.ok(!/Example|@|555-01/.test(JSON.stringify(file.lists)));

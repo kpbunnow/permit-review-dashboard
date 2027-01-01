@@ -81,9 +81,10 @@ Result: ______  Findings: ______________________________
 2. Later the same day, after somebody has worked in Accela, select **Refresh Data**.
 3. Check 5 changes in Accela. Close the dashboard, open it again, and look again.
 4. Open the dashboard in a second window. Mark one record in each window, then select **Undo** in one.
-5. Mark one record in the first window. Select **Undo** there, then at once **Mark All** in the second.
+5. If a list is named as "not compared until counted from now": note the names, choose **The Load Before** (the button must go), go back to **My Last Check** and select it. Only the named lists start again. Tick here if none was named: ____
+6. Mark one record in the first window. Select **Undo** there, then at once **Mark All** in the second.
 
-Expected: each change is real. The list is still there after a restart, until you mark it as seen. Undo brings back only the record marked in that window. In step 5 no record disappears that the second window did not show when you selected Mark All.
+Expected: each change is real. The list is still there after a restart, until you mark it as seen. Undo brings back only the record marked in that window. In step 6 no record disappears that the second window did not show when you selected Mark All.
 Result: ______  Findings: ______________________________
 
 ### A9. Daily Briefing

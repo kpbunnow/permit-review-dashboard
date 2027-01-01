@@ -597,6 +597,22 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
 
+## 7.96 Counting lists from now
+
+The maintainer's directive of December 31, 2026: V795-01 and V795-02, both with sharing off, too. Reproduced on 08edfac in the browser and with the page's functions before the change. No feature, no staff package.
+
+| Finding | On 7.95 | Now |
+|---|---|---|
+| V795-01, lists started that were not named | confirmed: the names came from the comparison chosen, the lists from the last check; a payment not seen was lost | one calculation for both; the button is only under My Last Check; lists that can be started are named apart |
+| V795-02, a start that waited changed its target | confirmed: it worked out its lists when it ran | it runs only if the load, the last check and the lists are those that were drawn; else it changes nothing and says so |
+
+- The same fault next to them, corrected: Mark All could take a list that was named as not compared when it was selected and could be compared when it ran; Undo could take back another marking than the one shown; a start took away the Undo of marks in other lists, and could replace a later load of another window. A double click no longer runs twice.
+- Found by V, older than 7.95: the browser passes its lock to the next window some milliseconds before what the last window saved, so a mark or a start chosen in two windows at once could be made on an old copy and take away an Undo without a word. Each turn is numbered now, and a window waits until it can read the last one (`visitArrived`).
+- Found by V, only with sharing on, in 7.95 too: an answer of the file that came after another window had taken a mark back put the mark on again until the next refresh. Such an answer is not used now; the window asks again.
+- Known limits: a window closed within milliseconds of saving, and a 7.95 window still open beside a 7.96 one, have no number to wait for.
+- Decided by the coordinator: any change of the last check, also in another list, refuses a start that waits. Selecting it again is one click; a wrong start cannot be taken back.
+- Not tested: a real Windows share (A15).
+
 ## 7.95 Corrections after an independent review of 7.94
 
 The maintainer's directive of December 31, 2026: V794-01 to V794-06. Each was reproduced on 14f4fe8 before the change. No other feature, no staff package. Closes TRIAL-177-P.
@@ -614,6 +630,8 @@ The maintainer's directive of December 31, 2026: V794-01 to V794-06. Each was re
 - V held the first version, twice right: a mark also covered what the page could not know at that moment (a balance or a person not reported), so a payment reported later was lost, on 7.94 too; and a file written by a clock more than a day ahead was thrown away. Both fixed, with a second random test of single loads and marks whose judge knows only what the page said. V held the second version for two defects of that repair: Mark All could make a list look "much shorter" than its copy when permits had moved to another list, and a record new in a list with its identity in doubt could not be marked. The random test then found that a window from before an update could write its Undo into the list the new version had started. A clock now counts as wrong from ten minutes ahead, not a day.
 - The random test compares what the page would show, not the stored bytes: three computers with two windows each, payment, hold, person, agency reviews and listing changing independently, with lost, late and refused saves, deleted files, cleared browsers, clocks apart and versions mixed. 800 histories in each run; 300,000 once on the final rules.
 - Decided by the coordinator: the comparison starts again once for everybody, because the old copies hold words and one state only. A record whose number has an unusual form is compared on its computer and not shared. After six different starting points a record shows as New.
+- Two copies that are together longer than 8,000 records were joined and then dropped at the next start; each computer now keeps its own.
+- [#458](https://github.com/kpbunnow/permit-review-dashboard/pull/458) merged at `08edfac` after three holds by the reviewer. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53050110983/job/164273974892).
 - Accepted: records may show again after a join, a deleted file or an update. That is the rule for every doubt.
 - The merge check held it once: the test of a path that comes to mean another folder was skipped on Windows. It now uses a junction there and runs.
 - Not tested: a real Windows share with two computers and two accounts (A15 of the [checklist](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md)).

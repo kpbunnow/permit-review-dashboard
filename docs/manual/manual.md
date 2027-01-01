@@ -177,7 +177,8 @@ load, so it is added when you select **Load Issued Permits**.
 - A list is compared only when its data is current. The page names the lists it
   did not compare. If a list is empty, much shorter or much longer than before,
   has mostly other records, or came another way, check it. Then
-  **Count These Lists From Now** starts it again. [Issued Permits](#issued-permits) is never compared. "No longer
+  **Count These Lists From Now** starts it again. It is there only with **My Last
+  Check**, and counts only the lists named as "not compared until counted from now". [Issued Permits](#issued-permits) is never compared. "No longer
   listed" means only that: Accela has the reason.
 - The **Daily Briefing** line gives the few numbers worth a look now. Select a
   number to see its records. It also says how many lists were not compared. **Choose** picks the numbers you want. **Hide Until
