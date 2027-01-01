@@ -5,7 +5,7 @@
 Site Plan Review only.
 
 - **Waiting On Applicant.** A record in LM Agency Verification now says Waiting On Applicant when every open agency waits for the applicant and nobody at the City has other open work on it. It is counted under Revisions Needed. Before, it said Ready To Review and looked like work for the City. Accela's own status stays in Full Details.
-- **LM Ready To Advance counts only agencies that were asked.** Accela lists about 20 agencies on every record. Those it never activated, with no status, are no longer counted, so a record can be ready, or have one agency remaining, when the others are done. Full Details says how many are left out. An inactive agency that has a status is still listed in Check LM Workflow.
+- **LM Ready To Advance counts only agencies that were asked.** Accela lists about 20 agencies on every record. Those it never activated, with no status, are no longer counted, so a record can be ready, or have one agency remaining, when the others are done. Full Details says how many are left out. An inactive agency that has a status, a comment or a person who acted on it is still listed in Check LM Workflow.
 - **Electrical Review and Signing And Marking** are part of Traffic Engineering's own review. Left open with nobody assigned, they are no longer listed or counted as work of their own; Full Details names them. With a person assigned, or as a record's only open task, they are shown as before.
 - The last check of the Site Plan list in the Action Center starts again once.
 

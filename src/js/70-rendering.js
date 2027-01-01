@@ -1120,6 +1120,7 @@ function buildSearchBlob(p, contacts, designers){
       // and rows in the other view that do not. Their Queue list has the choice.
       if (track === "lu") parts.push(noStaffText(track, task.rev, task.status, task.cat));
       if (task.assignment !== "unknown" && task.rev) parts.push(task.rev);
+      if (task.sub === SUB_LM_APPLICANT) parts.push(task.sub);   // the row's own words (D-138)
       if (track === "iss" || track === "itk") {
         parts.push(taskStatusText(track, task.status, task.sub, task.recordStatus), onlineAction(task));
       } else if (!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");

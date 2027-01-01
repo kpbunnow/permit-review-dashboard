@@ -444,6 +444,22 @@ test('D-138: waiting is never said of a record with unknown work, and the traffi
   for (const [why, extra] of [['activity unknown', row('Planning Review', ask, '', 'N')], ['completion unknown', row('Planning Review', ask, 'Y', '')],
     ['no status', row('Planning Review', '', 'Y', 'N')], ['no name', row('', ask, 'Y', 'N')],
     ['a second agency with no flags', row('Fire Prevention', ask, '', '', LM)]]) assert.equal(made(base.concat(extra)).r.waiting, false, why);
+  // V's review of 8.03: a missing flag proves nothing, whatever the status says.
+  for (const [why, extra] of [['Withdrawn, no flags', row('Planning Review', 'Withdrawn', '', '')], ['inactive, completion unknown', row('Planning Review', ask, 'N', '')],
+    ['an agency with no status and completion unknown', row('Parks Division', '', 'N', '', LM)],
+    ['an agency somebody acted on', row('Parks Division', '', 'N', 'N', LM, {ActionBy: 'Sam Test'})],
+    ['an agency with a comment', row('Parks Division', '', 'N', 'N', LM, {Comments: 'Synthetic note'})],
+    ['a traffic step with its approver', row('Electrical Review', 'Approved', 'Y', 'N', STEP, {ActionBy: 'Sam Test'})]]) {
+    const on = made(base.concat(extra)); assert.equal(on.r.waiting, false, why);
+    if (extra.ParentTask !== LM) continue;
+    const done = made([base[0], row('Fire Prevention', 'Approved', 'N', 'Y', LM), extra]);
+    assert.deepEqual([done.r.ready, done.r.check, done.r.total, done.r.completed], [false, true, 2, 1], why);
+  }
+  assert.equal(made([row(LM, 'Revision Received', 'Y', 'N'), base[1]]).r.waiting, false, 'the parent has a revision');
+  const w = made(base); w.D.STATE.byId = new Map([[w.p.record_id, w.p]]);
+  assert.match(w.D.recordSearchText(w.p), /waiting on applicant/i);
+  assert.ok(!w.D.workQualityIssues(w.p).some(i => i.kind === 'assignment'), 'nothing to assign while the applicant has it');
+  assert.ok(made([row(LM, 'In Review', 'Y', 'N'), row('Fire Prevention', 'In Review', 'Y', 'N', LM)]).r.waiting === false);
   assert.equal(made(base.map(r => Object.assign({}, r, {RecordStatus: 'Closed'}))).r.waiting, false, 'closed');
   const steps = made(base.concat(row('Electrical Review', '', 'Y', 'N', STEP), row('Signing and Marking', '', 'Y', 'N', STEP)));
   const html = steps.D.drawerHtml(steps.p, 'landuse');

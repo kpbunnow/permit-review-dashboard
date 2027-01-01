@@ -313,10 +313,10 @@ function landUseTaskOpen(task){
 // Electrical Review and Signing and Marking was made the same day as one on
 // Traffic Engineering Review, and 92% stayed open after the agency round was
 // over. So an open one under that review that names nobody is no work of its
-// own. One with a person, or outside that review, still is.
+// own. One with a person (also who approved it), or outside that review, still is.
 function landUseTrafficStep(t){
   var steps = CONFIG.LAND_USE.TRAFFIC_STEPS;
-  return taskOutstanding(t) && !t.reviewer && steps.TASKS.indexOf(collapse(t.task)) >= 0 && collapse(t.parent).indexOf(steps.PARENT) >= 0;
+  return taskOutstanding(t) && !t.reviewer && !approvalAssignee(t.status, t.reviewer, t.actionBy) && steps.TASKS.indexOf(collapse(t.task)) >= 0 && collapse(t.parent).indexOf(steps.PARENT) >= 0;
 }
 // Left out only beside other open work, so no record leaves the list.
 function landUseSpareStep(t, p){
@@ -331,8 +331,12 @@ function landUseSpareStepsText(p){
 // D-140: Accela lists about 20 agencies on every record and activates those
 // that are asked. 5,923 of 5,930 finished rounds (January 1, 2027) still had
 // some that were never active and have no status: they were not needed. One
-// that is inactive with a status was active once, and is still to be checked.
-function landUseNeverActive(t){ return taskSetAside(t) && !clean(t.status); }
+// that is inactive with a status was active once, and is still to be checked;
+// so is one somebody acted or commented on, or whose completion is not known.
+// A status date proves nothing: Accela gives nearly every one of them a date.
+function landUseNeverActive(t){
+  return taskSetAside(t) && t.completionKnown === true && !clean(t.status) && !t.actionBy && !clean(t.comments);
+}
 
 function landUseRecordOpen(p){ return collapse(p.lu_record_status) !== "closed"; }
 
@@ -382,10 +386,13 @@ function landUseReadiness(p){
   // D-138: nobody at the City has open work on the record: every open task
   // but the parent itself and Traffic Engineering's steps waits for the applicant.
   // A task whose flags are missing may be City work, so it is never waiting.
+  // Nor is a record whose parent itself says that a revision was received.
   var work = tasks.filter(function(t){
-    return t !== parent && !taskCompleted(t) && !taskSetAside(t) && !landUseTrafficStep(t) && !STATUS_INACTIVE[collapse(t.status)];
+    if (t === parent || taskCompleted(t) || landUseTrafficStep(t)) return false;
+    return !t.activityKnown || !t.completionKnown || (t.active && !STATUS_INACTIVE[collapse(t.status)]);
   });
   var waiting = open && !!parent && !problems.length && !inactive.length && unfinished.length > 0 &&
+    landUseStatusCategory(parent)[1] !== SUB_REV_RECEIVED &&
     work.every(function(t){ return landUseTaskOpen(t) && landUseStatusCategory(t)[0] === CAT_ON_APPL; });
   // D-18: with no unfinished parent, an agency that is open again, or a
   // parent Accela marks complete but has not moved on. Both are listed in

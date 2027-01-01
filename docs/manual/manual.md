@@ -675,7 +675,7 @@ Site Plan shows age but has no formal deadline or overdue colours.
 This alert appears when **LM Agency Verification is active and unfinished**,
 at least one agency was activated, and **every activated agency is explicitly
 marked complete**. Accela lists about 20 agencies on every record. Those it never
-activated, with no status, are not counted; **Full Details** says how many. Approved-looking text alone is not enough. An agency marked
+activated, with no status, comment or person who acted on them, are not counted; **Full Details** says how many. Approved-looking text alone is not enough. An agency marked
 Not Required or Withdrawn counts only when Accela marks its task complete.
 
 **Full Details** also says **All agencies complete since** and a date: the
@@ -686,7 +686,7 @@ date.
 
 The LM count shows how many activated agencies are complete. Choose
 **Check LM Workflow** in Queue to find records with missing or conflicting
-details or an unfinished subtask that is inactive but has a status. Open **Full Details** for the reason.
+details or an unfinished subtask that is inactive but shows a status, a comment or a person who acted on it. Open **Full Details** for the reason.
 The queue also lists records with these flags:
 
 | Flag on the row | What it means |
