@@ -638,6 +638,13 @@ The maintainer's program of January 1, 2027: [#464](https://github.com/kpbunnow/
 
 **Development freeze**, declared by the maintainer in the same directive, from this release candidate on. Work is limited to confirmed release-blocking defects, findings of the City computer checks, deployment and installation problems, and explicit requests of the maintainer. The next cycle starts from real staff use.
 
+## 8.04 The release candidate after the first answers
+
+- 8.03 ([#469](https://github.com/kpbunnow/permit-review-dashboard/pull/469), `b11f7cf`, D-138 to D-140) and 8.04 ([#470](https://github.com/kpbunnow/permit-review-dashboard/pull/470), `e11ad3f`, D-141) merged on January 1, 2027, each as the maintainer asked, after an independent review and every check. [GitHub's run of `main`](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53217972641) passed and built the ZIP; its program files are the same.
+- Packages from that commit, handed over the same day as asked: production (SHA-256 `7cc28adf22b28eecb86fdda0ae00ced7414f78ce88d459bb5d5f5968035faffe`), test (`ab1c33c07e4e3f444fe300b990c8a19ad4b790f5839d40ce0bed2a288f962735`), SQL kit (`1b2743cc600da184b1dcb234eeec3b6bb312828e4236a181a2d530c7121715e6`). Shared last checks are off.
+- Rehearsed with made-up files: 7.58 and 8.02 to 8.04, a damaged copy refused, back, and forward again.
+- Not done: everything on a City computer ([checklist](../acceptance/RELEASE_CANDIDATE_ACCEPTANCE.md)), and publishing. Staff confirm D-138 to D-140 on January 5, 2027.
+
 ## 8.02 The release candidate
 
 - [#467](https://github.com/kpbunnow/permit-review-dashboard/pull/467) merged at `53e1b08` on January 1, 2027, as the maintainer asked: "merge 467 and build the 8.02 package once the checks pass". [GitHub's run of `main`](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53200468623) passed and built the ZIP; its program files are the same.
