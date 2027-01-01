@@ -390,8 +390,10 @@ function visitArrived(locks){
   return locks.query().then(function(all){
     var last = all.held.reduce(function(n, l){ return l.name.indexOf(VISIT_TURN + "-") ? n : Math.max(n, Number(l.name.slice(VISIT_TURN.length + 1)) || 0); }, 0);
     return new Promise(function(go){
-      var tries = 0;
-      (function look(){ if (visitTurnRead() >= last || ++tries > 400) go(Math.max(last, visitTurnRead())); else setTimeout(look, 5); })();
+      var late = false;
+      // One timer for the end, not a count of looks: a hidden window's are slow.
+      (function look(){ if (late || visitTurnRead() >= last) go(Math.max(last, visitTurnRead())); else setTimeout(look, 5); })();
+      setTimeout(function(){ late = true; }, 2000);
     });
   });
 }
