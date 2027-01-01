@@ -65,7 +65,7 @@ test('unknown assignment stays unknown: shown as last action, never owned', () =
   assert.match(next, /You acted last on Building Code Review; its current assignment is not reported/);
   assert.match(D.workNext(p, tasks, 'Someone Else'), /Current assignment is not reported/);
   const drawer = D.drawerHtml(p, 'plan');
-  assert.match(drawer, /<dt>Assigned To<\/dt><dd><span class="kv-none">Not reported<\/span> <span class="kv-dept">\(last action by Previous Actor\)<\/span><\/dd>/);
+  assert.match(drawer, /<dt>Assigned To<\/dt><dd><span class="kv-none">Not Reported<\/span> <span class="kv-dept">\(last action by Previous Actor\)<\/span><\/dd>/);
 });
 
 test('an approved task without a live assignee uses its approval actor', () => {

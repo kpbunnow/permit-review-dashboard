@@ -221,6 +221,42 @@ Key domain rules (all in `CONFIG` or near the top of the script):
 Per-user state (theme, saved filters, email mode, Accela module)
 lives in `localStorage`, always wrapped in `try/catch`.
 
+### Who decides what about a record
+
+Each question has one answer, worked out in one place (ARCH-02, 8.00). A row,
+Full Details, Copy list, Search, the Action Center, Changed and the Daily
+Briefing ask for it; none of them works it out again.
+
+| Question | Asked of | In |
+|---|---|---|
+| Which view lists it | `inReviewType`, `searchAllViewsFor`, `RECORD_SELECTORS` | 15, 82, 32 |
+| Which of its tasks is meant | `defaultTask`, `selectedTask` | 36 |
+| Is a task finished, active, outstanding | `taskCompleted`, `taskActive`, `taskOutstanding` | 31 |
+| Its status, in words | `taskStatusText` | 35 |
+| Who is responsible; who acted last | `taskOwner` (with its state) | 35 |
+| The name in the Staff column | `taskStaff`, then `noStaffText` | 35, 70 |
+| What to do next, and why | `recordDecision`, over the rules in `83` and `83a` | 83 |
+| What holds up issuance (balance, holds, professional, building permit) | `issuanceVerdict`, `issuanceReasons` | 59 |
+| What holds up a certificate | `certificateVerdict` | 59i |
+| Which other reviews it waits on | `blockingReviews` | 35 |
+| Is a Site Plan record ready to advance | `landReadinessFor` | 36 |
+| What its age counts from | `recordClock` | 36 |
+| Is its report current and whole | `reportFreshness`, `viewCompleteness` | 57 |
+| Who can be emailed, and with which message | `contactRowsInOrder`, `emailChoices` | 59b, 73 |
+
+Differences that are meant:
+- The Staff column can name the last person who acted; `taskOwner` never calls
+  that person responsible. Tracks with `assigneeOnly` show assignees only.
+- One record can ask different things in different views. The open view answers
+  first. Where it asks nothing, the other views that list the record do.
+- The Issued Permits list has no recommendation of its own; its six queues do.
+- "Waiting On" (the applicant, another review) is shown in place of a next
+  step, unless the applicant is overdue or the data is in doubt.
+
+`tests/js/view-coverage.test.js` opens every synthetic record from every view,
+with current data, old data and two records under one number, and holds Full
+Details to the Action Center.
+
 ## Contact email
 
 Use [Email Template Studio](EMAIL_TEMPLATE_STUDIO.md) for every message staff can choose

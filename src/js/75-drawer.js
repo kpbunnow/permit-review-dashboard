@@ -119,7 +119,7 @@ function reviewsTableHtml(p, rt, only, short){
       '<td data-label="Age"><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + age.limit) + '">' +
         (t.days === null || t.days === undefined ? '<span aria-hidden="true">\u2014</span>' : esc(String(t.days))) +
         '<span class="visually-hidden"> (' + esc(u.text) + ')</span></span></td>' +
-      '<td class="rd-cmt" data-label="Latest Comment">' + (t.comments ? (t.track === "iss" || t.track === "itk" ? issuanceTextHtml(p, t.comments) : linkedTextHtml(t.comments, p.record_id)) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td class="rd-cmt" data-label="Latest Comment">' + (t.comments ? issuanceTextHtml(p, t.comments) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
   return rows
@@ -173,13 +173,13 @@ function assignedSinceHtml(t){ return t.assignedDate ? ' <span class="kv-dept">s
 // Other active instances of the same review (roadmap R10) are listed, never
 // dropped, and the last actor is shown when that is not the assignee.
 function reviewPersonHtml(t){
-  // Intake is a record track (REVIEW_TRACKS.itk), but its task has an assignee.
-  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return '<span class="kv-none">Not applicable</span>';
+  var owner = taskOwner(t).state;
+  if (owner === "none" || owner === "team") return '<span class="kv-none">Not applicable</span>';
   var html;
   if (t.assignment === "conflict") {
     html = '<span class="kv-none">Check Assignment In Accela</span>' + (t.rev ? '<span class="rd-sub">Reported: ' + esc(t.rev) + assignedSinceHtml(t) + '</span>' : '');
   } else if (t.assignment === "unknown") {
-    html = '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
+    html = '<span class="kv-none">Not Reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
   } else {
     // 6.32 (staff request): with nobody assigned the last actor's name leads,
     // marked as the last action; "(from approval)" is no longer shown.
@@ -332,34 +332,28 @@ function drawerBalances(p, t){
 
 // {label, html}: the next step in the words the page already uses and what holds
 // it up; else the applicant or the other review this one waits on; else null.
-function followUpNow(p, t){
-  var f = drawerFinding(p, {track: ""}, t);
-  return !!f && f.action === FOLLOW_UP_ACTION;
-}
+// `found` is the record's decision (recordDecision); no step is decided here.
 var DRAWER_WAITING = { applicant: "The applicant", pickup: "The applicant" };
-function decisionNext(p, t){
-  var verdict = issuanceVerdict(p), label = "Next Step", next, more = "";
+function decisionNext(p, t, found){
+  var verdict = issuanceVerdict(p), label = "Next Step", next = found ? found.action : "", more = decisionDoubtHtml(found), doubt = !!more;
+  if (found && found.action === INTEL_IDENTITY_ACTION) verdict = null;   // it would say the same again
   if (t.track === "iss") {
-    next = onlineAction(t);
-    more = drawerIssuanceSub(p, verdict && verdict.sub === SUB_ISS_READY ? verdict.text : t.comments);
+    more += drawerIssuanceSub(p, verdict && verdict.sub === SUB_ISS_READY ? verdict.text : t.comments);
     verdict = null;
   } else if (t.track === "itk") {
-    next = onlineAction(t);
-    more = drawerSub("Intake still open");
+    more += drawerSub("Intake still open");
     verdict = null;                          // said as open work (drawerIssuanceHtml)
   } else if (verdict && t.cat === CAT_READY) {
     // The queue's own action when its evidence is here; the full sentence below.
-    var iss = tasksFor(p, "iss")[0];
-    if (iss) next = onlineAction(iss); else { next = verdict.text; verdict = null; }
+    if (!doubt && !(found && found.task.track === "iss")) { next = verdict.text; verdict = null; }
   } else {
     var owner = stageOwner(t.cat, t.sub, t.track), wait = owner === "done" ? blockingReviews(p, t.track) : [];
-    next = DRAWER_WAITING[owner] || (wait.length ? "Other review" : "");
-    more = drawerSub(wait.join("; "));
+    var on = DRAWER_WAITING[owner] || (wait.length ? "Other review" : "");
     // The City's own work is not said to wait on the City (staff, 5.47).
-    // An overdue applicant is staff work: the same words as the Action Center.
-    // Like it, only while the review's report is current.
-    if (owner === "applicant" && applicantLate(t) && followUpNow(p, t)) next = FOLLOW_UP_ACTION;
-    else if (next) label = "Waiting On"; else if (!verdict) return null;
+    // An overdue applicant is staff work.
+    if (doubt) more += on ? drawerSub("Waiting On: " + on) : "";
+    else if (!found || found.action !== FOLLOW_UP_ACTION) { next = on; if (on) label = "Waiting On"; else if (!verdict) return null; }
+    more += drawerSub(wait.join("; "));
   }
   return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '') + more + (verdict ? drawerIssuanceSub(p, verdict.text) : '')};
 }
@@ -379,8 +373,7 @@ function landRemaining(p, tasks){
 function drawerClockBasis(p, t, clock){
   // The intake section below has the filing date.
   if (t && t.track === "itk" && !p.itk_item.requestFrom && clock.label.indexOf("Since filed") === 0) return "the date it was filed";
-  var own = !t ? "" : t.track === "isd" ? "the issue date" : t.track === "iss" ? "the Permit Issuance status date" :
-    t.track === "itk" ? "the " + (p.itk_item.requestFrom || "Intake status date") : "";
+  var basis = t && (REVIEW_TRACKS[t.track] || {}).clockBasis, own = basis ? basis(p) : "";
   var from = clock.from.replace(/,\s+\(/, " (");
   return own ? from.replace("the review's status date", own) : from;
 }
@@ -390,62 +383,46 @@ function drawerClock(p, view, t){
   return recordClock(p, !t || view.track === t.track ? view.id : (REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0] || view).id);
 }
 
-// The Action Center's recommendation for the task the window leads with, so
-// the two never say different things. Without a task (a Site Plan record listed
-// for its LM workflow) the one for the record. Two records under one number
-// concern all its tasks, though the engine says so only at the first.
-function drawerFinding(p, view, t){
-  var track = t ? t.track : "lu", of = view.track === track ? view : REVIEW_TYPES.filter(function(x){ return x.track === track; })[0];
-  var all = !of ? [] : recordFindings(p, [of], intelContext(new Date(), STATE.reports || {})).filter(function(f){ return f.leads; });
-  return all.filter(function(f){ return !t || f.task.id === t.id || f.action === INTEL_IDENTITY_ACTION; })[0] || null;
-}
-
+// Why nothing may be advised yet; what the loaded copy says stays below it.
+function decisionDoubtHtml(f){ return decisionInDoubt(f) ? drawerSub(f.explanation) : ""; }
 // "Where it stands": the same answers in the same places for every
 // record; one that has nothing to say is left out.
 function drawerDecisionHtml(p, view, t, tasks, lead){
-  var cells = [], v = t && t.track === "cof" ? p.cof_item.verdict : null, own;
+  var cells = [], v = t && t.track === "cof" ? p.cof_item.verdict : null;
+  // What to do is the Action Center's own answer, asked once for this window.
+  var own = t || view.track === "lu" ? recordDecision(p, view, t, intelContext(new Date(), STATE.reports || {})) : null;
+  function step(more){ cell("Next Step", (own ? '<strong>' + esc(own.action) + '</strong>' + decisionDoubtHtml(own) : '') + (more || ''), "dd-next"); }
   function cell(label, html, cls){ cells.push('<div class="dd-cell' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
   if (t) cell(t.label, decisionStatusHtml(p, t, view.track === t.track && t.track !== "lu" &&
     tasks.filter(function(x){ return x.track === t.track; }).length > 1));
   else cell("Status", '<strong>' + (landUseUnnamedTask(p) ? "Incomplete" : "No Open Review") + '</strong>' + drawerBalances(p, null).map(drawerSub).join(""));
   if (v) {
+    if (decisionInDoubt(own)) step(v.group === "cleanup" ? drawerSub(v.reason) + drawerSub(certificateCleanupText(v)) : "");
     if (v.group === "waiting") cell("Still open (" + p.cof_item.openItems.length + ")", certificateListHtml("cof-open", p.cof_item.openItems), "dd-next");
-    else cell("Next Step", v.group === "ready" ? '<strong>Confirm in Accela before issuing</strong>' :
-      '<strong>' + esc(v.reason) + '</strong>' + drawerSub(certificateCleanupText(v)), "dd-next");
+    else if (decisionInDoubt(own)) {}        // said above
+    else if (v.group === "ready" && own) step();
+    else cell("Next Step", '<strong>' + esc(v.reason) + '</strong>' + drawerSub(certificateCleanupText(v)), "dd-next");
     var checks = p.cof_item.manualChecks;
     cell("Check By Hand" + (checks.length ? " (" + checks.length + ")" : ""), checks.length ? certificateListHtml("cof-flags", checks) :
       '<span class="dr-muted">Nothing flagged</span>', checks.length ? "dd-warn" : "");
   } else if (t && t.track === "isd") {
     var insp = issuedDecision(p.isd_item, STATE.today);
-    // What its queue asks for, in the Action Center's words (FND-03).
-    own = drawerFinding(p, view, t);
-    if (own) cell("Next Step", '<strong>' + esc(own.action) + '</strong>', "dd-next");
+    if (own) step();                         // what its queue asks for (FND-03)
     cell("Latest Inspection", insp.latest, "dd-next");
     cell("Next Inspection", insp.next);
   } else {
     var lm = landUseReadyHtml(p, true), left = landRemaining(p, tasks);
-    var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t), said = cells.length;
-    // Two records under one number: which one it is comes before any other step.
-    var clash = next && t.track !== "iss" && identityConflict(p) ? drawerFinding(p, view, t) : null;
-    if (clash) next = {label: "Next Step", html: '<strong>' + esc(clash.action) + '</strong>'};
+    var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t, own), said = cells.length;
     // My work's sentence: under the next step, or beside the person without one.
     var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
     // A Site Plan record's next step is what its LM workflow says; where it
     // has no LM review, its own task's.
-    // FND-03: first the step itself, in the Action Center's words, then how far
-    // the agencies are.
-    if (lm && (!t || t.track === "lu")) {
-      own = drawerFinding(p, view, t);
-      cell("Next Step", (own ? '<strong>' + esc(own.action) + '</strong>' : '') + lm + mine, "dd-next");
-    }
+    // FND-03: first the step itself, then how far the agencies are.
+    if (lm && (!t || t.track === "lu")) step(lm + mine);
     else if (lm) cell("Next Step", lm + (!next ? '' : next.label === "Next Step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>') + mine, "dd-next");
     else if (next) cell(next.label, next.html + mine, "dd-next");
     else if (issuance) cell("Next Step", issuanceTextHtml(p, issuance.text), "dd-next");
-    // The City's own open review: what the Action Center says to do (PI5).
-    else if (t || view.track === "lu") {
-      own = drawerFinding(p, view, t);
-      if (own) cell("Next Step", '<strong>' + esc(own.action) + '</strong>' + mine, "dd-next");
-    }
+    else if (own) step(mine);                // the City's own open review (PI5)
     if (cells.length > said) mine = '';
     var agencies = left.all.length && (lm || left.rows.length) && (!t || t.track === "lu");
     if (agencies) {
@@ -454,7 +431,7 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
         (lead || left.rows.length < left.all.length ? drawerSub(left.all.map(landUseRemainingName).join(", ")) : '') + mine);
     }
     // Beside LM Agency Verification another task of the record has its own person.
-    if (t && (!agencies || (t.track === "lu" && t.id !== landReadinessFor(p).parentId))) cell("Assigned To", (t.track === "itk" ? esc(t.rev || (taskOwner(t).state === "unassigned" ? "Unassigned" : "Not Reported")) + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + (agencies ? '' : mine));
+    if (t && (!agencies || (t.track === "lu" && t.id !== landReadinessFor(p).parentId))) cell("Assigned To", reviewPersonHtml(t) + drawerSub(t.dept) + (agencies ? '' : mine));
   }
   var clock = drawerClock(p, view, t), age = drawerAge(p, t, clock.days, clock.cat, clock.sub, t ? t.track : view.track), u = age.u;
   cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(age.limit) + '">' + esc(u.text) + '</strong>' +
@@ -552,7 +529,7 @@ function drawerWorkHtml(p, rt, t, tasks){
   // Online Permits' comment is the list of what holds it up, said above.
   if (t.track !== "iss") html += '<section aria-label="Latest Comment"><h3 class="dr-sec">Latest Comment <span class="dr-sec-of">' + esc(t.label) +
     (t.date ? ", status date " + esc(fmtDate(t.date)) : "") + '</span></h3>' +
-    (t.comments ? '<p class="dr-comment">' + (t.track === "itk" ? issuanceTextHtml(p, t.comments) : linkedTextHtml(t.comments, p.record_id)) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
+    (t.comments ? '<p class="dr-comment">' + issuanceTextHtml(p, t.comments) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
   var others = open.filter(function(x){ return !sameTask(x, t); });
   // Its own row says it where Permit Issuance is a task here.
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && !tasksFor(p, "iss").length) html += drawerIssuanceHtml(p);

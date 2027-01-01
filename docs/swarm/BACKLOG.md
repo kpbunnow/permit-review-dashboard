@@ -20,7 +20,7 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Latest development version | 7.99, in review |
+| Latest development version | 8.00, in review |
 | Latest merged revision | 7.98 at `d668606`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
 | Merged and built by CI | [7.98](HISTORY.md#798-the-next-step-in-full-details) |
 | Staff package built | 7.96, from `f79cc50`, on December 31, 2026. No later version has one |
@@ -39,7 +39,7 @@ The maintainer's program; its pull requests wait for the maintainer's review. Si
 |---|---|---|---|---|
 | ARCH-01 | coordinator / V | Empty lists, dates, coverage evidence and release records that say only what is known. Benefit: no list says none when its data is old | none | in review, 7.99 |
 | ARCH-04, ARCH-05 | coordinator / V | One current place for each instruction; shared development helpers; three levels of checking | ARCH-01 | in progress |
-| ARCH-02, ARCH-03 | coordinator / V | One place for each decision about a record and for each track's own rules. Benefit: every screen says the same | ARCH-01 | in progress |
+| ARCH-02, ARCH-03 | coordinator / V | One place for each decision about a record and for each track's own rules. Benefit: every screen says the same | ARCH-01 | in review, 8.00 |
 | ARCH-06 | coordinator / V | Remove what is shown to be unused | the others | in progress |
 
 ### The two priorities of December 27, 2026
