@@ -637,7 +637,8 @@ function emptyStateText(f, inType){
   // other record is loaded and whatever was chosen (ARCH-01A).
   var decide = viewListSources(f.rt);
   var gap = viewCompleteness(f.rt, STATE.reports, new Date()).filter(function(c){ return decide.indexOf(c.id) >= 0; })[0];
-  return emptyAnswer(f, inType, gap) + (gap && inType !== 0 && STATE.permits.length ? " Some may be missing: " + gap.detail : "");
+  var said = emptyAnswer(f, inType, gap);
+  return said + (gap && said.indexOf(gap.detail) < 0 ? " Some may be missing: " + gap.detail : "");
 }
 // Why nothing is listed, once every report that decides the list has answered.
 function emptyAnswer(f, inType, gap){
@@ -654,7 +655,8 @@ function emptyAnswer(f, inType, gap){
     (siteApprovalGap() ? ", in the copy shown. That copy may be out of date." : ".");
   if (f.view.readyQueue && f.preset === "bpapproved") return sourceWait((STATE.reports || {}).siteApprovals) ?
     "The building plans approved at Site Plan locations are still loading or could not be loaded, so this queue may be incomplete." :
-    "No records within the current filters have a building plan approved at their location.";
+    "No records within the current filters have a building plan approved at their location" +
+    (siteApprovalGap() ? ", in the copy shown. That copy may be out of date." : ".");
   if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
   var noun = f.view.noun || (f.track === "lu" ? "records" : "permits");
