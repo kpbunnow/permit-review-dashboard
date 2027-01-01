@@ -598,6 +598,12 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
 
+## 7.97 Rows skipped
+
+- D-137, TRIAL-183-P: RA-01 of the [reliability assessment](../maintenance/RELIABILITY_ASSESSMENT_7_96.md), older than 7.96. The skipped rows are added up again when the list changes, not only when the section does. The scenario fails on the page of 7.96, and the endurance run, which left this difference out until now, passes without that.
+- No staff package. 7.96 stays the approved production release until the maintainer asks for another.
+- D-94: staff benefit: a warning about rows that could not be listed belongs to the list it stands beside.
+
 ## 7.96 Counting lists from now
 
 The maintainer's directive of December 31, 2026: V795-01 and V795-02, both with sharing off, too. Reproduced on 08edfac in the browser and with the page's functions before the change. No feature, no staff package.

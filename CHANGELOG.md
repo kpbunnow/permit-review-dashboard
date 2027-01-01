@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.97
+
+- **Rows skipped.** The number of skipped rows beside the count is now always that of the open list. Before, after changing lists in one section, such as from Issued Permits to Building Code, it could stay at the number of the list before, or be missing, until the next refresh. No permit, count or status was wrong.
+
 ## 7.96
 
 - **Count These Lists From Now counts only the lists it names.** Under Changed, the page now names apart the lists that can be counted from now and those that are not compared for another reason. The button is there only with My Last Check. Before, it could also start a list that was not named while The Load Before was chosen, and a payment not yet seen was lost.

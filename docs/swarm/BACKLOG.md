@@ -20,8 +20,8 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Merged and built by CI | [7.96](HISTORY.md#796-counting-lists-from-now) |
-| Package handed to maintainer | [7.86](HISTORY.md#786-closed-permits-leave-issued-permits), checks reported fine without counts |
+| Merged and built by CI | [7.97](HISTORY.md#797-rows-skipped) |
+| Package handed to maintainer | [7.96](HISTORY.md#796-counting-lists-from-now) on December 31, 2026, the approved production release. Its checks and publishing are not reported |
 | Staff use confirmed | 7.58 on December 26, 2026. No later publication confirmed |
 
 The coordinator updates each row only on evidence of that step. Record the date, version and source in history. Keep city checks below until reported.
@@ -45,7 +45,6 @@ The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). Firs
 | TRIAL-174-P | P / V | My Work & Team does not list a task as newly reported when it is first assigned to the person as a doubt about its record ends (`workObservedTask`) | 7.92 | It is listed once; a doubt that starts and ends without a change of person still lists nothing |
 | TRIAL-176-P | P / V | A permit the issuance data already has at Permit Issuance while the active workflow report does not: Building Code and Zoning advise nothing for it (`83a-intelligence-rules.js`, rules NEXT and ISSUANCE) | 7.93 | It gets the issuance advice, or a notice to refresh |
 | TRIAL-182-P | P / V | A list near 8,000 records whose last check, with records that left, passes that number starts again at the next start; the page says so, and its unmarked changes are lost (`visitClean`). Lists compared now have hundreds | 7.95; a list of several thousand | It keeps its changes, or is said to be too long before anything is lost |
-| TRIAL-183-P | P / V | RA-01 of the [reliability assessment](../maintenance/RELIABILITY_ASSESSMENT_7_96.md): after changing lists inside a section, "N rows skipped" can be the previous list's number. Approved (D-137), made with its scenario on the development branch | the start of the next version; `main` stays 7.96 until then | Reviewed by V and merged with the next version |
 | TRIAL-184-V | maintainer | Add the on-request reliability audit to V's instructions? Proposed text in the same assessment (M7) | the maintainer's decision | Answered |
 | TRIAL-181-P | P / V | Last check: the note after an Undo or a mark can name the wrong reason when another window identified or moved the record meanwhile (`85-action-changes.js`); it hides no change | 7.95 | The note gives the reason |
 | TRIAL-180-P | P / V | Two people with the same first initial and last name have one code: a change from one to the other is not under Changed, and the page names the pair only while both have work in the lists (`staffAlike`, `84-action-center.js`). No approved query returns a stable staff id (V794-05) | 7.95; a source with a stable id, or the maintainer's word to keep more about a person | Such a change is shown, or the warning no longer depends on the first person still having work |
