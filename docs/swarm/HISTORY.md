@@ -239,6 +239,7 @@ When authors finished was not recorded then.
 | D-134 | Staff follow up with an applicant who is overdue | the same: "Yes staff follow up with applicants who are overdue" |
 | D-135 | The "last check" may stay on each computer; one shared place would be better, if it can be done | the same; see D-136 |
 | D-136 | A shared last check is personal: each person's follows them to any computer | the maintainer, December 31, 2026, choosing the recommendation; it needs a folder that staff can write to |
+| D-137 | The "rows skipped" notice is corrected in the next version (RA-01, TRIAL-183-P) | the maintainer, January 1, 2027: "Approve the notice fix for the next version" |
 | D-116 | Refresh Data stays on the screen while a list scrolls, in every section | the maintainer, December 29, 2026: "I'd like that to always be available to them" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |

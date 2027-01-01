@@ -18,8 +18,6 @@
 //     works all show as a difference;
 //  2. heap, DOM nodes, listeners, timers, open requests and storage are read after
 //     garbage collection, always in the same state, so growth is not the data's.
-// A known difference is left out by its number (KNOWN) until it is corrected;
-// --strict counts it again.
 // The first third counts as warm-up. Growth is reported only when the later
 // readings rise steadily (`trend`), never for one high reading.
 //
@@ -44,9 +42,6 @@ const FAULTS = {
   malformed: every(cut), html_page: every(() => '<html><body>Sign in</body></html>'), larger: {'/ssrs.xml': big},
   slow: every(body => ({body, delay: 400})), dropped: every(body => ({body, drop: true})), twice: {__twice: true, '/ssrs.xml': {body: C.ANSWERS['/ssrs.xml'], delay: 300}}
 };
-// RA-01 (docs/maintenance/RELIABILITY_ASSESSMENT_7_96.md): the number of skipped
-// rows beside the count can be that of the view opened before.
-const KNOWN = [d => d.what === 'dataWarn' && [d.old, d.new].map(t => t.replace(/^\(none\)$/, '').replace(/\d+ rows? skipped( \u00b7 )?/, '')).every((t, i, l) => t === l[0])];
 const random = seed => () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 const median = a => { const s = a.slice().sort((x, y) => x - y), h = Math.floor(s.length / 2); return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
 
@@ -194,7 +189,7 @@ async function run(o){
       // Once through first: lists load when they are opened, and the other page has them.
       await C.readEverything(q); await rest(q);
       const fresh = await read(q), used = await read(p);
-      for (const d of C.compare({screens: fresh}, {screens: used}).filter(d => o.strict || !KNOWN.some(k => k(d)))) differences.push(Object.assign({cycle}, d));
+      for (const d of C.compare({screens: fresh}, {screens: used})) differences.push(Object.assign({cycle}, d));
       await own.close();
       await rest(p);
       for (let i = 0; i < 3; i++) { await client.send('HeapProfiler.collectGarbage'); await p.waitForTimeout(100); }
@@ -221,7 +216,7 @@ async function run(o){
 
 async function main(){
   const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
-  const out = await run({cycles: Number(arg('cycles', 24)), minutes: Number(arg('minutes', 0)), seed: Number(arg('seed', 1)), html: arg('html'), strict: process.argv.includes('--strict'), say: console.log});
+  const out = await run({cycles: Number(arg('cycles', 24)), minutes: Number(arg('minutes', 0)), seed: Number(arg('seed', 1)), html: arg('html'), say: console.log});
   if (arg('out')) fs.writeFileSync(arg('out'), JSON.stringify(out, null, 1) + '\n');
   const {readings, ...short} = out;
   console.log(JSON.stringify(short, null, 1));
