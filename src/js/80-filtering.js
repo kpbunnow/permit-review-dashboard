@@ -650,6 +650,8 @@ function emptyStateText(f, inType){
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
   var noun = f.view.noun || (f.track === "lu" ? "records" : "permits");
   if (STATE.permits.length === 0) return "No " + noun + " in this report. Refresh Data to check again later.";
+  // Nothing is filtered away: there is nothing to reset (FND-03).
+  if (inType === 0) return "No " + noun + " are in this view now." + (f.term && !f.allViews ? " To look through every loaded record, tick All Views beside the search." : "");
   return "No " + noun + " match this view and your filters. Reset Filters or open another view." +
     (f.term && !f.allViews ? " To look through every loaded record, tick All Views beside the search." : "");
 }
@@ -665,7 +667,7 @@ function renderEmptyState(f, shown, inType, wait){
   // Still coming: the yellow flag says so, and an empty list has no reason yet.
   document.getElementById("emptyState").classList.toggle("hidden", shown !== 0 || (wait === "loading" && !inType));
   document.getElementById("emptyStateText").textContent = emptyStateText(f, inType);
-  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
+  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || !inType || reportMissing);
 }
 
 // The review type changed: relayout the rows for its track and refresh

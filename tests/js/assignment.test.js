@@ -99,8 +99,8 @@ test('6.32: with nobody assigned, the Staff column and details name the last act
   assert.equal(t.rev, '');                       // still unassigned for queues, filters and Metrics
   const row = D.renderOneRecord(p);
   assert.match(row, /<span class="trk-name">Last Actor<\/span>/);
-  assert.match(row, /title="Last Action By: Last Actor \u2014 not yet assigned"/);
-  assert.match(D.drawerHtml(p, 'plan'), /<dt>Assigned To<\/dt><dd>Last Actor<span class="rd-sub">Last action; not yet assigned since 12\/07\/2026<\/span>/);
+  assert.match(row, /title="Last Action By: Last Actor \u2014 unassigned"/);
+  assert.match(D.drawerHtml(p, 'plan'), /<dt>Assigned To<\/dt><dd>Last Actor<span class="rd-sub">Last action; unassigned since 12\/07\/2026<\/span>/);
   assert.equal(D.workPersonText(t, 'none'), 'Last Actor (last action)');
 });
 

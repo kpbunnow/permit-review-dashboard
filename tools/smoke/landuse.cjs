@@ -404,9 +404,9 @@ module.exports = async function (scenario, origin) {
       await p.locator('#clearFilters').click();await p.locator('#queuePreset').selectOption('unassigned');await count(p,1);
       assert.match(await p.locator('.track:visible').innerText(),/Planning Review/);
       // 6.32: the unassigned task's Staff shows the last actor, said as such.
-      assert.match(await p.locator('.track:visible .trk-who').getAttribute('title'),/^Last Action By: Previous Actor[\s\S]*not yet assigned/);
+      assert.match(await p.locator('.track:visible .trk-who').getAttribute('title'),/^Last Action By: Previous Actor[\s\S]*unassigned/);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
-      assert.match(await p.locator('#drawerBody').innerText(),/Previous Actor\s*Last action \(Old Department\); not yet assigned/);
+      assert.match(await p.locator('#drawerBody').innerText(),/Previous Actor\s*Last action \(Old Department\); unassigned/);
     });
 
     await scenario("approval actors fill missing Site Plan ownership with visible provenance", async p => {

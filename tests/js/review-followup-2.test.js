@@ -75,6 +75,12 @@ test('the empty-state reason is the most specific one', () => {
   assert.match(d.emptyStateText(f()), /No permits match this view and your filters/);
   assert.doesNotMatch(d.emptyStateText(f()), /All Views/);
   assert.match(d.emptyStateText(f({ term: 'x' })), /tick All Views/);
+  // FND-03: an empty view has nothing to reset.
+  // One whose report cannot vouch for it still says that first.
+  assert.match(d.emptyStateText(f(), 0), /^The Active Workflow report is missing, incomplete or out of date/);
+  d.STATE.reports.main = { at: new Date(), ok: true, loading: false, requested: true, source: 'server', freshness: 'live', via: 'database' };
+  assert.match(d.emptyStateText(f(), 0), /^No permits are in this view now\.$/);
+  assert.match(d.emptyStateText(f(), 3), /Reset Filters/);
   // 7.92: a queue by person, while nobody reported who has the review.
   const p = d.makePermit('BLDRES-2026-88010'); p.has_plan = true;
   d.mergeRow(p, {PlanReview_STATUS: 'Assigned for Review', PlanReview_ACTION_BY_NAME_FML: 'Pat Reviewer'});

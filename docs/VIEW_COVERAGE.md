@@ -16,21 +16,21 @@ something has no letter for it. To add a view, see [ADDING_A_VIEW.md](ADDING_A_V
 | Eligibility and exclusion | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | T | T |
 | Assignment and ownership | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | T | T |
 | Status | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | T | T |
-| Primary action | CT | CT | CT | CT | CT | CT | CT | CT | n/a 1 | GAP 2 | GAP 2 | GAP 2 | GAP 2 | GAP 2 | GAP 2 | CT | GAP 3 | T | T |
-| Aging and date basis | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | n/a 4 | T |
-| Warnings and deadlines | CT | CT | CT | CT | CT | CT | CT | CT | n/a 5 | n/a 5 | n/a 5 | n/a 5 | n/a 5 | n/a 5 | n/a 5 | n/a 6 | CT | T | T |
+| Primary action | CT | CT | CT | CT | CT | CT | CT | CT | n/a 1 | CT | CT | CT | CT | CT | CT | CT | CT | T | T |
+| Aging and date basis | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | n/a 2 | T |
+| Warnings and deadlines | CT | CT | CT | CT | CT | CT | CT | CT | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 4 | CT | T | T |
 | Sorting | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
 | Search | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | T | T |
 | Filters and Reset | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
 | Saved filters | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
 | Record counts | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
 | Full Details | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Contact information | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | n/a 7 | n/a 8 |
-| Email eligibility and recipients | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | n/a 9 | T |
+| Contact information | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | n/a 5 | n/a 6 |
+| Email eligibility and recipients | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | n/a 7 | T |
 | Copy List | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | T | T |
 | Accela links | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | T | T |
-| Action Center | CT | CT | CT | CT | CT | CT | CT | CT | n/a 10 | CT | CT | CT | CT | CT | CT | CT | CT | n/a 11 | T |
-| Changed and Daily Briefing | CT | CT | CT | CT | CT | CT | CT | CT | n/a 12 | n/a 12 | n/a 12 | n/a 12 | n/a 12 | n/a 12 | n/a 12 | CT | CT | n/a 13 | T |
+| Action Center | CT | CT | CT | CT | CT | CT | CT | CT | n/a 8 | CT | CT | CT | CT | CT | CT | CT | CT | n/a 9 | T |
+| Changed and Daily Briefing | CT | CT | CT | CT | CT | CT | CT | CT | n/a 10 | n/a 10 | n/a 10 | n/a 10 | n/a 10 | n/a 10 | n/a 10 | CT | CT | n/a 11 | T |
 | Empty results | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
 | Loading | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
 | Failed data | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
@@ -42,18 +42,16 @@ something has no letter for it. To add a view, see [ADDING_A_VIEW.md](ADDING_A_V
 ## Reasons
 
 1. The whole list of issued permits asks for nothing; its six queues do.
-2. Full Details shows the inspections but never the queue's next step.
-3. Full Details says how far the LM agencies are, but not the step that follows from it, and a planning review beside them has neither its step nor its person.
-4. An inspection has a scheduled day, not an age.
-5. Its records have no age limit; the queue itself is the deadline.
-6. A certificate has no age limit.
-7. A stop shows no contacts; its permit's Full Details does.
-8. It shows no contacts; Full Details does.
-9. No message is sent from the board.
-10. The whole list of issued permits asks for nothing; its six queues are in the Action Center.
-11. Inspections are not in the Action Center.
-12. Issued Permits are not compared between checks (D-129).
-13. Inspections are not compared between checks.
+2. An inspection has a scheduled day, not an age.
+3. Its records have no age limit; the queue itself is the deadline.
+4. A certificate has no age limit.
+5. A stop shows no contacts; its permit's Full Details does.
+6. It shows no contacts; Full Details does.
+7. No message is sent from the board.
+8. The whole list of issued permits asks for nothing; its six queues are in the Action Center.
+9. Inspections are not in the Action Center.
+10. Issued Permits are not compared between checks (D-129).
+11. Inspections are not compared between checks.
 
 ## What each asks
 

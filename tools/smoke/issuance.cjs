@@ -281,7 +281,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#cardsArea').isVisible(),false);
       assert.doesNotMatch(await p.locator('body').innerText(),/Issued In The Last 30 Days/);
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0002"]').innerText(),/Balance due \$40\.00/);
-      assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0001"]').innerText(),/Not Yet Assigned/);
+      assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0001"]').innerText(),/(Not Yet Assigned|Unassigned)/);
       // Issued Permits are not review work: they are absent from the review views.
       await p.locator('input[name=rt][value=plan]').locator('..').click();
       assert.equal(await p.locator('.rec[data-record-id="ISD-2026-0001"]:not(.hidden)').count(),0);

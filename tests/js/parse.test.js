@@ -718,8 +718,8 @@ test("Land Use assignment filters never use the previous actor as the assignee",
   assert.equal(t.rev,"");assert.equal(t.dept,"");assert.equal(t.actionBy,"Previous Actor");
   assert.equal(D.landUseTaskOpen(t),true);
   // 6.32: the last actor's name shows, marked as the last action and not the assignee.
-  assert.match(D.drawerHtml(p,"lu"),/Previous Actor<span class="rd-sub">Last action \(Historic Department\); not yet assigned/);
-  assert.match(D.renderOneRecord(p),/title="Last Action By: Previous Actor[^"]*not yet assigned"/);
+  assert.match(D.drawerHtml(p,"lu"),/Previous Actor<span class="rd-sub">Last action \(Historic Department\); unassigned/);
+  assert.match(D.renderOneRecord(p),/title="Last Action By: Previous Actor[^"]*unassigned"/);
   assert.equal(D.landUseTaskOpen({...t,complete:true}),false);
   assert.equal(D.landUseTaskOpen({...t,active:false}),false);
   assert.equal(D.landUseTaskOpen({...t,completionKnown:false}),false);

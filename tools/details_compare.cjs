@@ -58,9 +58,10 @@ const HEADINGS = new Set(["reviews", "issued", "certificate of occupancy", "insp
 // Capitals do not count: 7.66 (D-98) gave the labels a capital on every word,
 // and the earlier window was written down before that. Nor does the one label
 // renamed since: the COO1 fee is the certificate fee from 7.69 (D-102).
+// From 7.98 nobody assigned is "Unassigned" everywhere (FND-03).
 // From 7.76 the copy button says Record in the views that list records.
 function plain(x) {
-  if (typeof x === "string") return x.toLowerCase().replace(/^coo1 fee$/, "certificate fee").replace(/copy record number$/, "copy permit number");
+  if (typeof x === "string") return x.toLowerCase().replace(/^coo1 fee$/, "certificate fee").replace(/copy record number$/, "copy permit number").replace(/not yet assigned/g, "unassigned");
   if (Array.isArray(x)) return x.map(plain);
   if (!x || typeof x !== "object") return x;
   return Object.fromEntries(Object.entries(x).map(([k, v]) => [k === "foldTitle" ? k : k.toLowerCase(), plain(v)]));

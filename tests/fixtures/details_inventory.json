@@ -198,7 +198,7 @@
    "Open Agencies Under LM Agency Verification (3)",
    "Other Open Tasks (1)",
    "Review: Fire Review | Status: Additional Info Required With the applicant {Task Active: Yes · complete: No} | Assigned To: Pat Example since 11/10/2026 | Department: Fire | Status Date: 11/20/2026 | Age: 12 {(12 business days)} | Latest Comment: Show the aerial access lane and hydrant spacing.",
-   "Review: Traffic Engineering Review | Status: Not Started {Task Active: Yes · complete: No} | Assigned To: Not Yet Assigned | Department: Traffic Engineering | Status Date: — | Age: 31 {(31 business days)} | Latest Comment: —",
+   "Review: Traffic Engineering Review | Status: Not Started {Task Active: Yes · complete: No} | Assigned To: Unassigned | Department: Traffic Engineering | Status Date: — | Age: 31 {(31 business days)} | Latest Comment: —",
    "Review: City Engineering Review | Status: Revision Received {Task Active: Yes · complete: No} | Assigned To: Alex Sample since 11/10/2026 | Department: Engineering | Status Date: 12/07/2026 | Age: 3 {(3 business days)} | Latest Comment: Revised storm water plan received.",
    "Review: LM Agency Verification Shown in the list | Status: In Review {Task Active: Yes · complete: No} | Assigned To: Lee Placeholder since 11/10/2026 | Department: Planning | Status Date: 11/10/2026 | Age: 20 {(20 business days)} | Latest Comment: —"
   ],
@@ -251,7 +251,7 @@
   ],
   "first line": [
    "LM Agency Verification: In Review",
-   "Next Step: LM Agency Verification not ready to advance 2 of 5 reported subtasks explicitly complete.",
+   "Next Step: Wait for the agencies LM Agency Verification not ready to advance 2 of 5 reported subtasks explicitly complete.",
    "Agencies Remaining: 3 of 5",
    "Age: 20 business days Counted from the review's status date, 11/10/2026"
   ],
@@ -1863,7 +1863,7 @@
   ],
   "first line": [
    "LM Agency Verification: In Review",
-   "Next Step: LM Agency Verification not ready to advance 1 of 2 reported subtasks explicitly complete. Check completion for Fire Review.",
+   "Next Step: Check the LM workflow in Accela LM Agency Verification not ready to advance 1 of 2 reported subtasks explicitly complete. Check completion for Fire Review.",
    "Agencies Remaining: 1 of 2",
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
@@ -1956,7 +1956,7 @@
   ],
   "first line": [
    "LM Agency Verification: In Review",
-   "Next Step: LM Agency Verification not ready to advance 0 of 2 reported subtasks explicitly complete. Fire Review is still open with status \"Withdrawn\".",
+   "Next Step: Check the LM workflow in Accela LM Agency Verification not ready to advance 0 of 2 reported subtasks explicitly complete. Fire Review is still open with status \"Withdrawn\".",
    "Agencies Remaining: 2 of 2 Fire Review (Withdrawn), Traffic Engineering Review",
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
@@ -2050,7 +2050,7 @@
   ],
   "first line": [
    "LM Agency Verification: In Review",
-   "Next Step: LM Agency Verification not ready to advance 1 of 3 reported subtasks explicitly complete. Fire Review is still open with status \"Not Required\". Inactive unfinished subtasks: Parks Review (status \"In Review\").",
+   "Next Step: Check the LM workflow in Accela LM Agency Verification not ready to advance 1 of 3 reported subtasks explicitly complete. Fire Review is still open with status \"Not Required\". Inactive unfinished subtasks: Parks Review (status \"In Review\").",
    "Agencies Remaining: 2 of 3 Fire Review (Not Required), Parks Review (In Review)",
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
@@ -2402,7 +2402,7 @@
    "Zoning Review, status date 11/20/2026",
    "No comment reported.",
    "Other Open Work (1)",
-   "Review: Building Code Review | Status: Not Required Task still open in Accela | Assigned To: Not Yet Assigned since 11/25/2026 | Department: Example Section | Status Date: 11/20/2026 | Age: 12 {(12 business days)} | Latest Comment: —"
+   "Review: Building Code Review | Status: Not Required Task still open in Accela | Assigned To: Unassigned since 11/25/2026 | Department: Example Section | Status Date: 11/20/2026 | Age: 12 {(12 business days)} | Latest Comment: —"
   ],
   "side": [
    "Contacts And Email",
