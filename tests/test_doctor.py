@@ -61,12 +61,12 @@ class Doctor(unittest.TestCase):
     def test_three_different_versions_are_reported(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "docs").mkdir()
+            (root / "docs/swarm").mkdir(parents=True)
             (root / "serve_dashboard.py").write_text('VERSION = "1.02"\n', encoding="utf-8")
             (root / "CHANGELOG.md").write_text("## 1.02 x\n", encoding="utf-8")
-            (root / "docs/ROADMAP.md").write_text("Current runtime **[v1.02]\n", encoding="utf-8")
+            (root / "docs/swarm/BACKLOG.md").write_text("| Latest development version | 1.02, in review |\n", encoding="utf-8")
             self.assertEqual(doctor.versions(root)[0], doctor.PASS)
-            (root / "docs/ROADMAP.md").write_text("Current runtime **[v1.01]\n", encoding="utf-8")
+            (root / "docs/swarm/BACKLOG.md").write_text("| Latest development version | 1.01 |\n", encoding="utf-8")
             self.assertEqual(doctor.versions(root)[0], doctor.FAIL)
             self.assertEqual(doctor.packaging(root)[0], doctor.FAIL)
 

@@ -9,6 +9,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./harness");
+const { held } = require("./view-worlds");
 
 const D = load();
 const row = (flags) => ({ getAttribute: (name) => name === 'data-view-membership' ?
@@ -135,6 +136,7 @@ test("R5: every view's declaration is complete, typed and names only things that
     assert.ok(d.email.templateScope in D.TEMPLATE_SCOPES, v.id);
     assert.ok(Array.isArray(d.warnings.thresholds), v.id);
   }
+  held("tests/js/review-types.test.js::R5: every view's declaration is complete", "source", Array.from(D.REVIEW_TYPES, (v) => v.id));
   // Every field the declaration contract knows belongs to one aspect.
   for (const [k, [aspect]] of Object.entries(D.VIEW_FIELDS)) assert.ok(D.VIEW_ASPECTS.includes(aspect), k);
 });

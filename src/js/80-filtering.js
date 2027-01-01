@@ -632,6 +632,15 @@ function emptyStateText(f, inType){
   var missing = inType !== 0 ? null : viewListSources(f.rt).filter(function(id){ return sourceWait((STATE.reports || {})[id]); })[0];
   if (missing) return "The " + REPORT_SOURCES[missing].label + " report is missing, incomplete or out of date, so permits may be missing here. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
+  // An old or partial copy of a report that decides the list (never its
+  // contacts) cannot prove that nothing is there (FND-03), whether or not any
+  // other record is loaded and whatever was chosen (ARCH-01A).
+  var decide = viewListSources(f.rt);
+  var gap = viewCompleteness(f.rt, STATE.reports, new Date()).filter(function(c){ return decide.indexOf(c.id) >= 0; })[0];
+  return emptyAnswer(f, inType, gap) + (gap && inType !== 0 && STATE.permits.length ? " Some may be missing: " + gap.detail : "");
+}
+// Why nothing is listed, once every report that decides the list has answered.
+function emptyAnswer(f, inType, gap){
   var unsaid = assignmentsMissing(f);
   if (unsaid) return "The person assigned is not reported or not certain for " + (unsaid === 1 ? "1 permit" : unsaid + " permits") + " in this view, so work may be missing here. Choose All Permits under Queue to see " +
     (unsaid === 1 ? "it" : "them") + ", or press Refresh Data to try again.";
@@ -649,12 +658,9 @@ function emptyStateText(f, inType){
   if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
   var noun = f.view.noun || (f.track === "lu" ? "records" : "permits");
+  // Nothing is filtered away: there is nothing to reset (FND-03).
+  if (gap && (inType === 0 || !STATE.permits.length)) return "No " + noun + " are in the copy shown, but some may be missing: " + gap.detail + " Refresh Data to check again.";
   if (STATE.permits.length === 0) return "No " + noun + " in this report. Refresh Data to check again later.";
-  // Nothing is filtered away: there is nothing to reset (FND-03). An old or
-  // partial copy of a report that decides the list (not its contacts) cannot.
-  var decide = viewListSources(f.rt);
-  var gap = inType === 0 && viewCompleteness(f.rt, STATE.reports, new Date()).filter(function(c){ return decide.indexOf(c.id) >= 0; })[0];
-  if (gap) return "No " + noun + " are in the copy shown, but some may be missing: " + gap.detail + " Refresh Data to check again.";
   if (inType === 0) return "No " + noun + " are in this view now." + (f.term && !f.allViews ? " To look through every loaded record, tick All Views beside the search." : "");
   return "No " + noun + " match this view and your filters. Reset Filters or open another view." +
     (f.term && !f.allViews ? " To look through every loaded record, tick All Views beside the search." : "");

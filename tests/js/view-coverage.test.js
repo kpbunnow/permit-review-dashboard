@@ -30,6 +30,7 @@ const MISTAKES = [
   ['issued', 'issued', 'links', replace('listCopyRow', 'if (r.recordLink) r.recordLink = {at: 0, url: r.recordLink.url + "1"};')],
   ['certificates', 'co', 'email', replace('emailChoices', 'r = r.map(function(t){ return Object.assign({}, t, {subjectFn: function(){ return "BLDNCC-2099-99999"; }}); });')],
   ['sitePlan', 'lu', 'copy', replace('listCopyRow', 'r.length = 3;')],
+  ['intake', 'intake', 'contacts', replace('drawerHtml', 'r = r.replace(/contact-([0-9]+)@/g, function(m, n){ return "contact-" + (Number(n) + 1) + "@"; });')],
   ['reviews', 'zon', 'search', replace('buildSearchBlob', 'r = "";')],
   ['issuance', 'issue', 'action', replace('onlineAction', 'if (r === "Issue the building permit first") r = "Confirm in Accela";')],
 ];
@@ -56,12 +57,19 @@ test('FND-02: a new view is asked for its records, its evidence and its reasons 
   const first = V.matrix(views, base.sections, base.register, base.decided, V.conform(made)).problems;
   assert.ok(first.some(p => /^sqi: no synthetic record is in this view; add its answer to tests\/js\/view-worlds\.js/.test(p)), first.join('\n'));
   assert.ok(first.some(p => /^sqi status: no evidence\. Add a test and name it/.test(p)));
+  // ARCH-01C: no shared test is taken to have had it, and a test that is only named proves nothing for it.
+  const before = V.matrix(views, base.sections, base.register, base.decided, V.conform(made));
+  assert.deepEqual([...new Set(before.rows.map(r => r.cells.sqi))].sort(), ['', 'R']);
+  for (const id of ['search', 'loading', 'partial', 'keyboard', 'source']) assert.ok(first.some(p => p.startsWith('sqi ' + id + ': ')), id);
+  assert.ok(first.some(p => /^sqi links: a test is named, but it does not say that it had this view\./.test(p)));
   assert.ok(!first.some(p => !/^sqib? |^sqib?:/.test(p)), 'another view is blamed: ' + first.find(p => !/^sqi/.test(p)));
   // With records: the checks run on it by themselves; what is left is written down, in one file.
   const xml = '<Report xmlns="DashboardSyntheticFoundation" Name="SyntheticIssued" DashboardSource="database" DashboardScope="since=2026-11-01"><Rows><Details_Collection>' +
     [1, 2, 3].map(i => '<Details RecordID="BLD-2099-0000' + i + '" IssuedDate="2026-11-0' + i + '" Kind="BLD" />').join('') + '</Details_Collection></Rows></Report>';
   const results = V.conform([...made, W.world('certificates', PROFILE, [['sqlissued', xml]])]);
   assert.equal(results.sqi.n, 3);
+  // Records without a task, a person or a step: what was not compared is not claimed.
+  for (const id of ['assignment', 'action', 'warning']) assert.equal(results.sqi.results[id], undefined, id);
   const second = V.matrix(views, base.sections, base.register, base.decided, results).problems;
   assert.ok(!second.some(p => /no synthetic record/.test(p)), second.join('\n'));
   for (const id of ['identity', 'eligibility', 'aging', 'copy', 'links']) assert.equal(results.sqi.results[id], '', id);
@@ -81,6 +89,16 @@ test('FND-03: a Site Plan step is the Action Center\'s, without a task, in an ol
   delete ready.identity_conflicts;
   s.D.STATE.reports.landuse.at = new Date(Date.now() - 72 * 3600 * 1000);
   assert.match(step('LNDUSE-2099-00051'), /^Refresh Data, or check Accela/);
+});
+
+// TRIAL-187-S: where the row's task stands beside LM Agency Verification, its own person is shown; beside LM itself no one is (the agencies are).
+test('a Site Plan task beside LM Agency Verification shows its own person, and LM itself shows the agencies', () => {
+  const s = W.world('sitePlan'), v = s.D.REVIEW_TYPES.find(x => x.id === 'lu'), at = id => V.surfaces(s, v, s.permits.get(id));
+  const beside = at('LNDUSE-2099-00041'), lm = at('LNDUSE-2099-00022');
+  assert.equal(beside.task.label, 'Planning Review');
+  assert.match(beside.cells['Assigned To'], /^Pat Example since 03\/13\/2099 Planning Division$/);
+  assert.ok(beside.cells['Agencies Remaining'] && lm.cells['Agencies Remaining']);
+  assert.equal(lm.cells['Assigned To'], undefined);
 });
 
 test('FND-02: a skipped test is no evidence', () => {
@@ -105,5 +123,15 @@ test('FND-02: a wrong register is refused', () => {
   assert.match(check(r => { r.capabilities = r.capabilities.filter(c => c.id !== 'copy'); })[0], /the check copy belongs to no capability/);
   assert.deepEqual(check(r => { delete r.sections.insp.email; }), ['insp email: no evidence and no reason']);
   assert.ok(check(r => { delete r.sections.act; }).includes('act source: no evidence and no reason'));
-  assert.ok(check((r, c) => { c('loading').evidence = []; }).includes('plan loading: no evidence. Add a test and name it in docs/VIEW_COVERAGE.json, or say there why the view does not have it'), 'declared only');
+  assert.ok(check((r, c) => { c('loading').held = {}; }).includes('plan loading: no evidence. Add a test and name it in docs/VIEW_COVERAGE.json, or say there why the view does not have it'), 'declared only');
+  // ARCH-01C: a shared test counts for the views it says it had, and for no other.
+  const T30 = 'tools/smoke/sources.cjs::TRIAL-30: slow, failed and empty reports in every view', only = 'a test is named, but it does not say that it had this view. Add a test and name it in docs/VIEW_COVERAGE.json, or say there why the view does not have it';
+  assert.deepEqual(check((r, c) => { c('loading').held = {[T30]: r.lists.replace(' lu', '')}; c('loading').evidence = [T30]; }), ['lu loading: ' + only]);
+  assert.deepEqual(check((r, c) => { c('links').held = {'tests/js/accela-open.test.js::the confirmed module and exact record key': 'every'}; }),
+    ['tests/js/accela-open.test.js::the confirmed module and exact record key: it does not say which views it had for links (held in tests/js/view-worlds.js)']);
+  assert.ok(check((r, c) => { c('links').held = {[T30]: 'plan'}; })[0].endsWith('it does not say which views it had for links (held in tests/js/view-worlds.js)'), 'another capability');
+  assert.deepEqual(check(r => { r.sections.insp.copy = ['tests/js/identity.test.js::a number printed differently']; }), ['insp copy: tests/js/identity.test.js::a number printed differently is no test of this page alone (own_tests)']);
+  assert.throws(() => W.held(T30, 'loading', b.views.slice(1)), /had the views .*docs\/VIEW_COVERAGE\.json says/);
+  assert.throws(() => W.held(T30, 'links', b.views), /says nothing of it/);
+  assert.throws(() => W.held(T30, 'loading', b.views.concat('sqi')), /VIEW_COVERAGE/, 'a new view is added by hand');
 });

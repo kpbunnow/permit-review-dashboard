@@ -12,6 +12,9 @@
 // one record say the same thing. They run over every record that a registered
 // view lists in tests/js/view-worlds.js, so a new view is checked by being
 // registered, and fails until it has records there, evidence or a reason.
+//
+// A test that only names a capability proves it for no view (ARCH-01C): it must
+// say which views it had when it ran (`held` in view-worlds.js, checked there).
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '..');
@@ -34,26 +37,27 @@ function surfaces(s, v, p){
 const SAME_STEP = {'Wait for the open items': /^Still open/m, 'Check payment': /^Still open.* fee /m, 'Verify in Accela': /^Still open.*verify /im,
   'Complete the certificate task': /Complete it there/, 'Check issuance in Accela': /readiness not verified/};
 
-// capability: (surfaces of one record) => what is wrong, or nothing.
+// capability: (surfaces of one record) => what is wrong, '' when it agrees, or
+// null when the record has nothing to compare (that proves nothing).
 const CHECKS = {
   identity: x => x.copied[0] !== x.p.record_id ? 'copied as ' + x.copied[0] : x.copied[1] !== String(x.p.address || '').toUpperCase() ? 'copied with the address ' + x.copied[1] : !x.html.includes('data-record-id="' + x.p.record_id + '"') ? 'Full Details is of another record' :
     !x.D.recordIdentity(x.p) ? 'no identity' : '',
   eligibility: x => !x.D.inReviewType(x.row, x.v.id) ? 'selected, but its row is not in the list' : x.mine.some(f => f.p !== x.p) ? 'a recommendation of another record' : '',
   assignment: x => {
-    if (!x.task) return '';
+    if (!x.task) return null;
     const who = x.D.taskStaff(x.task), said = x.cells['Assigned To'];
     if (who && x.copied[3] !== who) return 'the row has ' + who + ', the copy ' + x.copied[3];
     if (who && said !== undefined && !said.includes(who)) return 'the row has ' + who + ', Full Details ' + said;
-    return x.lead && x.lead.staff && x.lead.staff !== (x.D.REVIEW_TRACKS[x.v.track] || {}).team && x.lead.staff !== x.copied[3] ? x.lead.staff + ' in the Action Center, ' + x.copied[3] + ' on the row' : '';
+    return x.lead && x.lead.staff && x.lead.staff !== (x.D.REVIEW_TRACKS[x.v.track] || {}).team && x.lead.staff !== x.copied[3] ? x.lead.staff + ' in the Action Center, ' + x.copied[3] + ' on the row' : who || x.lead && x.lead.staff ? '' : null;
   },
   status: x => {
-    if (!x.task) return '';
+    if (!x.task) return null;
     const said = x.D.taskStatusText(x.v.track, x.task.status, x.task.sub, x.task.recordStatus);
     if (!x.D.CATEGORY_ORDER.includes(x.task.cat)) return 'its category is ' + x.task.cat;
     if (!x.first.toLowerCase().includes(String(said).toLowerCase())) return 'the row says ' + said + ', Full Details ' + x.first;
     return !x.copied[4] ? 'the copy has no status' : '';
   },
-  action: x => !x.lead ? '' : !x.lead.action ? 'no action' : x.cells['Waiting On'] || Object.values(x.cells).some(c => c.toLowerCase().includes(x.lead.action.toLowerCase())) ||
+  action: x => !x.lead ? null : !x.lead.action ? 'no action' : x.cells['Waiting On'] || Object.values(x.cells).some(c => c.toLowerCase().includes(x.lead.action.toLowerCase())) ||
     (SAME_STEP[x.lead.action] || /(?!)/).test(Object.entries(x.cells).map(c => c.join(' ')).join('\n')) ? '' :
     'the Action Center says ' + x.lead.action + ', Full Details ' + (x.cells['Next Step'] || 'nothing'),
   aging: x => {
@@ -64,7 +68,7 @@ const CHECKS = {
     return x.lead && x.lead.days !== null && days !== null && x.lead.days !== days ? x.lead.days + ' days in the Action Center, ' + days + ' on the row' : '';
   },
   warning: x => {
-    if (!x.task || !x.lead) return '';
+    if (!x.task || !x.lead) return null;
     const late = / is-(alert|warn)"/.test(x.html), said = x.mine.some(f => /-(LIMIT|FOLLOWUP)$/.test(f.ruleId) && f.task.id === x.task.id);
     return late === said ? '' : said ? 'past its limit in the Action Center, not in Full Details' : 'past its limit in Full Details, not in the Action Center';
   },
@@ -75,17 +79,22 @@ const CHECKS = {
     if (link.url && !/^https:\/\//.test(link.url)) return 'its link is ' + link.url;
     return (at ? at.url : '') !== (link.url || '') ? 'the copied link is not the row\'s' : '';
   },
-  contacts: x => { const all = Object.values(x.p.contacts || {}).concat(Object.values(x.p.designers || {})); const m = all.flatMap(c => x.D.splitEmails(c.email || '')).find(e => !x.html.toLowerCase().includes(e.toLowerCase())); return m ? 'Full Details does not show ' + m : ''; },
+  contacts: x => { // A contact is [name, phone, email].
+    const all = Object.values(x.p.contacts || {}).concat(Object.values(x.p.designers || {})), mails = all.flatMap(c => x.D.splitEmails(c[2] || '')).map(e => e.toLowerCase()), shown = x.html.toLowerCase();
+    const other = (shown.match(/contact-\d+@example\.com/g) || []).find(e => !mails.includes(e));
+    return !mails.length ? null : mails.some(e => !shown.includes(e)) ? 'Full Details does not show its contact' : other ? 'Full Details shows a contact of another record' : '';
+  },
   email: x => {
-    for (const t of x.D.emailChoices(x.v.id, x.p)) {
+    const choices = x.D.emailChoices(x.v.id, x.p);
+    for (const t of choices) {
       const subject = t.subjectFn(x.p), body = t.body(x.p);
       if (!subject.includes(x.p.record_id)) return t.id + ': its subject does not name the record';
       const other = (subject + ' ' + body).match(/\b[A-Z]{3,6}-2099-\d{5}\b/g) || [];
       if (other.some(id => id !== x.p.record_id && !(x.p.description || '').includes(id))) return t.id + ': names another record';
     }
-    return '';
+    return choices.length ? '' : null;
   },
-  actions: x => x.mine.some(f => !f.explanation || !x.D.findingEvidence(f, x.s.ctx).length) ? 'a recommendation without a reason' : '',
+  actions: x => !x.mine.length ? null : x.mine.some(f => !f.explanation || !x.D.findingEvidence(f, x.s.ctx).length) ? 'a recommendation without a reason' : '',
 };
 
 // The record's state for Changed and the Daily Briefing, per world (slow to ask one at a time).
@@ -102,10 +111,10 @@ function conform(made){
     if (!listed.length) continue;
     const at = out[v.id] = out[v.id] || {n: 0, results: {}};
     at.n += listed.length;
-    const note = (id, why) => { if (!(id in at.results) || (why && !at.results[id])) at.results[id] = why; };
-    for (const p of listed) { const x = surfaces(s, v, p); for (const id of Object.keys(CHECKS)) { let why; try { why = CHECKS[id](x); } catch (e) { why = 'broke: ' + e.message; } note(id, why ? p.record_id + ': ' + why : ''); } }
+    const note = (id, why) => { if (why !== null && (!(id in at.results) || (why && !at.results[id]))) at.results[id] = why; };
+    for (const p of listed) { const x = surfaces(s, v, p); for (const id of Object.keys(CHECKS)) { let why; try { why = CHECKS[id](x); } catch (e) { why = 'broke: ' + e.message; } note(id, why ? p.record_id + ': ' + why : why); } }
     // Listed for its workflow alone, without a task (Site Plan): its step, too.
-    for (const p of s.records.filter(p => !listed.includes(p) && s.D.searchAllWithoutTask(v, p))) { const why = CHECKS.action(surfaces(s, v, p)); note('action', why ? p.record_id + ': ' + why : ''); }
+    for (const p of s.records.filter(p => !listed.includes(p) && s.D.searchAllWithoutTask(v, p))) { const why = CHECKS.action(surfaces(s, v, p)); note('action', why ? p.record_id + ': ' + why : why); }
     note('duplicates', new Set(listed.map(p => p.record_id.toUpperCase())).size === listed.length ? '' : 'a record is listed twice');
     for (const again of s.twice || []) { const y = again.records && again.records.filter(p => again.D.permitInReviewType(p, v.id)); if (y && y.map(p => p.record_id).sort().join() !== listed.map(p => p.record_id).sort().join()) note('duplicates', 'a repeated answer changes the list'); }
     if (v.track && s.D.visitViews().some(w => w.id === v.id)) note('changes', unchanged(s, v, listed));
@@ -123,7 +132,8 @@ function worlds(names, inject){
 
 // Does a reference name a test that is there? Titles may hold escaped quotes.
 const files = new Map();
-function resolves(ref){
+const between = (text, i) => text.slice(i).split(/\n *(?:await )?(?:test|scenario)\(/)[0];      // one test, to where the next begins
+function resolves(ref, body){
   const at = ref.indexOf('::'), file = ref.slice(0, at), title = ref.slice(at + 2);
   if (at < 0 || !title) return false;
   if (!files.has(file)) files.set(file, fs.existsSync(path.resolve(root, file)) ? read(file).replace(/\\(['"])/g, '$1') : '');
@@ -133,6 +143,7 @@ function resolves(ref){
   return ['"', "'", '`'].some(q => {
     const i = text.indexOf('(' + q + title);
     if (i < 0 || !/(^|[^.\w])(test|scenario)$/.test(text.slice(Math.max(0, i - 40), i))) return false;
+    if (body) body.text = between(text, i);
     const rest = text.slice(i + 1 + title.length);          // the options stand between the title and the function
     return !off.test((/^[^\n]*?[^\\]['"`],\s*(\{[^}]*\})/.exec(rest) || ['', ''])[1]);
   });
@@ -141,30 +152,44 @@ function resolves(ref){
 // The matrix, and everything wrong with it. views, sections: what the page
 // registers; register: VIEW_COVERAGE.json; decided: views with decision cases.
 // A cell is what was found, never what was written down: C only for a check
-// that ran here on n records and found nothing.
+// that compared at least one record here and found nothing, S only for a test
+// that says which views it had. R (a test about it, this view not established)
+// proves nothing: a cell with R alone is a problem.
 function matrix(views, sections, register, decided, results){
   const problems = [], rows = [], reasons = [], ids = register.capabilities.map(c => c.id), known = ids.concat();
   known.filter((id, i) => known.indexOf(id) !== i).forEach(id => problems.push(id + ' is there twice'));
   Object.keys(CHECKS).concat('duplicates', 'changes').filter(id => !ids.includes(id)).forEach(id => problems.push('the check ' + id + ' belongs to no capability'));
   views.filter(v => !(results[v] || {}).n).forEach(v => problems.push(v + ': no synthetic record is in this view; add its answer to tests/js/view-worlds.js'));
   const why = text => { let i = reasons.indexOf(text); if (i < 0) i = reasons.push(text) - 1; return i + 1; };
+  const lists = (register.lists || '').split(' ').filter(Boolean);
+  lists.filter(v => !views.includes(v)).forEach(v => problems.push('lists names ' + v + ', which is no view'));
+  // {test: its views}, each of which must say so when it runs.
+  const holds = c => Object.entries(c.held || {}).map(([ref, said]) => {
+    const body = {text: ''}, on = said === 'every' ? lists : said.split(' ');
+    if (!resolves(ref, body)) { problems.push('no such test: ' + ref); return []; }
+    if (!/\bheld\(/.test(body.text) || !new RegExp('[\'" ]' + c.id + '[\'" ]').test(body.text)) { problems.push(ref + ': it does not say which views it had for ' + c.id + ' (held in tests/js/view-worlds.js)'); return []; }
+    on.filter(v => !views.includes(v)).forEach(v => problems.push(c.id + ': held names ' + v + ', which is no view'));
+    return on;
+  }).flat();
   const refs = list => { (list || []).filter(r => !resolves(r)).forEach(r => problems.push('no such test: ' + r)); return (list || []).length; };
   for (const c of register.capabilities) {
     const row = {id: c.id, name: c.name, asks: c.asks, cells: {}};
-    for (const part of ['evidence_for', 'not_applicable', 'gaps']) Object.keys(c[part] || {}).filter(v => !views.includes(v)).forEach(v => problems.push(c.id + ': ' + part + ' names ' + v + ', which is no view'));
-    const shared = refs(c.evidence);
+    for (const part of ['not_applicable', 'gaps']) Object.keys(c[part] || {}).filter(v => !views.includes(v)).forEach(v => problems.push(c.id + ': ' + part + ' names ' + v + ', which is no view'));
+    const named = refs(c.evidence), shared = holds(c);
     for (const v of views) {
-      const no = (c.not_applicable || {})[v], gap = (c.gaps || {})[v], ran = ((results[v] || {}).results || {})[c.id], own = refs((c.evidence_for || {})[v]);
+      const no = (c.not_applicable || {})[v], gap = (c.gaps || {})[v], ran = ((results[v] || {}).results || {})[c.id];
       if (no && gap) problems.push(v + ' ' + c.id + ': not applicable and a gap');
       if (gap && ran === '') problems.push(v + ' ' + c.id + ': the gap is closed; take it out of docs/VIEW_COVERAGE.json');
       if (ran && !gap && !no) problems.push(v + ' ' + c.id + ': ' + ran);
-      const cell = (ran === '' ? 'C' : '') + (c.decided && decided.includes(v) ? 'D' : '') + (shared || own ? 'T' : '');
-      if (!no && !gap && !cell) problems.push(v + ' ' + c.id + ': no evidence. Add a test and name it in docs/VIEW_COVERAGE.json, or say there why the view does not have it');
-      row.cells[v] = no ? 'n/a ' + why(no) : gap ? 'GAP ' + why(gap) : cell;
+      const cell = (ran === '' ? 'C' : '') + (c.decided && decided.includes(v) ? 'D' : '') + (shared.includes(v) ? 'S' : ''), only = !cell && named ? 'R' : '';
+      if (!no && !gap && !cell) problems.push(v + ' ' + c.id + (only ? ': a test is named, but it does not say that it had this view' : ': no evidence') + '. Add a test and name it in docs/VIEW_COVERAGE.json, or say there why the view does not have it');
+      row.cells[v] = no ? 'n/a ' + why(no) : gap ? 'GAP ' + why(gap) : cell + (named ? 'R' : '');
     }
     for (const s of sections) {
       const e = (register.sections[s] || {})[c.id];
       if (!e || !e.length) problems.push(s + ' ' + c.id + ': no evidence and no reason');
+      const own = ((register.own_tests || {})[s] || '').split(' ').filter(Boolean);
+      if (Array.isArray(e)) e.filter(r => !own.some(o => r.startsWith(o))).forEach(r => problems.push(s + ' ' + c.id + ': ' + r + ' is no test of this page alone (own_tests)'));
       row.cells[s] = typeof e === 'string' ? 'n/a ' + why(e) : refs(e) ? 'T' : '';
     }
     rows.push(row);
@@ -178,10 +203,11 @@ function markdown(m, views, sections, results, labels){
   const all = views.concat(sections), line = cells => '| ' + cells.join(' | ') + ' |';
   return ['# What is proven for every view', '',
     '<!-- Made by node tools/view_coverage.cjs --write. Do not edit: change docs/VIEW_COVERAGE.json or the tests. -->', '',
-    '**C** compared now on every synthetic record the view lists (`tools/view_coverage.cjs`). **D** hand-written decision cases',
-    '([DECISION_COVERAGE.json](DECISION_COVERAGE.json)). **T** a named test or browser scenario ([VIEW_COVERAGE.json](VIEW_COVERAGE.json)).',
-    '**n/a** the view does not have it, **GAP** it is missing; the number names the reason below. A view that only declares',
-    'something has no letter for it. To add a view, see [ADDING_A_VIEW.md](ADDING_A_VIEW.md).', '',
+    'Direct: **C** compared now on the synthetic records the view lists (`tools/view_coverage.cjs`), **D** hand-written decision cases',
+    '([DECISION_COVERAGE.json](DECISION_COVERAGE.json)), **T** a test of that page alone. Shared and verified: **S** a test of many views that',
+    'fails unless it had this one. Referenced: **R** a test about it ([VIEW_COVERAGE.json](VIEW_COVERAGE.json)) that does not say it had this',
+    'view; it proves nothing alone. **n/a** the view does not have it, **GAP** it is missing; the number names the reason below. A view that',
+    'only declares something has no letter for it. To add a view, see [ADDING_A_VIEW.md](ADDING_A_VIEW.md).', '',
     line(['Capability'].concat(all.map(v => '`' + v + '`'))), line(['---'].concat(all.map(() => '---'))),
     line(['Records compared'].concat(all.map(v => (results[v] || {}).n || ''))),
     ...m.rows.map(r => line([r.name].concat(all.map(v => r.cells[v])))), '', '## Reasons', '', ...m.reasons.map((r, i) => (i + 1) + '. ' + r), '',

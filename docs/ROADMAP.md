@@ -6,7 +6,7 @@
 
 [7.83 plan](prompts/BUILD_PLAN_7_83.md) covers the merged contact and navigation changes. Extend the cross-view tests and shared presentation helpers when decisions change. The [7.81 city measurements](swarm/HISTORY.md#781-ten-years-days-since-the-status-and-refresh-data-at-hand) cover the former ten-year queries. The current window is twenty years with the [7.86 closed-record exclusion](../CHANGELOG.md#786). Measure the current sources before raising limits.
 
-Current runtime **[v7.98](../CHANGELOG.md#798)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
+The current version is the first entry of the [changelog](../CHANGELOG.md); [release status](swarm/BACKLOG.md#release-status) says what is merged, built, handed over and in use. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
 
 The permanent development swarm keeps its own tasks, measures and the questions it raises in the [swarm backlog](swarm/BACKLOG.md) until they are decided; a decision that changes the product plan is then recorded here.
 
@@ -20,9 +20,9 @@ This document owns each open item's current status: what is being done now, what
 - [Inspections section plan (arrival projection)](PLAN_INSPECTION_ARRIVALS.md)
 - Dated code reviews and acceptance records: [docs/reviews](reviews/). Finished plans and this roadmap's history: [docs/archive](archive/).
 
-## Foundation program
+## Architecture consolidation
 
-The maintainer's program of January 1, 2027, FND-01 to FND-07. [Status](swarm/BACKLOG.md#foundation-program-january-1-2027), [what was done](swarm/HISTORY.md#foundation-program-january-1-2027).
+The maintainer's program of January 1, 2027, ARCH-01 to ARCH-06: one place for each decision, track rule and instruction. [Status](swarm/BACKLOG.md#architecture-consolidation-january-1-2027). It follows the finished [Foundation program](swarm/HISTORY.md#foundation-program-january-1-2027).
 
 ## Permit Intelligence Engine and Action Center
 
@@ -163,9 +163,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 ## Next actions
 
-For the next swarm assignments, see the [ranked follow-up after 7.54](reviews/SWARM_NEXT_2026-12-24.md).
-
-See the [proposed swarm priorities after 7.52](reviews/SWARM_PRIORITIES_2026-12-23.md) for the Online Permits retest, remaining trial order, Full details, missing-data checks and Site Plan location evidence. Keep the coordinator's pause and all approval gates.
+The swarm takes its next assignment from its [backlog](swarm/BACKLOG.md#now), and nowhere else.
 
 **Before wider rollout** use the [updated pilot checklist](DEPLOYMENT_CHECKS_2026-12-14.md), pin the application/model, keep rollback ready and record the second-account, Q-7, live-progress and comparison results. Failed or unavailable cases remain Fail/Blocked. Keep existing defaults; use explicit per-computer switches if a pilot feature needs to be held. Freeze new features during this check. Automated evidence does not promote S1/I1/N1/OP1 or IA acceptance.
 

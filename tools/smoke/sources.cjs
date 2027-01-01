@@ -582,6 +582,7 @@ module.exports = async function (scenario, origin) {
           assert.ok(end.notices.includes('emptyState') && !end.notices.includes('viewIncomplete') && !end.notices.includes('sourceBanner'), was);
         }
       }
+      require('../../tests/js/view-worlds.js').held('tools/smoke/sources.cjs::TRIAL-30: slow, failed and empty reports in every view', 'empty loading failed', views.map(v => v[0]));
     });
 
     await scenario("TRIAL-30: a refresh keeps the earlier numbers; the seconds are shown but not announced; assistive technology hears loading and not available", async p => {

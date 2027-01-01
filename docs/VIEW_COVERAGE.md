@@ -2,42 +2,43 @@
 
 <!-- Made by node tools/view_coverage.cjs --write. Do not edit: change docs/VIEW_COVERAGE.json or the tests. -->
 
-**C** compared now on every synthetic record the view lists (`tools/view_coverage.cjs`). **D** hand-written decision cases
-([DECISION_COVERAGE.json](DECISION_COVERAGE.json)). **T** a named test or browser scenario ([VIEW_COVERAGE.json](VIEW_COVERAGE.json)).
-**n/a** the view does not have it, **GAP** it is missing; the number names the reason below. A view that only declares
-something has no letter for it. To add a view, see [ADDING_A_VIEW.md](ADDING_A_VIEW.md).
+Direct: **C** compared now on the synthetic records the view lists (`tools/view_coverage.cjs`), **D** hand-written decision cases
+([DECISION_COVERAGE.json](DECISION_COVERAGE.json)), **T** a test of that page alone. Shared and verified: **S** a test of many views that
+fails unless it had this one. Referenced: **R** a test about it ([VIEW_COVERAGE.json](VIEW_COVERAGE.json)) that does not say it had this
+view; it proves nothing alone. **n/a** the view does not have it, **GAP** it is missing; the number names the reason below. A view that
+only declares something has no letter for it. To add a view, see [ADDING_A_VIEW.md](ADDING_A_VIEW.md).
 
 | Capability | `plan` | `zon` | `sign` | `hist` | `issue` | `intake` | `needinfo` | `intakeother` | `issued` | `needinsp` | `nextinsp` | `failinsp` | `expiring` | `renewal` | `expired` | `co` | `lu` | `insp` | `act` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Records compared | 104 | 42 | 26 | 33 | 133 | 25 | 29 | 11 | 141 | 31 | 32 | 22 | 9 | 7 | 9 | 296 | 50 |  |  |
-| Data source | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Record grain and identity | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | T | T |
+| Data source | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | T | T |
+| Record grain and identity | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | T | T |
 | Duplicate prevention | C | C | C | C | C | C | C | C | C | C | C | C | C | C | C | C | C | T | T |
 | Eligibility and exclusion | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | T | T |
-| Assignment and ownership | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | T | T |
+| Assignment and ownership | CDR | CDR | CDR | CDR | CDR | CDR | CDR | DR | CDR | DR | DR | DR | DR | DR | DR | CDR | CDR | T | T |
 | Status | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | CD | T | T |
-| Primary action | CT | CT | CT | CT | CT | CT | CT | CT | n/a 1 | CT | CT | CT | CT | CT | CT | CT | CT | T | T |
-| Aging and date basis | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | CDT | n/a 2 | T |
-| Warnings and deadlines | CT | CT | CT | CT | CT | CT | CT | CT | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 4 | CT | T | T |
-| Sorting | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Search | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | T | T |
-| Filters and Reset | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Saved filters | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Record counts | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Full Details | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Contact information | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | n/a 5 | n/a 6 |
-| Email eligibility and recipients | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | n/a 7 | T |
-| Copy List | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | T | T |
-| Accela links | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | CT | T | T |
-| Action Center | CT | CT | CT | CT | CT | CT | CT | CT | n/a 8 | CT | CT | CT | CT | CT | CT | CT | CT | n/a 9 | T |
-| Changed and Daily Briefing | CT | CT | CT | CT | CT | CT | CT | CT | n/a 10 | n/a 10 | n/a 10 | n/a 10 | n/a 10 | n/a 10 | n/a 10 | CT | CT | n/a 11 | T |
-| Empty results | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Loading | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Failed data | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Old data | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Partial data | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Refresh and recovery | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
-| Accessibility and keyboard | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T | T |
+| Primary action | CR | CR | CR | CR | CR | CR | CR | CR | n/a 1 | CR | CR | CR | CR | CR | CR | CR | CR | T | T |
+| Aging and date basis | CDR | CDR | CDR | CDR | CDR | CDR | CDR | CDR | CDR | CDR | CDR | CDR | CDR | CDR | CDR | CDR | CDR | n/a 2 | T |
+| Warnings and deadlines | CR | CR | CR | CR | CR | CR | CR | CR | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 3 | n/a 4 | CR | T | T |
+| Sorting | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | T | T |
+| Search | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | T | T |
+| Filters and Reset | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | T | T |
+| Saved filters | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | T | T |
+| Record counts | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | T | T |
+| Full Details | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | T | T |
+| Contact information | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | n/a 5 | n/a 6 |
+| Email eligibility and recipients | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | n/a 7 | T |
+| Copy List | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | CS | T | T |
+| Accela links | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | CR | T | T |
+| Action Center | CR | CR | CR | CR | CR | CR | CR | CR | n/a 8 | CR | CR | CR | CR | CR | CR | CR | CR | n/a 9 | T |
+| Changed and Daily Briefing | CR | CR | CR | CR | CR | CR | CR | CR | n/a 10 | n/a 10 | n/a 10 | n/a 10 | n/a 10 | n/a 10 | n/a 10 | CR | CR | n/a 11 | T |
+| Empty results | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | T | T |
+| Loading | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | T | T |
+| Failed data | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | T | T |
+| Old data | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | S | T | T |
+| Partial data | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | T | T |
+| Refresh and recovery | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | T | T |
+| Accessibility and keyboard | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | SR | T | T |
 
 ## Reasons
 

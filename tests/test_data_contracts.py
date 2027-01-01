@@ -71,6 +71,18 @@ class DataContracts(unittest.TestCase):
             self.assertEqual(contracts.unexpected(answer(good + [dict(ROW, **{column: value})]), "issued"), {column: 1})
         self.assertEqual(contracts.unexpected(answer([dict(ROW, Extra="x")], names=list(ROW) + ["Extra"]), "issued"), {"Extra": 1})
 
+    def test_a_date_must_be_on_the_calendar_and_the_clock(self):
+        for value in ("2024-02-29", "2026-12-31", "2026-12-31T23:59:59", "2026-12-31T00:00:00.1", "2026-12-31T10:00:00.1234567",
+                      "2026-12-31T10:00:00Z", "2026-12-31T10:00:00.1234567-06:00", "2026-12-31T10:00:00+05:30"):
+            self.assertEqual(contracts.unexpected(answer([dict(ROW, IssuedDate=value)]), "issued"), {}, value)
+        for value in ("2026-02-29", "2026-02-30", "2026-04-31", "2026-14-99", "2026-00-01", "2026-01-00", "0000-01-01", "2100-02-29",
+                      "2026-12-01T28:61:88", "2026-12-01T24:00:00", "2026-12-01T10:60:00", "2026-12-01T10:00:60", "2026-02-30T10:00:00",
+                      "2026-12-01T10:00:00+99:00", "2026-12-01T10:00:00+05:75", "2026-12-01T10:00", "2026-12-01T10:00:00z"):
+            self.assertEqual(contracts.unexpected(answer([ROW, dict(ROW, IssuedDate=value)]), "issued"), {"IssuedDate": 1}, value)
+        # Not reported is not the same as reported wrong.
+        for value in ("", "  "):
+            self.assertEqual(contracts.unexpected(answer([dict(ROW, IssuedDate=value)]), "issued"), {})
+
     def test_what_the_server_does_with_an_answer_that_breaks_its_contract(self):
         columns = dev.projection(sd.ISSUED_SQL)
         self.assertEqual(problem(answer([ROW])), "")

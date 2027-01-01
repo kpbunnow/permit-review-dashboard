@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.99
+
+- **An empty list from an old copy says so.** When the copy of a report is old or incomplete, an empty list now says that some permits may be missing, also when nothing else is loaded and after you choose a filter or a Site Plan queue. Before, it could say that there are none. Contacts that did not load never cause this.
+- No list, count, status, date or rule changed.
+
 ## 7.98
 
 - **Full Details says the next step** for a permit in one of the Issued Permits queues, such as Follow up: no inspection yet, and for a Site Plan record, such as Wait for the agencies or Check the LM workflow in Accela. They are the words of the Action Center. A Site Plan task beside LM Agency Verification also shows who it is assigned to.

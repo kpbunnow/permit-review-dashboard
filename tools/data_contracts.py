@@ -20,6 +20,7 @@ import io
 import re
 import sys
 import xml.etree.ElementTree as ET
+from datetime import datetime
 from pathlib import Path
 
 # Kinds of value. `text` is free text; `status` is a list kept by staff in
@@ -27,13 +28,27 @@ from pathlib import Path
 KINDS = {
     "record": r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+",
     "id": r"[A-Za-z0-9]+",
-    "date": r"\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?)?",
+    "date": r"\d{4}-\d\d-\d\d(?:T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)?)?",
     "money": r"-?\d+(?:\.\d+)?",
     "count": r"\d+",
     "number": r"-?\d+(?:\.\d+)?",
     "text": None,
     "status": None,
 }
+
+
+def real_date(value):
+    """A date of the kind above that the calendar and the clock have. SQL Server
+    sends up to seven decimals; only the first six are read."""
+    if not re.fullmatch(KINDS["date"], value):
+        return False
+    try:
+        datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", value))
+    except ValueError:
+        return False
+    return True
+
+
 YES_NO = ("Y", "N")
 IDS = "AccelaID1 AccelaID2 AccelaID3"
 CONTACT = {"record": "RecordID", "text": "ContactType Name Business Phone Email", "count": "SortOrder",
@@ -149,6 +164,7 @@ def unexpected(data, report, prefix=""):
     have = {prefix + c: k for c, k in columns(report).items()}
     known = {c: {v.casefold() for v in k} for c, k in have.items() if isinstance(k, tuple)}
     forms = {c: re.compile(KINDS[k]) for c, k in have.items() if not isinstance(k, tuple) and KINDS[k]}
+    dates = {c for c, k in have.items() if k == "date"}
     found = {}
     for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
         if el.tag.rsplit("}", 1)[-1] != "Details":
@@ -156,7 +172,8 @@ def unexpected(data, report, prefix=""):
         for name, value in el.items():
             value = value.strip()
             if value and (name not in have or name in known and value.casefold() not in known[name]
-                          or name in forms and not forms[name].fullmatch(value)):
+                          or name in forms and not forms[name].fullmatch(value)
+                          or name in dates and not real_date(value)):
                 found[name] = found.get(name, 0) + 1
         el.clear()
     return {c[len(prefix):] if c.startswith(prefix) else c: n for c, n in sorted(found.items())}

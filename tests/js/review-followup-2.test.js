@@ -68,12 +68,14 @@ test('the empty-state reason is the most specific one', () => {
   const f = (extra) => Object.assign({ view, rt: 'plan', preset: 'all', myReviewer: '', landTaskType: '', revs: [] }, extra);
   d.STATE.reports = {}; d.STATE.permits = [];
   assert.match(d.emptyStateText(f()), /until the Active Workflow report loads/);
-  d.STATE.reports = { main: { at: new Date() } };
+  const good = (extra) => Object.assign({ at: new Date(), ok: true, loading: false, requested: true, source: 'server', freshness: 'live', via: 'database' }, extra);
+  d.STATE.reports = { main: good() };
   assert.match(d.emptyStateText(f({ preset: 'mine' })), /Choose your reviewer name/);
   assert.match(d.emptyStateText(f()), /No permits in this report/);
   d.STATE.permits = [{}];
   assert.match(d.emptyStateText(f()), /No permits match this view and your filters/);
-  assert.doesNotMatch(d.emptyStateText(f()), /All Views/);
+  assert.doesNotMatch(d.emptyStateText(f()), /Some may be missing|All Views/);
+  d.STATE.reports.main = { at: new Date() };
   assert.match(d.emptyStateText(f({ term: 'x' })), /tick All Views/);
   // FND-03: an empty view has nothing to reset.
   // One whose report cannot vouch for it still says that first.
@@ -103,6 +105,40 @@ test('the empty-state reason is the most specific one', () => {
   assert.match(d.emptyStateText(f(Object.assign({preset: 'mine'}, own))), /match this view and your filters/);
   d.STATE.reports.landuse = { at: new Date() };
   assert.match(d.emptyStateText(f({ taskGroups: [], view: d.reviewTypeDef('lu'), rt: 'lu', track: 'lu' })), /^No records match/);
+});
+
+test('ARCH-01A: an empty list says the same about its data whether or not any other record is loaded', () => {
+  const d = load(), good = (extra) => Object.assign({ at: new Date(), ok: true, loading: false, requested: true, source: 'server', freshness: 'live', via: 'database', schema: 9 }, extra);
+  const OLD = new Date(Date.now() - 72 * 3600 * 1000), failed = { ok: false, loading: false, requested: true };
+  const say = (rt, reports, inType, extra) => [[], [{}]].map((permits) => {
+    const view = d.reviewTypeDef(rt);
+    d.STATE.reports = reports; d.STATE.permits = permits;
+    return d.emptyStateText(Object.assign({ view, rt, track: view.track, preset: 'all', myReviewer: '', landTaskType: '', revs: [], taskGroups: [], cats: [], subs: [], term: '' }, extra), permits.length ? inType : 0);
+  });
+  const both = (rt, reports, want, inType) => say(rt, reports, inType || 0).forEach((t, i) => assert.match(t, want, rt + (i ? ', others loaded: ' : ', nothing loaded: ') + t));
+  const unsure = /^No (permits|records) are in the copy shown, but some may be missing: /;
+  // Every list the page registers, by what its reports can say.
+  for (const v of d.REVIEW_TYPES) {
+    const all = (extra) => Object.fromEntries(Object.keys(d.REPORT_SOURCES).map((id) => [id, good(extra)]));
+    both(v.id, all(), /^No (permits|records) (in this report|are in this view now)/);
+    both(v.id, all({ at: OLD }), unsure);
+    for (const id of d.viewListSources(v.id)) {
+      if (v.id === 'co') { assert.match(say('co', Object.assign(all(), { [id]: Object.assign({}, failed, { at: OLD }) }), 0)[0], /missing|out of date/); continue; }
+      both(v.id, Object.assign(all(), { [id]: Object.assign({}, failed, { at: OLD }) }), /is missing, incomplete or out of date|needs current Active Workflow/);
+    }
+  }
+  // Contacts and other details take nothing off a list.
+  both('issued', { issued: good(), issuedContacts: failed, issuedInspections: failed }, /^No permits (in this report|are in this view now)/);
+  both('co', { certificates: good(), certificateContacts: failed }, /^No permits (in this report|are in this view now)/);
+  both('lu', { landuse: good(), siteApprovals: failed }, /^No records (in this report|are in this view now)/);
+  both('needinsp', { issued: good(), issuedInspections: failed }, /^The Issued Permit Inspections report is missing/);
+  both('needinsp', { issued: good(), issuedInspections: good({ missingPermits: 2 }) }, /^The Issued Permit Inspections report is missing, incomplete/);
+  both('plan', {}, /until the Active Workflow report loads/);
+  // After filtering: what was chosen hides them, and an old copy says so too.
+  assert.match(say('plan', { main: good({ at: OLD }) }, 3)[1], /match this view and your filters\. Reset Filters or open another view\. Some may be missing: Active Workflow was last loaded/);
+  assert.match(say('lu', { landuse: good({ at: OLD }) }, 3, { preset: 'lmcheck' })[1], /^No records need an LM workflow check.* Some may be missing: /);
+  // And once it is refreshed, no doubt is left.
+  assert.match(say('plan', { main: good() }, 3)[1], /match this view and your filters\. Reset Filters or open another view\.$/);
 });
 
 test('missing Land Use flags are each reported once', () => {
