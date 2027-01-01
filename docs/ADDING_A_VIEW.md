@@ -104,8 +104,7 @@ allowed exception: Site Plan's banner in `56-land-use.js`.
    a real export).
 3. Add a browser scenario in its area file under `tools/smoke/`.
 4. Add the view's synthetic answer to `tests/js/view-worlds.js` and run
-   `node tools/view_coverage.cjs --write`. It names what is still missing:
-   `docs/VIEW_COVERAGE.json` takes the evidence, or the reason why the view does
+   `tools/view_coverage.cjs` (Node, with --write). It names what is still missing: `docs/VIEW_COVERAGE.json` takes the evidence, or the reason why the view does
    not have a capability. Nothing else outside the declaration changes.
 5. Run the full command list in `AGENTS.md`.
 
@@ -120,8 +119,8 @@ shows the result for every view.
   link, and the messages offered with the values in them. A person, status, step,
   age or limit that differs is reported with its view and record. It compares; it
   never decides. What is *right* is in the hand-written decision cases.
-- **Every state of the data.** The three FND-02 scenarios of the browser area
-  `foundation` open each view while its report is loading, failed, old, empty or
+- **Every state of the data.** The three FND-02 scenarios in
+  `tools/smoke/foundation.cjs` open each view while its report is loading, failed, old, empty or
   partly here, and after it recovers. They then search, copy, save, reset and use
   the keyboard in it.
 

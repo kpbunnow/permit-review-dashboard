@@ -1,0 +1,184 @@
+{
+ "_about": "What tools/safeguards.py finds today and why it is accepted (FND-07). A new finding fails tests/test_safeguards.py: correct it, or add it here with a reason. \"public\" is what staff computers keep by name or ask for; never remove or rename an entry without reading the old one.",
+ "elsewhere": {
+  "A decision with a second implementation": "tests/test_work_states.py, tests/js/work-states.test.js",
+  "A view's id outside its table": "tests/js/review-types.test.js",
+  "A source the page reads without declaring it, or differently from the server": "tests/js/source-manifest.test.js, tests/test_source_contracts.py",
+  "Two surfaces that say something else of one record": "tools/view_coverage.cjs",
+  "A query column nobody traced or typed": "tests/test_field_trace.py, tests/test_data_contracts.py",
+  "A name in the documents that is gone": "tests/test_docs_names.py, tests/test_docs_links.py",
+  "Work that grows faster than the rows": "tests/js/performance.test.js, tests/test_work_states.py",
+  "A package from outside, a network address or a write": "tests/test_repo_invariants.py"
+ },
+ "accepted": {
+  "same function": [
+   {
+    "items": [
+     "certificateListed = intakeListed"
+    ],
+    "why": "Is a text in a list of words, whatever its capitals. Each belongs to one view's module; sharing it changes src and waits for the next change there."
+   }
+  ],
+  "same block": [
+   {
+    "items": [
+     "actionChangeKindsHtml ~ actionKindsHtml"
+    ],
+    "why": "The two choices of kinds in the Action Center. Alike by design; they differ in what they count."
+   }
+  ],
+  "unused function": [
+   {
+    "items": [
+     "viewDeclarationProblems",
+     "viewDeclaration",
+     "mergeRecordFacts",
+     "recordIndex",
+     "findRecord",
+     "recordLifecycle",
+     "subjectId",
+     "attachSubject",
+     "childSubjects",
+     "viewRecords",
+     "rowAge",
+     "pageSourceExpectations",
+     "sourceAgreement",
+     "arrivalBadge",
+     "mailtoHref",
+     "factText",
+     "findingEvidence",
+     "scopedImport"
+    ],
+    "why": "Asked by tests and the development tools, not by the page: the declarations, selectors and expectations they check."
+   }
+  ],
+  "fixed colour": [
+   {
+    "items": [
+     ".density",
+     ".density-opt input:checked + span",
+     ".density-opt input:focus-visible + span",
+     ".density-opt span",
+     ".display-menu",
+     ".hdr-btn, .theme-toggle",
+     ".hdr-btn.is-on",
+     ".hdr-btn:focus-visible, .theme-toggle:focus-visible",
+     ".hdr-btn:hover, .theme-toggle:hover",
+     ".section-opt + .section-opt span",
+     ".section-opt input:checked + span",
+     ".section-opt input:checked + span:hover",
+     ".section-opt input:focus-visible + span",
+     ".section-opt span",
+     ".section-opt span:hover",
+     ".section-switch",
+     "header .meta"
+    ],
+    "why": "The header is the same dark blue in both themes, so its colours do not follow them."
+   },
+   {
+    "items": [
+     "body",
+     "header",
+     "header .meta, header h1",
+     "header :focus-visible"
+    ],
+    "why": "Also, or only, in the print rules: black on white paper in both themes."
+   },
+   {
+    "items": [
+     ".track.bday",
+     ".track.bday-cake",
+     ".track.bday-cake::before",
+     ".track.bday-dog",
+     ".track.bday-dog::before",
+     ".track.bday-quest",
+     ".track.bday-quest::before",
+     ".track.bday-robot",
+     ".track.bday-robot::before"
+    ],
+    "why": "Decoration of a staff birthday, drawn the same in both themes."
+   },
+   {
+    "items": [
+     ".act-brief-m",
+     ".balance:hover",
+     ".drawer-backdrop",
+     ".problem-dialog::backdrop"
+    ],
+    "why": "Shadows and the shade behind a window, the same in both themes; .balance:hover is the one text colour (see the presentation inventory)."
+   }
+  ]
+ },
+ "public": {
+  "browser storage": [
+   "permit-dash-accela-module",
+   "permit-dash-action-center",
+   "permit-dash-density",
+   "permit-dash-email-mode",
+   "permit-dash-health-open",
+   "permit-dash-history-v1",
+   "permit-dash-inspections-defaults",
+   "permit-dash-intake-trend",
+   "permit-dash-my-reviewer",
+   "permit-dash-saved-filters",
+   "permit-dash-theme",
+   "permit-dash-usage",
+   "permit-dash-view-filters",
+   "permit-dash-visit",
+   "permit-dash-visit-2",
+   "permit-dash-visit-2-shared",
+   "permit-dash-work-v1",
+   "permit-dashboard-personal"
+  ],
+  "view": [
+   "co",
+   "expired",
+   "expiring",
+   "failinsp",
+   "hist",
+   "intake",
+   "intakeother",
+   "issue",
+   "issued",
+   "lu",
+   "needinfo",
+   "needinsp",
+   "nextinsp",
+   "plan",
+   "renewal",
+   "sign",
+   "zon"
+  ],
+  "address": [
+   "/db/certificate_contacts.xml",
+   "/db/certificates.xml",
+   "/db/history.xml",
+   "/db/inspection_actuals.xml",
+   "/db/inspections.xml",
+   "/db/intake.xml",
+   "/db/issuance.xml",
+   "/db/issued.xml",
+   "/db/issued_contacts.xml",
+   "/db/issued_inspections.xml",
+   "/db/route_day.xml",
+   "/db/site_places.xml",
+   "/db/tasks.xml",
+   "/historic.xml",
+   "/landuse.xml",
+   "/site_approvals.xml",
+   "/ssrs.xml"
+  ],
+  "setting": [
+   "active_workflow_source",
+   "arrival_model_source",
+   "arrival_routes",
+   "arrival_times",
+   "historic_source",
+   "land_use_source",
+   "last_check_folder",
+   "support_email",
+   "update_source",
+   "window_size"
+  ]
+ }
+}
