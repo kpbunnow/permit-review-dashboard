@@ -21,7 +21,7 @@ number shown is a link (D-87).
 | Milestone | Latest evidence |
 |---|---|
 | Latest development revision | 7.98 on `main` at `d668606`, January 1, 2027 |
-| Merged and built by CI | [7.97](HISTORY.md#797-rows-skipped). 7.98 is merged; its run on `main` is open |
+| Merged and built by CI | [7.98](HISTORY.md#798-the-next-step-in-full-details) |
 | Staff package built | 7.96, from `f79cc50`, on December 31, 2026. 7.97 and 7.98 have none |
 | Package handed to maintainer | [7.96](HISTORY.md#796-counting-lists-from-now) on December 31, 2026, the approved production release. Its checks and publishing are not reported |
 | Publishing confirmed | 7.58 on December 26, 2026, by the maintainer. No later publication confirmed |

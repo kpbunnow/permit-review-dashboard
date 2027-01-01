@@ -600,7 +600,7 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 ## 7.98 The next step in Full Details
 
-- [#463](https://github.com/kpbunnow/permit-review-dashboard/pull/463) merged at `d668606`, as the maintainer asked on January 1, 2027: "Merge 462 and 463 once the checks pass". [GitHub's run on `main`](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53168896634) was still open when this was written. No staff package: 7.96 stays the approved production release.
+- [#463](https://github.com/kpbunnow/permit-review-dashboard/pull/463) merged at `d668606`, as the maintainer asked on January 1, 2027: "Merge 462 and 463 once the checks pass". [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53168896634). No staff package: 7.96 stays the approved production release.
 - FND-03, TRIAL-186-P. Full Details of the Issued Permits queues and of Site Plan records says the Action Center's step; "Unassigned" replaces "Not Yet Assigned"; an empty list without a filter says so.
 - The maintainer's request of January 1, 2027: the Fire row of the certificate sign-offs names the building permit its task is recorded on, with its status. How a certificate is judged did not change.
 - Found by the independent review and corrected before the merge: a search for "unassigned" would have listed nearly every issued permit; an empty list from an old copy said that there is nothing now; a Site Plan record listed without a task had no step.
