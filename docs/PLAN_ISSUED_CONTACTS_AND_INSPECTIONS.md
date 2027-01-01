@@ -114,7 +114,7 @@ Expected columns (each one still **unverified here**):
 | Result comment | `BACTIVITY_COMMENT.TEXT` by `G6_ACT_NUM`, `COMMENT_TYPE = 'Inspection Result Comment'` | or a comment column on `G6ACTION` itself; long text, maybe several per inspection |
 
 The daily reporting copy also lists `BI_PERMIT_INSPECTION`
-(`docs/DIRECT_SQL_VIEWS_ROADMAP.md`). It is simpler but a day behind. Prefer
+(`docs/archive/DIRECT_SQL_VIEWS_ROADMAP.md`). It is simpler but a day behind. Prefer
 the live tables if the columns are readable; the copy is a fallback for
 comparison.
 

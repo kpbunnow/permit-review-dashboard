@@ -72,7 +72,9 @@ class Doctor(unittest.TestCase):
 
     def test_quick_runs_no_suite_and_every_check_names_a_command(self):
         quick, full = doctor.checks(), doctor.checks(True)
-        self.assertEqual([c[0] for c in full[len(quick):]], ["Lint", "Python tests", "JavaScript tests"])
+        names = [c[0] for c in quick]
+        self.assertLessEqual(set(doctor.REPEATED), set(names))
+        self.assertEqual([c[0] for c in full], [n for n in names if n not in doctor.REPEATED] + ["Lint", "Python tests", "JavaScript tests"])
         self.assertTrue(all(fix for _name, _check, fix in full))
 
 

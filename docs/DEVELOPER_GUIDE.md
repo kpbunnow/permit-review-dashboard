@@ -53,8 +53,21 @@ Business rules come from the maintainer. The decisions taken are in [HISTORY](sw
 | Loading or drawing | [PERFORMANCE](PERFORMANCE.md) |
 | A tool or document | `python tools/doctor.py` |
 
-GitHub runs everything on the final commit; repeating all of it locally adds nothing. The full list is in
-[AGENTS.md](../AGENTS.md#commands).
+### Three levels
+
+| Level | When | What runs | Measured January 1, 2027 |
+|---|---|---|---|
+| **Quick** | while working, and after every document change | `python tools/doctor.py`, and the test file or browser area of what you changed | 3 s, and seconds to two minutes |
+| **Standard** | every pull request | GitHub, by itself, on the final commit: all tests on Windows and Linux, and every browser scenario in Chromium and Edge | about 13 minutes; 38 minutes of machine time |
+| **Comprehensive** | a decision rule, a query, matching, recipients, saved data, loading, a staff package | Standard, and `python tools/evidence.py local --seed N`; for a package or a change to loading also `tools/compare_releases.cjs`, `tools/perf_baseline.cjs`, `tools/stress_limits.py` and `tools/endurance.cjs` | each tool says its own time |
+
+Repeating Standard on your own computer adds nothing. `python tools/doctor.py --full` or `tools/check-dashboard.sh` is for a
+copy without GitHub, or to find a cause. What a reviewer does besides is in
+[the coordinator's levels](swarm/COORDINATOR.md#how-much-checking): its 1 and 2 need Quick and Standard, 3 Standard, 4 Comprehensive.
+
+**What repeats on purpose.** The doctor asks a few questions that the tests ask too (built file, manifest, coverage,
+documents, drift), because it answers in seconds and names the command that corrects it. Edge repeats the browser scenarios of Chromium:
+staff use Edge on Windows. `tools/mutation_check.cjs` and the seeded replay test the tests, not the program.
 
 ## When something fails
 

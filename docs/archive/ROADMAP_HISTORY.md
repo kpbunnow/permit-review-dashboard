@@ -167,5 +167,5 @@ unless noted. Their regression tests must keep passing.
 
 PR numbers refer to this repository. Background documents:
 [FOUNDATION_PLAN](FOUNDATION_PLAN.md), [FOUNDATION_READINESS](../FOUNDATION_READINESS.md),
-[DIRECT_SQL_VIEWS_ROADMAP](../DIRECT_SQL_VIEWS_ROADMAP.md), [PERFORMANCE](../PERFORMANCE.md),
+[DIRECT_SQL_VIEWS_ROADMAP](DIRECT_SQL_VIEWS_ROADMAP.md), [PERFORMANCE](../PERFORMANCE.md),
 [STAFF_ACCEPTANCE_V5_75](../STAFF_ACCEPTANCE_V5_75.md) and the dated reviews (historical evidence).

@@ -86,7 +86,7 @@ Good tasks are specific and testable. Examples:
 > The report now sends contractor phone as `Prof_Phone_Primary` instead of
 > `Prof_Phone1`. Accept either spelling. Add a test.
 
-> Add a browser regression for an untested workflow in docs/BACKLOG.md.
+> Add a browser regression for an untested workflow in docs/swarm/BACKLOG.md.
 
 Review every PR. For anything touching the SSRS fetch, `.bat` files,
 Outlook links, Accela links or clipboard behaviour, pull the branch onto a

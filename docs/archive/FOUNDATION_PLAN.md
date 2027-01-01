@@ -15,7 +15,7 @@ source access is certified.
 F1–F8 is the accepted earlier foundation baseline. The maintainer's new highest
 data-access priority uses the reviewed [Q1–Q6 foundation](../SQL_DATA_ACCESS_PLAN.md)
 for S1, the first real issued-permit summary ([checklist](../SQL_FIRST_DATASET_CHECKLIST.md)).
-Its [build prompt](../prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) reuses source
+Its [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) reuses source
 authoring, typed binding, metadata discovery, scoped caches and synthetic proof
 for data independent of former reports. Do not rebuild the accepted foundation
 or treat its tests as verification of new real source fields/access.

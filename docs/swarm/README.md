@@ -1,7 +1,7 @@
 # Agent swarm: operating rules
 
 How changes to this dashboard are made. The swarm began as a trial on December 21, 2026
-([handoff](../SWARM_HANDOFF.md), [7.46 review](../reviews/SWARM_REVIEW_7_46.md)); the
+([handoff](../archive/SWARM_HANDOFF.md), [7.46 review](../reviews/SWARM_REVIEW_7_46.md)); the
 maintainer made it permanent on December 27, 2026 (D-91). `TRIAL-` stays as the prefix
 of task numbers, because tools and tests read it.
 [AGENTS.md](../../AGENTS.md) governs all work; these files only add to it.

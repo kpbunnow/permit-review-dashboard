@@ -76,7 +76,7 @@ improvement if it is used as an audit/history feature.
    distinct applicant or professional.
 
 Objectives, dependencies and completion criteria are in the single
-[roadmap register and proposals](../ROADMAP.md#next-development-proposals).
+[roadmap register and proposals](../plans/ROADMAP_ITEMS.md#next-development-proposals).
 COPY1's real Excel/Outlook checks and X2's approved email wording remain useful
 external work; neither is completed by synthetic browser tests.
 

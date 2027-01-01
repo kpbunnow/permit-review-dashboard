@@ -17,6 +17,22 @@ The swarm's job is a dashboard that is more useful, clearer and more accurate fo
   with one version, one V and one round of checks. A defect that harms staff now, and any
   level 4 change, goes alone.
 
+### Before something new is added
+
+The maintainer's rule of January 1, 2027. Before a new abstraction, registry, tool, agent
+responsibility or safeguard, its pull request answers these seven questions in a few words:
+
+1. What problem that has happened does it solve?
+2. Can something that exists solve it?
+3. What does it replace?
+4. Does it become another place that holds the same truth?
+5. How is it verified?
+6. What must someone keep up to date afterwards?
+7. Can a future developer understand it without its author?
+
+If the answers are weak, the simpler approach stays. There is no target for the number of
+lines, and a useful test is never removed to save some.
+
 ## Standing limits
 
 - **Two** agents write code at once, the coordinator included. A third may start only when its files are

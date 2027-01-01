@@ -3,7 +3,7 @@
 Automated checks that each view puts the right permit in the right queue, for
 the right reason, as often as intended. They also check that the list,
 Full details, the counts and copied text say the same thing. The plan is
-[DASHBOARD_DECISION_VERIFICATION_PROMPT.md](DASHBOARD_DECISION_VERIFICATION_PROMPT.md).
+[DASHBOARD_DECISION_VERIFICATION_PROMPT.md](archive/DASHBOARD_DECISION_VERIFICATION_PROMPT.md).
 Status per phase is in the [roadmap](ROADMAP.md#authoritative-status-register) (rows DV1–DV7).
 
 Everything here runs on synthetic data, mocks and loopback only. Nothing

@@ -171,7 +171,7 @@ Keep actual records and names on the city workstation.
    Confirm the inspection-summary Support line identifies the database and
    that unavailable summary data is not presented as zero inspections.
 
-These checks belong to I1 in [ROADMAP](https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/ROADMAP.md#i1--issued-data-and-queue-validation).
+These checks belong to I1 in [ROADMAP](https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/plans/ROADMAP_ITEMS.md#i1--issued-data-and-queue-validation).
 S1's second-account/date authority and the Windows/Edge handoff stay separate.
 
 ## Package and install after targeted checks

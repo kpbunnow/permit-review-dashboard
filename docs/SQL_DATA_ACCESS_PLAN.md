@@ -5,7 +5,7 @@ The maintainer made this the **highest development priority**: make new SQL
 datasets reusable by future dashboard views without creating an SSRS report.
 Current progress/status belongs only to [ROADMAP](ROADMAP.md#authoritative-status-register).
 This document supplies objectives, instructions, dependencies and completion
-criteria. [The build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) is the
+criteria. [The build prompt](archive/prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) is the
 implementation handoff; [the source intake template](SQL_SOURCE_INTAKE_TEMPLATE.md)
 records the real source facts needed later.
 

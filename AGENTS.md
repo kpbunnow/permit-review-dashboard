@@ -329,25 +329,17 @@ connection string.
 
 ## Adding a view
 
-**Highest data-access priority:** use the reviewed Q1–Q6 infrastructure for
-S1, the maintainer-selected issued-permit summary. Read
-`docs/SQL_FIRST_DATASET_CHECKLIST.md`, `docs/SQL_SOURCE_RECIPE.md` and the
-handoff `docs/prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md`.
-`docs/SQL_DATA_ACCESS_PLAN.md` retains phase criteria; `docs/ROADMAP.md` alone
-owns current status. Reuse the accepted F1–F8 baseline and existing Q code;
-do not rebuild it or assume synthetic tests prove new city source access.
-Urgent verified regressions/security issues remain immediate corrections.
-Permits without a review are part of At Permit Issuance (their own queue ended with 7.67);
-since 5.99 its fixed SQL includes both absent Plan/Zoning tasks and all such
-tasks Not Required, with distinct evidence and active Permit Issuance required.
-SA17/targeted SA09 for expanded scope remains separate. The issued-summary
-first integration needs verified schema/rules/access; production inspection,
-inspection-history and expiration views remain deferred until requested.
-Use record identity/lifecycle independent of review presence, typed subject
-adapters, explicit source coverage/provenance and shared selectors/details.
-Do not invent review tasks to represent non-review records. Preserve existing
-view IDs and migrate local tracking/observation identities explicitly.
-A later user request can establish a new view's implementation scope.
+Every dataset reuses the accepted foundation (fixed queries, typed binding, record
+identity, shared selectors and details): [ADDING_A_VIEW](docs/ADDING_A_VIEW.md),
+then `docs/SQL_SOURCE_RECIPE.md`. Synthetic tests never prove access to a new city
+source: that is a check of its own on a city PC. Identify records by their own key
+and dates, whether or not they have a review, and never invent a review task for a
+record that has none. Keep view ids; migrate saved tracking explicitly. New views,
+inspection history and legal expiration wait for a maintainer's request.
+Permits without a review are part of At Permit Issuance (their own queue ended
+with 7.67): its fixed SQL takes records with no Plan or Zoning task and records
+whose tasks are all Not Required, each with its own evidence, and needs an active
+Permit Issuance.
 
 More views are planned. Every view is an entry in `REVIEW_TYPES`
 (`src/js/15-review-types.js`); the buttons, filters, record layout, age,
@@ -422,8 +414,7 @@ not add `if (rt === ...)` branches elsewhere.
 
 ## Planned work
 
-See `docs/ROADMAP.md` (what is planned and why) and `docs/BACKLOG.md`
-(older items and decisions).
+See `docs/ROADMAP.md`: what is planned, and where each kind of status is kept.
 
 Changes are made by the agent swarm: its rules, agent prompts and live task list are in
 [docs/swarm/](docs/swarm/README.md), and an agent of the swarm starts there. A change
