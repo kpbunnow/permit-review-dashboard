@@ -1192,6 +1192,8 @@
   /* The LM answer keeps its colour here but not its box. */
   .dd-cell .land-ready-detail.land-ready-detail { padding:0; margin:0; border:0; background:none; }
   .dd-cell .land-ready-detail p { color:var(--body); }
+  /* Under the step itself the LM state is its reason, not a second step. */
+  .dd-cell > strong + .land-ready-detail strong { font-weight:400; }
   .dr-addr { margin:0; font-size:var(--fs-primary); font-weight:700; color:var(--ink); }
   .dr-desc { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .dr-actions { display:flex; flex-wrap:wrap; gap:8px; }
