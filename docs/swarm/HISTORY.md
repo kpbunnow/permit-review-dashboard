@@ -634,6 +634,13 @@ The maintainer's program of January 1, 2027: [#464](https://github.com/kpbunnow/
 
 **Development freeze**, declared by the maintainer in the same directive, from this release candidate on. Work is limited to confirmed release-blocking defects, findings of the City computer checks, deployment and installation problems, and explicit requests of the maintainer. The next cycle starts from real staff use.
 
+## 8.02 The release candidate
+
+- [#467](https://github.com/kpbunnow/permit-review-dashboard/pull/467) merged at `53e1b08` on January 1, 2027, as the maintainer asked: "merge 467 and build the 8.02 package once the checks pass". [GitHub's run of `main`](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53200468623) passed and built the ZIP; its program files are the same.
+- Packages from that commit, handed to the maintainer on January 1, 2027: production (SHA-256 `cf8d8f630415094553edfe2e5cc0dfae3160fb0ba9088f9c5c9c0a28d21c30db`), test (`ddac189edc084d4bc1864403eb63f67ed751b95a97a6da5bc79f36618506b666`), SQL kit (`5f0ab77e581257c9c3c1793052a77094950eec08979b4126fa0d2d88a4f89f0b`). Shared last checks are off.
+- Rehearsed with made-up files: 7.58 and 7.96 to 8.02, a damaged copy refused, back, and forward again. V's release review from 7.96 found no fault in the program; its two corrections were steps of the checklist.
+- Not done: everything on a City computer ([checklist](../acceptance/RELEASE_CANDIDATE_ACCEPTANCE.md)), and publishing.
+
 ## 7.99 Empty lists from old copies
 
 - [#464](https://github.com/kpbunnow/permit-review-dashboard/pull/464) merged at `d535379`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53181175653). ARCH-01 above. No staff package: 7.96 stays the approved production release.
