@@ -213,7 +213,8 @@ function compare(oldRun, newRun){
   for (const k of keys) {
     const a = oldRun.screens[k], b = newRun.screens[k];
     if (!a || !b) { out.push({screen: k, what: 'screen', old: a ? 'shown' : 'absent', new: b ? 'shown' : 'absent'}); continue; }
-    if (a.rows && !a.list && !b.list) out.push({screen: k, what: 'complete list not compared', old: 'not given', new: 'not given'});
+    // The Action Center and Inspections have no list; their text is compared.
+    if (a.rows && !a.list && !b.list && !(a.panel && b.panel)) out.push({screen: k, what: 'complete list not compared', old: 'not given', new: 'not given'});
     for (const field of Array.from(new Set(Object.keys(a).concat(Object.keys(b))))) {
       if (field === 'list') {
         // A page too old to give its list is said, never passed over.

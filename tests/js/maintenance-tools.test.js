@@ -45,6 +45,8 @@ test('compare: a record outside the drawn rows is missed by the rows and found i
   const none = {screens: {'bcr/issued': {rows: ['first']}}};
   assert.deepEqual(C.compare(page(all), none).map(d => d.what), ['complete list not compared']);
   assert.deepEqual(C.compare(none, none).map(d => d.what), ['complete list not compared'], 'also when neither page gives it');
+  const panel = {screens: {'act/co': {rows: [], panel: 'Nothing'}}};
+  assert.deepEqual(C.compare(panel, panel), [], 'a page without a list is compared by its text');
 });
 
 test('compare: the page still has what the tool watches', () => {
