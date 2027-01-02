@@ -14,12 +14,12 @@ What is planned and why. Each fact has one home:
 
 ## Next actions
 
-**Development freeze** since January 1, 2027, for the release candidate 8.02 ([what may still be done](swarm/HISTORY.md#architecture-consolidation-january-1-2027)). ARCH-01 to ARCH-08 are completed.
+**Development freeze** since January 1, 2027, for the release candidate, now 8.04 ([what may still be done](swarm/HISTORY.md#architecture-consolidation-january-1-2027)). ARCH-01 to ARCH-08 are completed.
 
-1. **The [checks of 8.02 on a City computer](acceptance/RELEASE_CANDIDATE_ACCEPTANCE.md)**: every query, each list
+1. **The [checks of 8.04 on a City computer](acceptance/RELEASE_CANDIDATE_ACCEPTANCE.md)**: every query, each list
    against Accela, the [Action Center](acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md), a workday, and a second person. Everything marked "city check pending" in the register waits for it.
 2. **Site Plan answers from staff** (January 5, 2027). No Site Plan rule changes before them.
-3. **Staff use 8.02**, after the maintainer signs those checks and publishes it. Nothing else is started without a request.
+3. **Staff use 8.04**, after the maintainer signs those checks and publishes it. Nothing else is started without a request.
 
 New views and sources wait until the City computer session is recorded. A verified defect comes before all of this.
 

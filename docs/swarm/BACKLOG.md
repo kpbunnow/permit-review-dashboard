@@ -22,11 +22,11 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Latest development version | 8.04, Issued Permits without Withdrawn and Revoked (D-141). 8.02 stays the release candidate under test |
-| Latest merged revision | 8.03 at `b11f7cf`, January 1, 2027, Site Plan (D-138 to D-140) (`git log -1 origin/main` tells a later one) |
-| Merged and built by CI | [8.02](HISTORY.md#802-the-release-candidate) |
-| Staff package built | 8.02, from `53e1b08`, on January 1, 2027 |
-| Package handed to maintainer | [8.02](HISTORY.md#802-the-release-candidate) on January 1, 2027, for the City computer checks. It takes the place of 7.96, whose publishing was never reported |
+| Latest development version | 8.04, Issued Permits without Withdrawn and Revoked (D-141). It is the release candidate under test |
+| Latest merged revision | 8.04 at `e11ad3f`, January 1, 2027 (`git log -1 origin/main` tells a later one) |
+| Merged and built by CI | [8.04](HISTORY.md#804-the-release-candidate-after-the-first-answers) |
+| Staff package built | 8.04, from `e11ad3f`, on January 1, 2027 |
+| Package handed to maintainer | [8.04](HISTORY.md#804-the-release-candidate-after-the-first-answers) on January 1, 2027, for the City computer checks. It takes the place of 8.02 and 7.96, whose publishing was never reported |
 | Publishing confirmed | 7.58 on December 26, 2026, by the maintainer. No later publication confirmed |
 | Staff use confirmed | 7.58, the version published. The maintainer has tried 7.60 and 7.81 on a PC; that is neither publishing nor staff acceptance |
 
@@ -96,7 +96,7 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 
 ## City PC checks
 
-- 8.02, pending: [one checklist](../acceptance/RELEASE_CANDIDATE_ACCEPTANCE.md). It holds steps N-1, N-2, N-4 and N-5 of the reliability assessment and the [Action Center checks](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md), in order.
+- 8.04, pending: [one checklist](../acceptance/RELEASE_CANDIDATE_ACCEPTANCE.md). It holds steps N-1, N-2, N-4 and N-5 of the reliability assessment and the [Action Center checks](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md), in order.
 - 7.87, pending. Compare a building permit without a professional, one with a professional, a sign permit and a trade waiting for its building permit. Check the card, balance and blockers against Accela. For a reissued permit verify the later issue date in Issued Permits and Certificate Of Occupancy and the trade dependency. Record counts and discrepancies only.
 
 - 7.66: `python tools/sql_dev.py check issuance --live`, and the two building permit counts of `--diagnose --database`.
